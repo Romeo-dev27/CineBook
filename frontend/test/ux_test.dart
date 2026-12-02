@@ -42,11 +42,56 @@ http.Response jsonResponse(Object data, [int code = 200]) => http.Response(
 );
 
 http.Response respond(http.Request request) {
+  final catalogue = [
+    {...movies.first, 'id': 3, 'title': 'Film découvert'},
+    ...movies,
+  ];
   if (request.url.path.endsWith('/genres')) {
     return jsonResponse([
       {'name': 'Drama'},
       {'name': 'Action'},
     ]);
+  }
+  if (request.url.path.endsWith('/tags')) {
+    return jsonResponse([
+      {'name': 'melancholic'},
+      {'name': 'dark'},
+    ]);
+  }
+  if (request.url.path.endsWith('/movies/count')) {
+    final genre = request.url.queryParameters['genre'];
+    final query = request.url.queryParameters['query'];
+    var filtered = movies;
+    if (genre != null) {
+      filtered = filtered
+          .where((m) => (m['genres'] as List).contains(genre))
+          .toList();
+    }
+    if (query != null && query.isNotEmpty) {
+      filtered = filtered
+          .where(
+            (m) => (m['title'] as String).toLowerCase().contains(
+              query.toLowerCase(),
+            ),
+          )
+          .toList();
+    }
+    return jsonResponse({'total': movies.length, 'filtered': filtered.length});
+  }
+  if (request.url.path.contains('/movies/')) {
+    final id = int.tryParse(request.url.path.split('/').last);
+    final movie = catalogue.firstWhere(
+      (m) => m['id'] == id,
+      orElse: () => movies.first,
+    );
+    return jsonResponse({
+      ...movie,
+      'original_title': movie['title'],
+      'overview': 'Synopsis de test.',
+      'popularity': 10.0,
+      'color_palette': null,
+      'streaming_providers': [],
+    });
   }
   if (request.url.path.endsWith('/movies')) {
     final query = request.url.queryParameters['query'];
@@ -61,21 +106,25 @@ http.Response respond(http.Request request) {
   }
   if (request.url.path.endsWith('/recommend')) {
     final ids = (jsonDecode(request.body) as Map)['movie_ids'] as List;
+    final refs = catalogue.where((m) => ids.contains(m['id'])).toList();
+    final recs = catalogue
+        .where((m) => !ids.contains(m['id']))
+        .take(1)
+        .map(
+          (m) => {
+            ...m,
+            'score': 0.8,
+            'base_similarity': 0.8,
+            'discovery_factor': 1.0,
+            'sub_scores': {'Ambiance': 0.8},
+            'explanation': 'Une ambiance proche.',
+          },
+        )
+        .toList();
     return jsonResponse({
-      'reference_movie': movies.firstWhere((m) => m['id'] == ids.first),
-      'reference_movies': movies.where((m) => ids.contains(m['id'])).toList(),
-      'recommendations': [
-        {
-          ...movies.first,
-          'id': 3,
-          'title': 'Film découvert',
-          'score': 0.8,
-          'base_similarity': 0.8,
-          'discovery_factor': 1.0,
-          'sub_scores': {'Ambiance': 0.8},
-          'explanation': 'Une ambiance proche.',
-        },
-      ],
+      'reference_movie': refs.isNotEmpty ? refs.first : movies.first,
+      'reference_movies': refs,
+      'recommendations': recs,
     });
   }
   if (request.url.path.endsWith('/auth/login') ||
@@ -161,7 +210,9 @@ void main() {
             expect(find.byType(RecommendationCard), findsOneWidget);
             expect(find.text('Film découvert').hitTestable(), findsOneWidget);
             await tester.tap(
-              width < 600 ? find.byTooltip('Watchlist') : find.text('Watchlist'),
+              width < 600
+                  ? find.byTooltip('Watchlist')
+                  : find.text('Watchlist'),
             );
             await frames(tester);
             expect(find.text('Garde tes films pour plus tard'), findsOneWidget);

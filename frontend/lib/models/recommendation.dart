@@ -33,12 +33,12 @@ class RecommendationWeights {
   }
 
   Map<String, dynamic> toJson() => {
-        'atmosphere': atmosphere,
-        'visual': visual,
-        'genre': genre,
-        'era': era,
-        'pacing': pacing,
-      };
+    'atmosphere': atmosphere,
+    'visual': visual,
+    'genre': genre,
+    'era': era,
+    'pacing': pacing,
+  };
 
   // Presets prédéfinis pour faciliter la navigation
   static const RecommendationWeights equilibre = RecommendationWeights(
@@ -72,6 +72,15 @@ class RecommendationWeights {
     era: 0.5,
     pacing: 2.0,
   );
+
+  static const RecommendationWeights inspirationWatchlist =
+      RecommendationWeights(
+        atmosphere: 2.2,
+        visual: 1.6,
+        genre: 0.6,
+        era: 0.4,
+        pacing: 1.0,
+      );
 }
 
 /// Un film recommandé avec son score mathématique et son explication
@@ -112,15 +121,13 @@ class RecommendationItem {
     this.streamingProviders = const [],
   });
 
-  String? get posterUrl =>
-      posterPath != null && posterPath!.isNotEmpty
-          ? 'https://image.tmdb.org/t/p/w500$posterPath'
-          : null;
+  String? get posterUrl => posterPath != null && posterPath!.isNotEmpty
+      ? 'https://image.tmdb.org/t/p/w500$posterPath'
+      : null;
 
-  String? get backdropUrl =>
-      backdropPath != null && backdropPath!.isNotEmpty
-          ? 'https://image.tmdb.org/t/p/w1280$backdropPath'
-          : null;
+  String? get backdropUrl => backdropPath != null && backdropPath!.isNotEmpty
+      ? 'https://image.tmdb.org/t/p/w1280$backdropPath'
+      : null;
 
   bool get isDiscoveryGem => discoveryFactor > 1.05;
 
@@ -155,11 +162,13 @@ class RecommendationItem {
       backdropPath: json['backdrop_path'] as String?,
       voteAverage: (json['vote_average'] as num?)?.toDouble() ?? 0.0,
       voteCount: json['vote_count'] as int? ?? 0,
-      genres: (json['genres'] as List<dynamic>?)
+      genres:
+          (json['genres'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           [],
-      atmosphereTags: (json['atmosphere_tags'] as List<dynamic>?)
+      atmosphereTags:
+          (json['atmosphere_tags'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           [],
@@ -169,7 +178,8 @@ class RecommendationItem {
       discoveryFactor: (json['discovery_factor'] as num?)?.toDouble() ?? 1.0,
       subScores: subMap,
       explanation: json['explanation'] as String? ?? '',
-      streamingProviders: (json['streaming_providers'] as List<dynamic>?)
+      streamingProviders:
+          (json['streaming_providers'] as List<dynamic>?)
               ?.map((e) => WatchProvider.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
@@ -190,26 +200,33 @@ class RecommendResponse {
   });
 
   factory RecommendResponse.fromJson(Map<String, dynamic> json) {
-    final refList = (json['reference_movies'] as List<dynamic>?)
+    final refList =
+        (json['reference_movies'] as List<dynamic>?)
             ?.map((e) => MovieBrief.fromJson(e as Map<String, dynamic>))
             .toList() ??
         [];
 
     MovieBrief singleRef;
     if (json['reference_movie'] != null) {
-      singleRef = MovieBrief.fromJson(json['reference_movie'] as Map<String, dynamic>);
+      singleRef = MovieBrief.fromJson(
+        json['reference_movie'] as Map<String, dynamic>,
+      );
     } else if (refList.isNotEmpty) {
       singleRef = refList.first;
     } else {
-      throw Exception('Aucun film de référence dans la réponse de recommandation');
+      throw Exception(
+        'Aucun film de référence dans la réponse de recommandation',
+      );
     }
 
     return RecommendResponse(
       referenceMovie: singleRef,
       referenceMovies: refList.isNotEmpty ? refList : [singleRef],
-      recommendations: (json['recommendations'] as List<dynamic>?)
-              ?.map((e) =>
-                  RecommendationItem.fromJson(e as Map<String, dynamic>))
+      recommendations:
+          (json['recommendations'] as List<dynamic>?)
+              ?.map(
+                (e) => RecommendationItem.fromJson(e as Map<String, dynamic>),
+              )
               .toList() ??
           [],
     );

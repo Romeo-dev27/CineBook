@@ -23,54 +23,68 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await http.runWithClient(() async {
-          await tester.pumpWidget(const CineBookApp());
-          await tester.pump(const Duration(milliseconds: 300));
+        await http.runWithClient(
+          () async {
+            await tester.pumpWidget(const CineBookApp());
+            await tester.pump(const Duration(milliseconds: 300));
 
-          final scrollable = find.byWidgetPredicate(
-            (widget) =>
-                widget is Scrollable &&
-                widget.axisDirection == AxisDirection.down,
-          );
-          expect(scrollable, findsOneWidget);
-          await tester.ensureVisible(
-            find.text('Affiner ma sélection (facultatif)'),
-          );
-          await tester.pump();
-          await tester.tap(find.text('Affiner ma sélection (facultatif)'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 400));
-          tester.state<ScrollableState>(scrollable).position.jumpTo(0);
-          await tester.pump();
-          final hero = find.text('DÉCOUVRIR SANS COMPTE');
-          final controls = find.text('Choisis un film que tu aimes');
-          final results = find.text('Tes découvertes apparaîtront ici');
-          final heroBefore = tester.getTopLeft(hero).dy;
-          final controlsBefore = tester.getTopLeft(controls).dy;
-          final resultsBefore = tester.getTopLeft(results).dy;
+            final scrollable = find.byWidgetPredicate(
+              (widget) =>
+                  widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            );
+            expect(scrollable, findsOneWidget);
+            await tester.ensureVisible(
+              find.text('Affiner ma sélection (facultatif)'),
+            );
+            await tester.pump();
+            await tester.tap(find.text('Affiner ma sélection (facultatif)'));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+            tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+            await tester.pump();
+            final hero = find.text('DÉCOUVRIR SANS COMPTE');
+            final controls = find.text('Choisis un film que tu aimes');
+            final results = find.text('Tes découvertes apparaîtront ici');
+            final heroBefore = tester.getTopLeft(hero).dy;
+            final controlsBefore = tester.getTopLeft(controls).dy;
+            final resultsBefore = tester.getTopLeft(results).dy;
 
-          await tester.dragFrom(const Offset(200, 820), const Offset(0, -650));
-          await tester.pump(const Duration(milliseconds: 400));
+            await tester.dragFrom(
+              const Offset(200, 820),
+              const Offset(0, -650),
+            );
+            await tester.pump(const Duration(milliseconds: 400));
 
-          final scrollDistance = heroBefore - tester.getTopLeft(hero).dy;
-          expect(tester.getTopLeft(hero).dy, lessThan(0));
-          expect(
-            controlsBefore - tester.getTopLeft(controls).dy,
-            closeTo(scrollDistance, 1),
-          );
-          expect(
-            resultsBefore - tester.getTopLeft(results).dy,
-            closeTo(scrollDistance, 1),
-          );
+            final scrollDistance = heroBefore - tester.getTopLeft(hero).dy;
+            expect(tester.getTopLeft(hero).dy, lessThan(0));
+            expect(
+              controlsBefore - tester.getTopLeft(controls).dy,
+              closeTo(scrollDistance, 1),
+            );
+            expect(
+              resultsBefore - tester.getTopLeft(results).dy,
+              closeTo(scrollDistance, 1),
+            );
 
-          final position = tester.state<ScrollableState>(scrollable).position;
-          final offsetBefore = position.pixels;
-          await tester.dragFrom(Offset(width - 100, 600), const Offset(0, 350));
-          await tester.pump(const Duration(milliseconds: 400));
-          expect(position.pixels, lessThan(offsetBefore));
-          expect(tester.takeException(), isNull);
-          await tester.pumpWidget(const SizedBox.shrink());
-        }, () => MockClient((_) async => http.Response('[]', 200)));
+            final position = tester.state<ScrollableState>(scrollable).position;
+            final offsetBefore = position.pixels;
+            await tester.dragFrom(
+              Offset(width - 100, 600),
+              const Offset(0, 350),
+            );
+            await tester.pump(const Duration(milliseconds: 400));
+            expect(position.pixels, lessThan(offsetBefore));
+            expect(tester.takeException(), isNull);
+            await tester.pumpWidget(const SizedBox.shrink());
+          },
+          () => MockClient((request) async {
+            if (request.url.path.endsWith('/movies/count')) {
+              return http.Response('{"total":0,"filtered":0}', 200);
+            }
+            return http.Response('[]', 200);
+          }),
+        );
       },
     );
   }
@@ -81,31 +95,40 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await http.runWithClient(() async {
-      await tester.pumpWidget(const CineBookApp());
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(CustomScrollView), findsOneWidget);
-      await tester.ensureVisible(
-        find.text('Affiner ma sélection (facultatif)'),
-      );
-      await tester.pump();
-      await tester.tap(find.text('Affiner ma sélection (facultatif)'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      final scrollable = find.byWidgetPredicate(
-        (widget) =>
-            widget is Scrollable && widget.axisDirection == AxisDirection.down,
-      );
-      expect(scrollable, findsOneWidget);
-      await tester.dragFrom(const Offset(190, 730), const Offset(0, -600));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(
-        tester.state<ScrollableState>(scrollable).position.pixels,
-        greaterThan(400),
-      );
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    }, () => MockClient((_) async => http.Response('[]', 200)));
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(const CineBookApp());
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(CustomScrollView), findsOneWidget);
+        await tester.ensureVisible(
+          find.text('Affiner ma sélection (facultatif)'),
+        );
+        await tester.pump();
+        await tester.tap(find.text('Affiner ma sélection (facultatif)'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final scrollable = find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        );
+        expect(scrollable, findsOneWidget);
+        await tester.dragFrom(const Offset(190, 730), const Offset(0, -600));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          tester.state<ScrollableState>(scrollable).position.pixels,
+          greaterThan(400),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      () => MockClient((request) async {
+        if (request.url.path.endsWith('/movies/count')) {
+          return http.Response('{"total":0,"filtered":0}', 200);
+        }
+        return http.Response('[]', 200);
+      }),
+    );
   });
 
   group('Models & Calculations Tests', () {
@@ -283,10 +306,7 @@ void main() {
 
       await controller.setThemeMode(ThemeMode.dark);
       expect(controller.themeMode, ThemeMode.dark);
-      expect(
-        preferences.getString(ThemeController.preferenceKey),
-        'dark',
-      );
+      expect(preferences.getString(ThemeController.preferenceKey), 'dark');
 
       final restored = ThemeController(preferences: preferences);
       await restored.load();
@@ -308,41 +328,55 @@ void main() {
         });
         SharedPreferences.resetStatic();
 
-        await http.runWithClient(() async {
-          await tester.pumpWidget(const CineBookApp());
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 400));
-          await tester.pump();
+        await http.runWithClient(
+          () async {
+            await tester.pumpWidget(const CineBookApp());
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+            await tester.pump();
 
-          var app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-          expect(app.themeMode, ThemeMode.light);
-          var theme = Theme.of(tester.element(find.byType(Scaffold)));
-          expect(theme.brightness, Brightness.light);
-          expect(theme.extension<CineBookColors>(), CineBookColors.light);
-          expect(theme.scaffoldBackgroundColor, CineBookColors.light.background);
-          expect(
-            tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
-            CineBookColors.light.surface,
-          );
+            var app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+            expect(app.themeMode, ThemeMode.light);
+            var theme = Theme.of(tester.element(find.byType(Scaffold)));
+            expect(theme.brightness, Brightness.light);
+            expect(theme.extension<CineBookColors>(), CineBookColors.light);
+            expect(
+              theme.scaffoldBackgroundColor,
+              CineBookColors.light.background,
+            );
+            expect(
+              tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+              CineBookColors.light.surface,
+            );
 
-          await tester.tap(find.byTooltip('Passer au thème sombre'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 400));
-          await tester.pump();
+            await tester.tap(find.byTooltip('Passer au thème sombre'));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+            await tester.pump();
 
-          app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-          expect(app.themeMode, ThemeMode.dark);
-          theme = Theme.of(tester.element(find.byType(Scaffold)));
-          expect(theme.brightness, Brightness.dark);
-          expect(theme.extension<CineBookColors>(), CineBookColors.dark);
-          expect(theme.scaffoldBackgroundColor, CineBookColors.dark.background);
-          expect(
-            tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
-            CineBookColors.dark.surface,
-          );
-          expect(tester.takeException(), isNull);
-          await tester.pumpWidget(const SizedBox.shrink());
-        }, () => MockClient((_) async => http.Response('[]', 200)));
+            app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+            expect(app.themeMode, ThemeMode.dark);
+            theme = Theme.of(tester.element(find.byType(Scaffold)));
+            expect(theme.brightness, Brightness.dark);
+            expect(theme.extension<CineBookColors>(), CineBookColors.dark);
+            expect(
+              theme.scaffoldBackgroundColor,
+              CineBookColors.dark.background,
+            );
+            expect(
+              tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+              CineBookColors.dark.surface,
+            );
+            expect(tester.takeException(), isNull);
+            await tester.pumpWidget(const SizedBox.shrink());
+          },
+          () => MockClient((request) async {
+            if (request.url.path.endsWith('/movies/count')) {
+              return http.Response('{"total":0,"filtered":0}', 200);
+            }
+            return http.Response('[]', 200);
+          }),
+        );
       });
     }
   });

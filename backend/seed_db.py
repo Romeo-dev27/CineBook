@@ -24,6 +24,7 @@ if _backend_dir not in sys.path:
     sys.path.insert(0, _backend_dir)
 
 from database import engine, SessionLocal, Base
+from migrations import run_safe_migrations
 from models import Movie, Genre, AtmosphereTag, MovieColorPalette, MovieVector
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -33,9 +34,9 @@ COLOR_FILE  = DATA_DIR / "color_features.json"
 
 
 def init_db():
-    """Crée toutes les tables selon les modèles SQLAlchemy."""
-    print("🔨 Création des tables dans SQLite...")
-    Base.metadata.create_all(bind=engine)
+    """Crée les tables et applique les migrations sûres dans SQLite."""
+    print("🔨 Création/migration des tables dans SQLite...")
+    run_safe_migrations(engine)
 
 
 def seed_database():

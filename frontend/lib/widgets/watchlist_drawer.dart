@@ -9,11 +9,19 @@ import 'auth_dialog.dart';
 class WatchlistDrawer extends StatelessWidget {
   final AuthService authService;
   final ValueChanged<MovieBrief> onSelectMovie;
+  final ValueChanged<MovieBrief>? onOpenDetails;
+  final VoidCallback? onOpenSuggestions;
+  final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenAdmin;
 
   const WatchlistDrawer({
     super.key,
     required this.authService,
     required this.onSelectMovie,
+    this.onOpenDetails,
+    this.onOpenSuggestions,
+    this.onOpenProfile,
+    this.onOpenAdmin,
   });
 
   @override
@@ -68,6 +76,27 @@ class WatchlistDrawer extends StatelessWidget {
                 ],
               ),
             ),
+            if (authService.isAuthenticated &&
+                authService.watchlist.isNotEmpty &&
+                onOpenSuggestions != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    onOpenSuggestions!();
+                  },
+                  icon: Icon(
+                    Icons.auto_awesome,
+                    size: 16,
+                    color: colors.accent,
+                  ),
+                  label: Text(
+                    'Suggestions pour ma Watchlist',
+                    style: TextStyle(color: colors.accent),
+                  ),
+                ),
+              ),
             Expanded(
               child: ListenableBuilder(
                 listenable: authService,
@@ -176,19 +205,60 @@ class WatchlistDrawer extends StatelessWidget {
                   color: colors.background,
                   border: Border(top: BorderSide(color: colors.border)),
                 ),
-                child: OutlinedButton.icon(
-                  icon: Icon(Icons.logout, size: 16, color: colors.ruby),
-                  label: Text(
-                    'Se déconnecter',
-                    style: TextStyle(color: colors.ruby),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: colors.ruby),
-                  ),
-                  onPressed: () {
-                    authService.logout();
-                    Navigator.of(context).pop();
-                  },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onOpenProfile != null) ...[
+                      OutlinedButton.icon(
+                        icon: Icon(Icons.person_outline, size: 16, color: colors.accent),
+                        label: Text(
+                          'Mon Profil',
+                          style: TextStyle(color: colors.accent),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          onOpenProfile!();
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (authService.isAdmin && onOpenAdmin != null) ...[
+                      OutlinedButton.icon(
+                        icon: Icon(
+                          Icons.admin_panel_settings_outlined,
+                          size: 16,
+                          color: colors.gold,
+                        ),
+                        label: Text(
+                          'Administration',
+                          style: TextStyle(color: colors.gold),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: colors.gold),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          onOpenAdmin!();
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    OutlinedButton.icon(
+                      icon: Icon(Icons.logout, size: 16, color: colors.ruby),
+                      label: Text(
+                        'Se déconnecter',
+                        style: TextStyle(color: colors.ruby),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: colors.ruby),
+                      ),
+                      onPressed: () {
+                        authService.logout();
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -204,153 +274,168 @@ class WatchlistDrawer extends StatelessWidget {
   ) {
     final movie = item.movie;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.background,
+    return Material(
+      color: colors.background,
+      borderRadius: BorderRadius.circular(4),
+      child: InkWell(
+        onTap: onOpenDetails == null
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                onOpenDetails!(movie);
+              },
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: colors.border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: movie.posterUrl != null
-                  ? Image.network(
-                      movie.posterUrl!,
-                      width: 50,
-                      height: 75,
-                      cacheWidth: (50 * MediaQuery.devicePixelRatioOf(context))
-                          .round(),
-                      fit: BoxFit.cover,
-                      semanticLabel: 'Affiche de ${movie.title}',
-                      errorBuilder: (context, error, stackTrace) =>
-                          _buildPlaceholder(colors),
-                    )
-                  : _buildPlaceholder(colors),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    movie.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: AppTheme.displayFont,
-                      color: colors.textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: colors.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: movie.posterUrl != null
+                      ? Image.network(
+                          movie.posterUrl!,
+                          width: 50,
+                          height: 75,
+                          cacheWidth:
+                              (50 * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
+                          fit: BoxFit.cover,
+                          semanticLabel: 'Affiche de ${movie.title}',
+                          errorBuilder: (context, error, stackTrace) =>
+                              _buildPlaceholder(colors),
+                        )
+                      : _buildPlaceholder(colors),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${movie.year}',
+                        movie.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: colors.textSecondary,
-                          fontSize: 11,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(Icons.star, color: colors.gold, size: 12),
-                      const SizedBox(width: 3),
-                      Text(
-                        movie.voteAverage.toStringAsFixed(1),
-                        style: TextStyle(
+                          fontFamily: AppTheme.displayFont,
                           color: colors.textPrimary,
-                          fontSize: 11,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ],
-                  ),
-                  if (movie.streamingProviders.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    StreamingBadges(
-                      providers: movie.streamingProviders,
-                      logoSize: 14,
-                      showHeader: false,
-                      maxBadges: 2,
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    children: [
-                      InkWell(
-                        onTap: () {
-                          onSelectMovie(movie);
-                          Navigator.of(context).pop();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.accent.withValues(alpha: 0.1),
-                            border: Border.all(
-                              color: colors.accent.withValues(alpha: 0.45),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Text(
+                            '${movie.year}',
+                            style: TextStyle(
+                              color: colors.textSecondary,
+                              fontSize: 11,
                             ),
-                            borderRadius: BorderRadius.circular(3),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.auto_awesome,
-                                color: colors.accent,
-                                size: 12,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Recommander',
-                                style: TextStyle(
-                                  color: colors.accent,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
+                          const SizedBox(width: 8),
+                          Icon(Icons.star, color: colors.gold, size: 12),
+                          const SizedBox(width: 3),
+                          Text(
+                            movie.voteAverage.toStringAsFixed(1),
+                            style: TextStyle(
+                              color: colors.textPrimary,
+                              fontSize: 11,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                      IconButton(
-                        icon: Icon(
-                          Icons.delete_outline,
-                          color: colors.textMuted,
-                          size: 18,
+                      if (movie.streamingProviders.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        StreamingBadges(
+                          providers: movie.streamingProviders,
+                          logoSize: 14,
+                          showHeader: false,
+                          maxBadges: 2,
                         ),
-                        tooltip: 'Retirer de la watchlist',
-                        onPressed: () async {
-                          try {
-                            await authService.removeFromWatchlist(item.movieId);
-                          } catch (_) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Le film n’a pas pu être retiré. Réessaie.',
-                                  ),
+                      ],
+                      const SizedBox(height: 8),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        children: [
+                          InkWell(
+                            onTap: () {
+                              onSelectMovie(movie);
+                              Navigator.of(context).pop();
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.accent.withValues(alpha: 0.1),
+                                border: Border.all(
+                                  color: colors.accent.withValues(alpha: 0.45),
                                 ),
-                              );
-                            }
-                          }
-                        },
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.auto_awesome,
+                                    color: colors.accent,
+                                    size: 12,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Recommander',
+                                    style: TextStyle(
+                                      color: colors.accent,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              Icons.delete_outline,
+                              color: colors.textMuted,
+                              size: 18,
+                            ),
+                            tooltip: 'Retirer de la watchlist',
+                            onPressed: () async {
+                              try {
+                                await authService.removeFromWatchlist(
+                                  item.movieId,
+                                );
+                              } catch (_) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Le film n’a pas pu être retiré. Réessaie.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

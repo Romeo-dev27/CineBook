@@ -13,6 +13,12 @@ import 'widgets/watchlist_drawer.dart';
 import 'widgets/cinematic_backdrop.dart';
 import 'widgets/cinebook_logo.dart';
 import 'services/theme_controller.dart';
+import 'screens/movie_library_screen.dart';
+import 'screens/movie_detail_screen.dart';
+import 'screens/watchlist_suggestions_screen.dart';
+import 'screens/user_profile_screen.dart';
+import 'screens/admin_dashboard_screen.dart';
+import 'widgets/user_avatar.dart';
 
 void main() {
   runApp(const CineBookApp());
@@ -72,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final ApiService _apiService = ApiService();
   final AuthService _authService = AuthService();
   final ScrollController _pageController = ScrollController();
+  final ScrollController _resultsPanelController = ScrollController();
   final GlobalKey _resultsKey = GlobalKey();
   int _recommendationRequest = 0;
   int _browseRequest = 0;
@@ -79,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<String> _genres = [];
   String? _selectedGenre;
   String? _browseError;
+  int? _catalogueCount;
 
   final List<MovieBrief> _selectedSeeds = [];
   RecommendationWeights _weights = RecommendationWeights.equilibre;
@@ -104,6 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _authService.addListener(_onAuthChanged);
     _loadQuickPicks();
+    _loadCatalogueCount();
     _apiService.getGenres().then((genres) {
       if (mounted) setState(() => _genres = genres);
     });
@@ -114,6 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _authService.removeListener(_onAuthChanged);
     _authService.dispose();
     _pageController.dispose();
+    _resultsPanelController.dispose();
     super.dispose();
   }
 
@@ -148,6 +158,129 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _loadCatalogueCount() async {
+    try {
+      final count = await _apiService.getMovieCount();
+      if (mounted) setState(() => _catalogueCount = count.total);
+    } catch (_) {
+      if (mounted) setState(() => _catalogueCount = null);
+    }
+  }
+
+  void _returnHome() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  void _openLibrary() {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MovieLibraryScreen(
+          apiService: _apiService,
+          authService: _authService,
+          initialTotal: _catalogueCount,
+          onOpenDetails: _openMovieDetails,
+          onOpenHome: _returnHome,
+          onOpenWatchlist: _openWatchlistFromRoute,
+        ),
+      ),
+    );
+  }
+
+  void _openLibraryFromRoute() {
+    _returnHome();
+    _openLibrary();
+  }
+
+  void _openWatchlistFromRoute() {
+    _returnHome();
+    _scaffoldKey.currentState?.openEndDrawer();
+  }
+
+  void _openMovieDetails(MovieBrief movie) {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MovieDetailScreen(
+          movieId: movie.id,
+          initialMovie: movie,
+          apiService: _apiService,
+          authService: _authService,
+          onAddToMix: _addSeedAndShowResults,
+          onOpenDetails: _openMovieDetails,
+          onOpenLibrary: _openLibraryFromRoute,
+          onOpenWatchlist: _openWatchlistFromRoute,
+        ),
+      ),
+    );
+  }
+
+  void _openWatchlistSuggestions() {
+    if (!_authService.isAuthenticated) {
+      AuthDialog.show(context, _authService);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => WatchlistSuggestionsScreen(
+          apiService: _apiService,
+          authService: _authService,
+          onAddToMix: _addSeedAndShowResults,
+          onOpenDetails: _openMovieDetails,
+          onOpenLibrary: _openLibraryFromRoute,
+          onOpenWatchlist: _openWatchlistFromRoute,
+        ),
+      ),
+    );
+  }
+
+  void _openUserProfile() {
+    if (!_authService.isAuthenticated) {
+      AuthDialog.show(context, _authService);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => UserProfileScreen(
+          apiService: _apiService,
+          authService: _authService,
+          onOpenDetails: _openMovieDetails,
+          onAddToMix: _addSeedAndShowResults,
+          onOpenAdmin: _authService.isAdmin ? _openAdminDashboard : null,
+        ),
+      ),
+    );
+  }
+
+  void _openAdminDashboard() {
+    if (!_authService.isAdmin) return;
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AdminDashboardScreen(
+          apiService: _apiService,
+          authService: _authService,
+          onOpenDetails: _openMovieDetails,
+          onCatalogueChanged: () {
+            _loadQuickPicks();
+            _loadCatalogueCount();
+          },
+        ),
+      ),
+    );
+  }
+  void _addSeedAndShowResults(MovieBrief movie) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      if (!_selectedSeeds.any((seed) => seed.id == movie.id)) {
+        _selectedSeeds.add(movie);
+      }
+    });
+    _fetchRecommendations(showResults: true);
+  }
+
   void _clearSeeds() {
     setState(() {
       _selectedSeeds.clear();
@@ -167,6 +300,9 @@ class _HomeScreenState extends State<HomeScreen> {
         duration: const Duration(milliseconds: 350),
         curve: Curves.easeOutCubic,
       );
+    }
+    if (_resultsPanelController.hasClients) {
+      _resultsPanelController.jumpTo(0);
     }
   }
 
@@ -274,6 +410,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final isAlreadySaved = _authService.isMovieInWatchlist(movie.id);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
     try {
       if (isAlreadySaved) {
@@ -304,7 +441,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               backgroundColor: _colors.surfaceElevated,
-              duration: const Duration(seconds: 2),
+              duration: const Duration(seconds: 4),
+              action: SnackBarAction(
+                label: 'Suggestions',
+                textColor: _colors.goldLight,
+                onPressed: _openWatchlistSuggestions,
+              ),
             ),
           );
         }
@@ -339,6 +481,10 @@ class _HomeScreenState extends State<HomeScreen> {
           });
           _fetchRecommendations();
         },
+        onOpenDetails: _openMovieDetails,
+        onOpenSuggestions: _openWatchlistSuggestions,
+        onOpenProfile: _openUserProfile,
+        onOpenAdmin: _authService.isAdmin ? _openAdminDashboard : null,
       ),
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -377,6 +523,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Bibliothèque',
+            icon: const Icon(Icons.video_library_outlined, size: 20),
+            onPressed: _openLibrary,
+          ),
+          IconButton(
             tooltip: widget.themeController.themeMode == ThemeMode.dark
                 ? 'Passer au thème clair'
                 : 'Passer au thème sombre',
@@ -394,7 +545,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ? 'Watchlist (${_authService.watchlist.length})'
                   : 'Watchlist',
               icon: Badge(
-                isLabelVisible: _authService.isAuthenticated &&
+                isLabelVisible:
+                    _authService.isAuthenticated &&
                     _authService.watchlist.isNotEmpty,
                 label: Text('${_authService.watchlist.length}'),
                 child: const Icon(Icons.bookmarks_outlined, size: 21),
@@ -435,12 +587,123 @@ class _HomeScreenState extends State<HomeScreen> {
                 onPressed: () => AuthDialog.show(context, _authService),
               ),
             )
-          else
-            IconButton(
-              icon: const Icon(Icons.account_circle, size: 24),
-              tooltip: _authService.currentUser?.email,
-              onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+          else ...[
+            if (!isCompact && _authService.isAdmin)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: TextButton.icon(
+                  onPressed: _openAdminDashboard,
+                  icon: Icon(
+                    Icons.admin_panel_settings_outlined,
+                    size: 18,
+                    color: _colors.gold,
+                  ),
+                  label: Text(
+                    'Admin',
+                    style: TextStyle(
+                      color: _colors.gold,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            PopupMenuButton<String>(
+              tooltip: _authService.currentUser?.email ?? 'Mon compte',
+              offset: const Offset(0, 44),
+              onSelected: (value) {
+                if (value == 'profile') {
+                  _openUserProfile();
+                } else if (value == 'watchlist') {
+                  _scaffoldKey.currentState?.openEndDrawer();
+                } else if (value == 'admin') {
+                  _openAdminDashboard();
+                } else if (value == 'logout') {
+                  _authService.logout();
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem<String>(
+                  enabled: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _authService.currentUser?.effectiveDisplayName ?? '',
+                        style: TextStyle(
+                          color: _colors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                      Text(
+                        _authService.currentUser?.email ?? '',
+                        style: TextStyle(
+                          color: _colors.textMuted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem<String>(
+                  value: 'profile',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.person_outline, size: 18),
+                    title: Text('Mon Profil'),
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'watchlist',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.bookmarks_outlined, size: 18),
+                    title: Text('Ma Watchlist'),
+                  ),
+                ),
+                if (_authService.isAdmin)
+                  PopupMenuItem<String>(
+                    value: 'admin',
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.admin_panel_settings_outlined,
+                        size: 18,
+                        color: _colors.gold,
+                      ),
+                      title: Text(
+                        'Administration',
+                        style: TextStyle(color: _colors.gold),
+                      ),
+                    ),
+                  ),
+                const PopupMenuDivider(),
+                PopupMenuItem<String>(
+                  value: 'logout',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.logout, size: 18, color: _colors.ruby),
+                    title: Text(
+                      'D?connexion',
+                      style: TextStyle(color: _colors.ruby),
+                    ),
+                  ),
+                ),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: UserAvatar(
+                  user: _authService.currentUser,
+                  size: 32,
+                ),
+              ),
             ),
+          ],
           const SizedBox(width: 8),
         ],
       ),
@@ -481,17 +744,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(
-                        color: _colors.border.withValues(alpha: 0.6),
+                child: (_response?.recommendations.isNotEmpty ?? false)
+                    ? SizedBox(height: 640, child: _buildResultsPanel())
+                    : Container(
+                        decoration: BoxDecoration(
+                          border: Border(
+                            left: BorderSide(
+                              color: _colors.border.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(32, 4, 32, 40),
+                        child: _buildResultsSection(),
                       ),
-                    ),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(32, 4, 32, 40),
-                  child: _buildResultsSection(),
-                ),
               ),
             ],
           ),
@@ -517,15 +782,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-          sliver: SliverList.list(
-            children: [
-              _buildStreamingFilterBar(),
-              const SizedBox(height: 16),
-              ..._buildResultsChildren(),
-            ],
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _StreamingFilterHeaderDelegate(
+            height: 112,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+              child: _buildStreamingFilterBar(),
+            ),
           ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          sliver: SliverList.list(children: _buildResultsChildren()),
         ),
       ],
     );
@@ -535,8 +804,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final featured = _quickPicks.isEmpty ? null : _quickPicks.first;
     final hasBackdrop = featured?.backdropUrl != null;
     final isGuest = !_authService.isAuthenticated;
-    final foreground = hasBackdrop ? const Color(0xFFF8F5EE) : _colors.textPrimary;
-    final secondary = hasBackdrop ? const Color(0xFFD7D2C8) : _colors.textSecondary;
+    final foreground = hasBackdrop
+        ? const Color(0xFFF8F5EE)
+        : _colors.textPrimary;
+    final secondary = hasBackdrop
+        ? const Color(0xFFD7D2C8)
+        : _colors.textSecondary;
     final eyebrowColor = hasBackdrop ? const Color(0xFFE4C586) : _colors.accent;
 
     return Padding(
@@ -562,9 +835,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   featured!.backdropUrl!,
                   fit: BoxFit.cover,
                   alignment: Alignment.center,
-                  cacheWidth: (MediaQuery.sizeOf(context).width *
-                          MediaQuery.devicePixelRatioOf(context))
-                      .round(),
+                  cacheWidth:
+                      (MediaQuery.sizeOf(context).width *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .round(),
                   semanticLabel: 'Image du film ${featured.title}',
                   errorBuilder: (context, error, stackTrace) =>
                       const ColoredBox(color: Color(0xFF151719)),
@@ -596,7 +870,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          isGuest ? 'DÉCOUVRIR SANS COMPTE' : 'CINEBOOK PRÉSENTE',
+                          isGuest
+                              ? 'DÉCOUVRIR SANS COMPTE'
+                              : 'CINEBOOK PRÉSENTE',
                           style: TextStyle(
                             color: eyebrowColor,
                             fontSize: 10,
@@ -673,6 +949,38 @@ class _HomeScreenState extends State<HomeScreen> {
                     runSpacing: 10,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      InkWell(
+                        onTap: _openLibrary,
+                        borderRadius: BorderRadius.circular(2),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.video_library_outlined,
+                                size: 13,
+                                color: eyebrowColor,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                _catalogueCount == null
+                                    ? 'BIBLIOTHÈQUE'
+                                    : '$_catalogueCount FILMS · BIBLIOTHÈQUE',
+                                style: TextStyle(
+                                  color: eyebrowColor,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                       Text(
                         'AMBIANCE',
                         style: TextStyle(
@@ -742,7 +1050,9 @@ class _HomeScreenState extends State<HomeScreen> {
           DropdownButtonFormField<String>(
             initialValue: _selectedGenre ?? '',
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Suggestions par genre'),
+            decoration: const InputDecoration(
+              labelText: 'Suggestions par genre',
+            ),
             items: [
               const DropdownMenuItem(value: '', child: Text('Tous les genres')),
               ..._genres.map(
@@ -788,7 +1098,9 @@ class _HomeScreenState extends State<HomeScreen> {
             spacing: 6,
             runSpacing: 6,
             children: _quickPicks.map((movie) {
-              final isSelected = _selectedSeeds.any((seed) => seed.id == movie.id);
+              final isSelected = _selectedSeeds.any(
+                (seed) => seed.id == movie.id,
+              );
               return ActionChip(
                 avatar: Icon(
                   isSelected ? Icons.check : Icons.add,
@@ -814,7 +1126,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
         const SizedBox(height: 18),
         if (_selectedSeeds.length == 1) ...[
-          ReferenceCard(movie: _selectedSeeds.first, onClear: _clearSeeds),
+          ReferenceCard(
+            movie: _selectedSeeds.first,
+            onClear: _clearSeeds,
+            onOpenDetails: () => _openMovieDetails(_selectedSeeds.first),
+          ),
           const SizedBox(height: 22),
         ] else if (_selectedSeeds.length > 1) ...[
           _buildBlendedSeedsCard(),
@@ -974,10 +1290,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
             ],
           ),
         ),
@@ -1062,9 +1375,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             movie.posterUrl!,
                             width: 54,
                             height: 80,
-                            cacheWidth: (54 *
-                                    MediaQuery.devicePixelRatioOf(context))
-                                .round(),
+                            cacheWidth:
+                                (54 * MediaQuery.devicePixelRatioOf(context))
+                                    .round(),
                             fit: BoxFit.cover,
                             semanticLabel: 'Affiche de ${movie.title}',
                             errorBuilder: (context, error, stackTrace) =>
@@ -1096,25 +1409,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              ...allGenres.take(4).map(
-                (genre) => Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _colors.surfaceElevated,
-                    border: Border.all(color: _colors.border),
-                  ),
-                  child: Text(
-                    genre,
-                    style: TextStyle(
-                      color: _colors.textSecondary,
-                      fontSize: 10,
+              ...allGenres
+                  .take(4)
+                  .map(
+                    (genre) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _colors.surfaceElevated,
+                        border: Border.all(color: _colors.border),
+                      ),
+                      child: Text(
+                        genre,
+                        style: TextStyle(
+                          color: _colors.textSecondary,
+                          fontSize: 10,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
             ],
           ),
         ],
@@ -1128,6 +1443,34 @@ class _HomeScreenState extends State<HomeScreen> {
       height: 80,
       color: _colors.posterPlaceholder,
       child: Icon(Icons.movie, size: 19, color: _colors.textMuted),
+    );
+  }
+
+  Widget _buildResultsPanel() {
+    return Container(
+      key: _resultsKey,
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(color: _colors.border.withValues(alpha: 0.6)),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(32, 4, 32, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildStreamingFilterBar(),
+          const SizedBox(height: 14),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _resultsPanelController,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: _buildResultsChildren(),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1231,11 +1574,7 @@ class _HomeScreenState extends State<HomeScreen> {
           alignment: Alignment.center,
           child: Column(
             children: [
-              Icon(
-                Icons.theaters_outlined,
-                color: _colors.textMuted,
-                size: 52,
-              ),
+              Icon(Icons.theaters_outlined, color: _colors.textMuted, size: 52),
               const SizedBox(height: 16),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
@@ -1398,6 +1737,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onToggleWatchlist: () => _handleToggleWatchlist(item),
           isSelectedSeed: isSeed,
           onToggleSeed: () => _toggleSeed(item.toMovieBrief()),
+          onOpenDetails: () => _openMovieDetails(item.toMovieBrief()),
         );
       }),
     ];
@@ -1556,5 +1896,38 @@ class _HomeScreenState extends State<HomeScreen> {
     if (provider == 'Amazon Prime Video') return const Color(0xFF00A8E1);
     if (provider == 'Apple TV') return const Color(0xFFA2AAAD);
     return _colors.gold;
+  }
+}
+
+class _StreamingFilterHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final double height;
+  final Widget child;
+
+  const _StreamingFilterHeaderDelegate({
+    required this.height,
+    required this.child,
+  });
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SizedBox(height: height, child: child),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _StreamingFilterHeaderDelegate oldDelegate) {
+    return true;
   }
 }

@@ -31,15 +31,24 @@ def register(user_data: UserRegister, db: Session = Depends(get_db)):
             detail="Un compte avec cette adresse email existe déjà."
         )
 
-    # Création du compte
+    # Création du compte — le rôle est TOUJOURS USER lors d'une inscription publique
     hashed = hash_password(user_data.password)
-    user = User(email=email, hashed_password=hashed)
+    user = User(
+        email=email,
+        hashed_password=hashed,
+        display_name=user_data.display_name,
+        role="USER",
+        is_active=True,
+        preferred_genres=[],
+        preferred_moods=[],
+        preferred_atmospheres=[],
+    )
     db.add(user)
     db.commit()
     db.refresh(user)
 
     # Génération du token JWT
-    token = create_access_token({"sub": str(user.id), "email": user.email})
+    token = create_access_token({"sub": str(user.id), "email": user.email, "role": user.role})
 
     return TokenOut(
         access_token=token,
@@ -65,7 +74,13 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = create_access_token({"sub": str(user.id), "email": user.email})
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Ce compte a été désactivé par un administrateur.",
+        )
+
+    token = create_access_token({"sub": str(user.id), "email": user.email, "role": user.role})
 
     return TokenOut(
         access_token=token,

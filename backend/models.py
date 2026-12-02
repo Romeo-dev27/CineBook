@@ -11,7 +11,7 @@ Schéma :
 
 from datetime import datetime, timezone
 from sqlalchemy import (
-    Column, Integer, String, Float, Text, ForeignKey, Table, JSON, DateTime, UniqueConstraint
+    Column, Integer, String, Float, Text, Boolean, ForeignKey, Table, JSON, DateTime, UniqueConstraint
 )
 from sqlalchemy.orm import relationship
 from database import Base
@@ -147,7 +147,19 @@ class User(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
     hashed_password = Column(String(255), nullable=False)
+    display_name = Column(String(100), nullable=True)
+    avatar_url = Column(String(500), nullable=True)
+    role = Column(String(20), nullable=False, default="USER", server_default="USER", index=True)
+    is_active = Column(Boolean, nullable=False, default=True, server_default="1")
+    preferred_genres = Column(JSON, nullable=False, default=list)
+    preferred_moods = Column(JSON, nullable=False, default=list)
+    preferred_atmospheres = Column(JSON, nullable=False, default=list)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
 
     # Relations
     watchlist_items = relationship(
@@ -156,9 +168,15 @@ class User(Base):
         cascade="all, delete-orphan",
         order_by="desc(WatchlistItem.created_at)"
     )
+    viewing_history = relationship(
+        "ViewingHistoryItem",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="desc(ViewingHistoryItem.viewed_at)"
+    )
 
     def __repr__(self) -> str:
-        return f"<User(id={self.id}, email='{self.email}')>"
+        return f"<User(id={self.id}, email='{self.email}', role='{self.role}')>"
 
 
 class WatchlistItem(Base):
@@ -181,4 +199,23 @@ class WatchlistItem(Base):
 
     def __repr__(self) -> str:
         return f"<WatchlistItem(id={self.id}, user_id={self.user_id}, movie_id={self.movie_id}, status='{self.status}')>"
+
+
+class ViewingHistoryItem(Base):
+    __tablename__ = "viewing_history"
+    __table_args__ = (
+        UniqueConstraint("user_id", "movie_id", name="uq_user_movie_history"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    movie_id = Column(Integer, ForeignKey("movies.id", ondelete="CASCADE"), nullable=False, index=True)
+    viewed_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+
+    # Relations
+    user = relationship("User", back_populates="viewing_history")
+    movie = relationship("Movie", lazy="joined")
+
+    def __repr__(self) -> str:
+        return f"<ViewingHistoryItem(id={self.id}, user_id={self.user_id}, movie_id={self.movie_id})>"
 

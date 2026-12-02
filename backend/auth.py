@@ -128,4 +128,20 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Ce compte a été désactivé par un administrateur.",
+        )
+
     return user
+
+
+def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Vérifie strictement côté serveur que l'utilisateur possède le rôle ADMIN."""
+    if (current_user.role or "USER").upper() != "ADMIN":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Accès refusé : privilèges administrateur requis.",
+        )
+    return current_user

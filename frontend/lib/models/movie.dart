@@ -4,30 +4,28 @@ class WatchProvider {
   final String name;
   final String? logoPath;
 
-  const WatchProvider({
-    required this.id,
-    required this.name,
-    this.logoPath,
-  });
+  const WatchProvider({required this.id, required this.name, this.logoPath});
 
-  String? get logoUrl =>
-      logoPath != null && logoPath!.isNotEmpty
-          ? 'https://image.tmdb.org/t/p/w92$logoPath'
-          : null;
+  String? get logoUrl => logoPath != null && logoPath!.isNotEmpty
+      ? 'https://image.tmdb.org/t/p/w92$logoPath'
+      : null;
 
   factory WatchProvider.fromJson(Map<String, dynamic> json) {
     return WatchProvider(
-      id: (json['id'] as num?)?.toInt() ?? (json['provider_id'] as num?)?.toInt() ?? 0,
+      id:
+          (json['id'] as num?)?.toInt() ??
+          (json['provider_id'] as num?)?.toInt() ??
+          0,
       name: json['name'] as String? ?? (json['provider_name'] as String? ?? ''),
       logoPath: json['logo_path'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'logo_path': logoPath,
-      };
+    'id': id,
+    'name': name,
+    'logo_path': logoPath,
+  };
 }
 
 /// Modèles de données pour les films CineBook
@@ -58,15 +56,13 @@ class MovieBrief {
     this.streamingProviders = const [],
   });
 
-  String? get posterUrl =>
-      posterPath != null && posterPath!.isNotEmpty
-          ? 'https://image.tmdb.org/t/p/w500$posterPath'
-          : null;
+  String? get posterUrl => posterPath != null && posterPath!.isNotEmpty
+      ? 'https://image.tmdb.org/t/p/w500$posterPath'
+      : null;
 
-  String? get backdropUrl =>
-      backdropPath != null && backdropPath!.isNotEmpty
-          ? 'https://image.tmdb.org/t/p/w1280$backdropPath'
-          : null;
+  String? get backdropUrl => backdropPath != null && backdropPath!.isNotEmpty
+      ? 'https://image.tmdb.org/t/p/w1280$backdropPath'
+      : null;
 
   factory MovieBrief.fromJson(Map<String, dynamic> json) {
     return MovieBrief(
@@ -78,18 +74,35 @@ class MovieBrief {
       voteAverage: (json['vote_average'] as num?)?.toDouble() ?? 0.0,
       voteCount: json['vote_count'] as int? ?? 0,
       pacing: (json['pacing'] as num?)?.toDouble() ?? 0.5,
-      genres: (json['genres'] as List<dynamic>?)
+      genres:
+          (json['genres'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           [],
-      atmosphereTags: (json['atmosphere_tags'] as List<dynamic>?)
+      atmosphereTags:
+          (json['atmosphere_tags'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           [],
-      streamingProviders: (json['streaming_providers'] as List<dynamic>?)
+      streamingProviders:
+          (json['streaming_providers'] as List<dynamic>?)
               ?.map((e) => WatchProvider.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
+    );
+  }
+}
+
+class MovieCatalogueCount {
+  final int total;
+  final int filtered;
+
+  const MovieCatalogueCount({required this.total, required this.filtered});
+
+  factory MovieCatalogueCount.fromJson(Map<String, dynamic> json) {
+    return MovieCatalogueCount(
+      total: (json['total'] as num?)?.toInt() ?? 0,
+      filtered: (json['filtered'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -152,6 +165,7 @@ class MovieDetail extends MovieBrief {
     required super.pacing,
     required super.genres,
     required super.atmosphereTags,
+    super.streamingProviders,
     this.originalTitle,
     this.overview,
     required this.popularity,
@@ -168,12 +182,19 @@ class MovieDetail extends MovieBrief {
       voteAverage: (json['vote_average'] as num?)?.toDouble() ?? 0.0,
       voteCount: json['vote_count'] as int? ?? 0,
       pacing: (json['pacing'] as num?)?.toDouble() ?? 0.5,
-      genres: (json['genres'] as List<dynamic>?)
+      genres:
+          (json['genres'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           [],
-      atmosphereTags: (json['atmosphere_tags'] as List<dynamic>?)
+      atmosphereTags:
+          (json['atmosphere_tags'] as List<dynamic>?)
               ?.map((e) => e.toString())
+              .toList() ??
+          [],
+      streamingProviders:
+          (json['streaming_providers'] as List<dynamic>?)
+              ?.map((e) => WatchProvider.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
       originalTitle: json['original_title'] as String?,

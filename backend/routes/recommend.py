@@ -64,7 +64,8 @@ def recommend_movies(
         top_n=req.top_n,
         weights=weights_dict,
         discovery_slider=req.discovery_slider,
-        provider=req.provider
+        provider=req.provider,
+        exclude_ids=req.exclude_ids
     )
 
     # 5. Formater les films de référence avec plateformes de streaming

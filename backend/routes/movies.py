@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import Movie, Genre, AtmosphereTag
-from schemas import MovieBriefOut, MovieDetailOut, GenreOut, AtmosphereTagOut, WatchProviderOut
+from schemas import MovieBriefOut, MovieDetailOut, MovieCountOut, GenreOut, AtmosphereTagOut, WatchProviderOut
 from watch_providers_service import watch_providers_service
 
 router = APIRouter(prefix="/api", tags=["Films & Filtres"])
@@ -34,12 +34,68 @@ def get_atmosphere_tags(db: Session = Depends(get_db)):
     return db.query(AtmosphereTag).order_by(AtmosphereTag.name).all()
 
 
+_SORT_COLUMNS = {
+    "title": (Movie.title.asc(), Movie.id.asc()),
+    "year": (Movie.year.desc(), Movie.title.asc()),
+    "rating": (Movie.vote_average.desc(), Movie.vote_count.desc()),
+    "popularity": (Movie.popularity.desc(), Movie.id.asc()),
+    "discovery": (Movie.vote_count.asc(), Movie.vote_average.desc()),
+}
+
+
+def _filtered_movies(
+    db: Session,
+    query: Optional[str],
+    genre: Optional[str],
+    tag: Optional[str],
+    provider: Optional[str],
+    sort: Optional[str] = None,
+) -> List[Movie]:
+    q = db.query(Movie)
+
+    if genre:
+        q = q.join(Movie.genres).filter(Genre.name.ilike(f"%{genre}%"))
+
+    if tag:
+        q = q.join(Movie.atmosphere_tags).filter(AtmosphereTag.name.ilike(f"%{tag}%"))
+
+    q = q.distinct()
+
+    if sort:
+        if sort not in _SORT_COLUMNS:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Tri invalide : {sort}. Options : {', '.join(_SORT_COLUMNS)}.",
+            )
+        q = q.order_by(*_SORT_COLUMNS[sort])
+    else:
+        q = q.order_by(Movie.id)
+
+    movies = q.all()
+
+    if query:
+        norm_query = _strip_accents(query)
+        movies = [m for m in movies if norm_query in _strip_accents(m.title)]
+
+    if provider and provider.strip() and provider.strip().lower() not in ("tous", "all", "tout"):
+        movies = [m for m in movies if watch_providers_service.movie_matches_provider(m.id, provider)]
+
+    unique: List[Movie] = []
+    seen = set()
+    for movie in movies:
+        if movie.id not in seen:
+            seen.add(movie.id)
+            unique.append(movie)
+    return unique
+
+
 @router.get("/movies", response_model=List[MovieBriefOut], summary="Recherche et liste des films")
 def get_movies(
     query: Optional[str] = Query(None, description="Recherche par titre (insensible aux accents et à la casse)"),
     genre: Optional[str] = Query(None, description="Filtre par nom de genre exact (ex: Drama, Sci-Fi)"),
     tag: Optional[str] = Query(None, description="Filtre par tag d'atmosphère (ex: melancholic, tense)"),
     provider: Optional[str] = Query(None, description="Filtre par plateforme de streaming (ex: Netflix, Amazon Prime Video, Apple TV)"),
+    sort: Optional[str] = Query(None, description="Tri optionnel : title, year, rating, popularity, discovery"),
     skip: int = Query(0, ge=0, description="Décalage pour pagination"),
     limit: int = Query(50, ge=1, le=150, description="Nombre max de résultats"),
     db: Session = Depends(get_db),
@@ -50,27 +106,9 @@ def get_movies(
     - Genre spécifique
     - Tag d'atmosphère
     - Plateforme de streaming
+    - Tri optionnel pour la bibliothèque
     """
-    q = db.query(Movie)
-
-    if genre:
-        q = q.join(Movie.genres).filter(Genre.name.ilike(f"%{genre}%"))
-
-    if tag:
-        q = q.join(Movie.atmosphere_tags).filter(AtmosphereTag.name.ilike(f"%{tag}%"))
-
-    movies = q.all()
-
-    # Filtrage par titre insensible aux accents en mémoire Python
-    if query:
-        norm_query = _strip_accents(query)
-        movies = [m for m in movies if norm_query in _strip_accents(m.title)]
-
-    # Filtrage par plateforme de streaming
-    if provider and provider.strip() and provider.strip().lower() not in ("tous", "all", "tout"):
-        movies = [m for m in movies if watch_providers_service.movie_matches_provider(m.id, provider)]
-
-    # Pagination
+    movies = _filtered_movies(db, query, genre, tag, provider, sort)
     paginated = movies[skip : skip + limit]
 
     # Sérialisation propre avec plateformes de streaming
@@ -92,6 +130,19 @@ def get_movies(
         )
         for m in paginated
     ]
+
+
+@router.get("/movies/count", response_model=MovieCountOut, summary="Nombre de films du catalogue")
+def get_movie_count(
+    query: Optional[str] = Query(None, description="Recherche par titre"),
+    genre: Optional[str] = Query(None, description="Filtre par genre"),
+    tag: Optional[str] = Query(None, description="Filtre par tag d'atmosphère"),
+    provider: Optional[str] = Query(None, description="Filtre par plateforme de streaming"),
+    db: Session = Depends(get_db),
+):
+    total = db.query(Movie).count()
+    filtered = len(_filtered_movies(db, query, genre, tag, provider))
+    return MovieCountOut(total=total, filtered=filtered)
 
 
 @router.get("/movies/{movie_id}", response_model=MovieDetailOut, summary="Détails complets d'un film")

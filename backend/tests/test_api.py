@@ -301,3 +301,50 @@ def test_recommend_filter_by_provider():
     assert isinstance(detail["streaming_providers"], list)
 
 
+def test_movie_count_matches_catalogue():
+    """Le compteur cliquable doit refléter le catalogue réel et les filtres."""
+    response = client.get("/api/movies/count")
+    assert response.status_code == 200
+    data = response.json()
+    catalogue = client.get("/api/movies?limit=150").json()
+    assert data["total"] == len(catalogue)
+    assert data["filtered"] == len(catalogue)
+
+    filtered = client.get("/api/movies?genre=Science%20Fiction&limit=150").json()
+    filtered_count = client.get("/api/movies/count?genre=Science%20Fiction").json()
+    assert filtered_count["total"] == data["total"]
+    assert filtered_count["filtered"] == len(filtered)
+
+
+def test_movies_sort_and_combined_filters_have_no_duplicates():
+    """La bibliothèque doit rester triable et sans doublons même avec plusieurs jointures."""
+    response = client.get("/api/movies?sort=title&limit=150")
+    assert response.status_code == 200
+    movies = response.json()
+    ids = [m["id"] for m in movies]
+    assert len(ids) == len(set(ids))
+    titles = [m["title"] for m in movies]
+    assert titles == sorted(titles)
+
+    combined = client.get("/api/movies?genre=Drama&tag=melancholic&limit=150").json()
+    combined_ids = [m["id"] for m in combined]
+    assert len(combined_ids) == len(set(combined_ids))
+    count = client.get("/api/movies/count?genre=Drama&tag=melancholic").json()
+    assert count["filtered"] == len(combined)
+
+
+def test_recommend_exclude_ids():
+    """Les films déjà sauvegardés peuvent être exclus des recommandations."""
+    payload = {
+        "movie_id": 335984,
+        "top_n": 10,
+        "exclude_ids": [603],
+        "discovery_slider": 0.4,
+    }
+    response = client.post("/api/recommend", json=payload)
+    assert response.status_code == 200
+    rec_ids = [r["id"] for r in response.json()["recommendations"]]
+    assert 335984 not in rec_ids
+    assert 603 not in rec_ids
+
+

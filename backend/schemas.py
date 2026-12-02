@@ -73,6 +73,11 @@ class MovieBriefOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class MovieCountOut(BaseModel):
+    total: int = Field(description="Nombre total de films dans le catalogue")
+    filtered: int = Field(description="Nombre de films correspondant aux filtres appliqués")
+
+
 class MovieDetailOut(MovieBriefOut):
     original_title: Optional[str] = None
     overview: Optional[str] = None
@@ -99,6 +104,7 @@ class RecommendRequest(BaseModel):
     weights: Optional[RecommendationWeights] = Field(default_factory=RecommendationWeights)
     discovery_slider: float = Field(default=0.3, ge=0.0, le=1.0, description="0.0: blockbusters tolérés, 1.0: boost maximal aux pépites méconnues")
     provider: Optional[str] = Field(default=None, description="Filtre optionnel par plateforme de streaming (ex: Netflix, Amazon Prime Video, Apple TV)")
+    exclude_ids: Optional[List[int]] = Field(default=None, description="IDs supplémentaires à exclure des recommandations (ex: films déjà dans la Watchlist)")
 
     def get_movie_ids(self) -> List[int]:
         if self.movie_ids and len(self.movie_ids) > 0:
@@ -145,6 +151,9 @@ class RecommendResponse(BaseModel):
 class UserRegister(BaseModel):
     email: str = Field(description="Adresse email de l'utilisateur")
     password: str = Field(min_length=6, description="Mot de passe (minimum 6 caractères)")
+    display_name: Optional[str] = Field(default=None, max_length=100, description="Nom d'affichage optionnel")
+
+    model_config = ConfigDict(extra="ignore")
 
     @field_validator("email")
     @classmethod
@@ -153,6 +162,14 @@ class UserRegister(BaseModel):
         if "@" not in clean or "." not in clean.split("@")[-1]:
             raise ValueError("Format d'adresse email invalide.")
         return clean
+
+    @field_validator("display_name")
+    @classmethod
+    def validate_display_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned if cleaned else None
 
 
 class UserLogin(BaseModel):
@@ -163,9 +180,75 @@ class UserLogin(BaseModel):
 class UserOut(BaseModel):
     id: int
     email: str
+    display_name: Optional[str] = None
+    avatar_url: Optional[str] = None
+    role: str = "USER"
+    is_active: bool = True
+    preferred_genres: List[str] = Field(default_factory=list)
+    preferred_moods: List[str] = Field(default_factory=list)
+    preferred_atmospheres: List[str] = Field(default_factory=list)
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UserProfileOut(UserOut):
+    watchlist_count: int = 0
+    history_count: int = 0
+
+
+class UserProfileUpdate(BaseModel):
+    display_name: Optional[str] = Field(default=None, max_length=100)
+    avatar_url: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("display_name")
+    @classmethod
+    def clean_display_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned if cleaned else None
+
+    @field_validator("avatar_url")
+    @classmethod
+    def clean_avatar_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        if cleaned.startswith("avatar:") or cleaned.startswith("https://") or cleaned.startswith("http://"):
+            return cleaned
+        raise ValueError("L'avatar doit être un identifiant d'avatar prédéfini ou une URL http(s) valide.")
+
+
+class UserPreferencesUpdate(BaseModel):
+    preferred_genres: List[str] = Field(default_factory=list)
+    preferred_moods: List[str] = Field(default_factory=list)
+    preferred_atmospheres: List[str] = Field(default_factory=list)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=6)
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(min_length=1)
+
+
+class ViewingHistoryItemOut(BaseModel):
+    id: int
+    movie_id: int
+    viewed_at: datetime
+    movie: MovieBriefOut
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PreferenceRecommendationsOut(BaseModel):
+    has_preferences: bool
+    recommendations: List[RecommendationItem] = Field(default_factory=list)
 
 
 class TokenOut(BaseModel):
@@ -194,4 +277,83 @@ class WatchlistItemOut(BaseModel):
     movie: MovieBriefOut
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ── Administration (RBAC ADMIN) ───────────────────────────────────────────────
+
+class AdminUserOut(BaseModel):
+    id: int
+    email: str
+    display_name: Optional[str] = None
+    avatar_url: Optional[str] = None
+    role: str
+    is_active: bool
+    created_at: Optional[datetime] = None
+    watchlist_count: int = 0
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdminUserStatusUpdate(BaseModel):
+    is_active: bool
+
+
+class AdminUserRoleUpdate(BaseModel):
+    role: str
+
+    @field_validator("role")
+    @classmethod
+    def validate_role(cls, v: str) -> str:
+        upper = v.strip().upper()
+        if upper not in ("USER", "ADMIN"):
+            raise ValueError("Rôle invalide. Valeurs autorisées : USER, ADMIN.")
+        return upper
+
+
+class GenreCountOut(BaseModel):
+    name: str
+    count: int
+
+
+class AdminOverviewOut(BaseModel):
+    total_users: int
+    active_users: int
+    admin_count: int
+    total_movies: int
+    total_watchlist_items: int
+    total_history_items: int
+    avg_movie_rating: float
+    recent_users: List[AdminUserOut] = Field(default_factory=list)
+    top_genres: List[GenreCountOut] = Field(default_factory=list)
+    top_atmosphere_tags: List[GenreCountOut] = Field(default_factory=list)
+
+
+class TmdbSearchResultOut(BaseModel):
+    tmdb_id: int
+    title: str
+    original_title: Optional[str] = None
+    year: int
+    overview: Optional[str] = None
+    poster_path: Optional[str] = None
+    backdrop_path: Optional[str] = None
+    vote_average: float = 0.0
+    vote_count: int = 0
+    already_in_catalog: bool = False
+
+
+class AdminTmdbImportRequest(BaseModel):
+    tmdb_id: int = Field(ge=1)
+    atmosphere_tags: Optional[List[str]] = None
+    pacing: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+
+
+class AdminMovieUpdateRequest(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    original_title: Optional[str] = Field(default=None, max_length=255)
+    year: Optional[int] = Field(default=None, ge=1888, le=2100)
+    overview: Optional[str] = None
+    vote_average: Optional[float] = Field(default=None, ge=0.0, le=10.0)
+    pacing: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    genres: Optional[List[str]] = None
+    atmosphere_tags: Optional[List[str]] = None
 

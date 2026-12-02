@@ -49,7 +49,8 @@ class DatabaseRecommenderService:
         top_n: int = 5,
         weights: Optional[Dict[str, float]] = None,
         discovery_slider: float = 0.3,
-        provider: Optional[str] = None
+        provider: Optional[str] = None,
+        exclude_ids: Optional[List[int]] = None
     ) -> List[Dict[str, Any]]:
         # 1. Normaliser et résoudre les IDs cibles
         target_ids: List[int] = []
@@ -60,6 +61,10 @@ class DatabaseRecommenderService:
 
         if not target_ids:
             return []
+
+        excluded_ids = set(target_ids)
+        if exclude_ids:
+            excluded_ids.update(exclude_ids)
 
         # 2. Récupère les films de référence avec leurs vecteurs
         ref_movies = (
@@ -101,11 +106,11 @@ class DatabaseRecommenderService:
             w.update(weights)
         total_weight = sum(w.values())
 
-        # 4. Récupère tous les autres films candidats (excluant TOUS les films sélectionnés)
+        # 4. Récupère tous les autres films candidats (excluant les références et les exclusions)
         candidates = (
             db.query(Movie)
             .join(Movie.feature_vector)
-            .filter(~Movie.id.in_(target_ids))
+            .filter(~Movie.id.in_(excluded_ids))
             .all()
         )
 
@@ -151,16 +156,21 @@ class DatabaseRecommenderService:
                 f"{name} très proche ({int(val * 100)}%)"
                 for name, val in sorted_reasons[:2] if val >= 0.50
             ]
+            if not top_reasons and sorted_reasons:
+                name, val = sorted_reasons[0]
+                top_reasons = [f"{name} proche ({int(val * 100)}%)"]
 
             cand_tags = [t.name for t in cand.atmosphere_tags]
-            common_tags = list(all_ref_tags & set(cand_tags))
+            common_tags = sorted(all_ref_tags & set(cand_tags))
 
             prefix = f"Vibe mixte ({len(ref_movies)} films) • " if len(ref_movies) > 1 else ""
             explanation = prefix + " • ".join(top_reasons)
             if common_tags:
                 explanation += f" • Tags partagés : {', '.join(common_tags[:3])}"
+            if not explanation:
+                explanation = "Proximité calculée sur l’ambiance, le style visuel et le rythme."
             if discovery_factor > 1.05 and discovery_slider > 0.2:
-                explanation += " • 💎 Pépite méconnue mise en avant"
+                explanation += " • Pépite méconnue mise en avant"
 
             results.append({
                 "id": cand.id,

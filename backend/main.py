@@ -22,16 +22,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
-from database import engine, get_db, Base, SessionLocal
+from database import engine, get_db, SessionLocal
+from migrations import run_safe_migrations
 from models import Movie
 from seed_db import seed_if_empty
 from routes.movies import router as movies_router
 from routes.recommend import router as recommend_router
 from routes.auth import router as auth_router
 from routes.watchlist import router as watchlist_router
+from routes.profile import router as profile_router
+from routes.admin import router as admin_router
 
-# Assurer la création des tables si la DB n'existe pas encore (y compris users et watchlist_items)
-Base.metadata.create_all(bind=engine)
+# Assurer la création des tables et migrations sûres (colonnes profil/rôle + viewing_history)
+run_safe_migrations(engine)
 
 # Filet de sécurité Render free : le filesystem est éphémère, la base peut revenir
 # vide après une mise en veille. start.sh le fait déjà une fois avant les workers ;
@@ -80,6 +83,8 @@ app.include_router(movies_router)
 app.include_router(recommend_router)
 app.include_router(auth_router)
 app.include_router(watchlist_router)
+app.include_router(profile_router)
+app.include_router(admin_router)
 
 
 
