@@ -14,12 +14,12 @@ from models import Movie
 from schemas import (
     RecommendRequest,
     RecommendResponse,
-    MovieBriefOut,
     RecommendationItem,
     WatchProviderOut,
 )
 from recommender_service import recommender_service
 from watch_providers_service import watch_providers_service
+from .serializers import movie_to_brief
 
 router = APIRouter(prefix="/api", tags=["Recommandations"])
 
@@ -68,32 +68,12 @@ def recommend_movies(
         exclude_ids=req.exclude_ids
     )
 
-    # 5. Formater les films de référence avec plateformes de streaming
-    ref_briefs = [
-        MovieBriefOut(
-            id=m.id,
-            title=m.title,
-            year=m.year,
-            poster_path=m.poster_path,
-            backdrop_path=m.backdrop_path,
-            vote_average=m.vote_average,
-            vote_count=m.vote_count,
-            pacing=m.pacing,
-            genres=[g.name for g in m.genres],
-            atmosphere_tags=[t.name for t in m.atmosphere_tags],
-            streaming_providers=[
-                WatchProviderOut(**p) for p in watch_providers_service.get_providers_for_movie(m.id)
-            ]
-        )
-        for m in ordered_ref_movies
-    ]
+    # 5. Réutilise le sérialiseur partagé (movies.py / watchlist.py aussi)
+    ref_briefs = [movie_to_brief(m) for m in ordered_ref_movies]
 
-    # 6. Formater la liste de recommandations enrichie avec plateformes de streaming
-    for item in raw_results:
-        if "streaming_providers" not in item:
-            item["streaming_providers"] = [
-                WatchProviderOut(**p) for p in watch_providers_service.get_providers_for_movie(item["id"])
-            ]
+    # 6. Injecter les plateformes dans les items de recommandation bruts
+    _enrich_with_providers(raw_results)
+
     items = [RecommendationItem(**item) for item in raw_results]
 
     return RecommendResponse(
@@ -101,3 +81,24 @@ def recommend_movies(
         reference_movies=ref_briefs,
         recommendations=items
     )
+
+
+def _enrich_with_providers(raw_results):
+    """Ajoute streaming_providers à chaque item brut qui ne les a pas déjà."""
+    for item in raw_results:
+        if "streaming_providers" not in item:
+            item["streaming_providers"] = [
+                WatchProviderOut(**p)
+                for p in watch_providers_service.get_providers_for_movie(item["id"])
+            ]
+
+
+# Garde les anciens fournisseurs (watch_providers_service) accessibles pour
+# la rétrocompatibilité si un autre module importe depuis ce fichier.
+__all__ = ["router", "movie_to_brief", "_enrich_with_providers"]
+
+
+# Petit import toléré pour éviter une dépendance circulaire
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:  # pragma: no cover
+    from schemas import MovieBriefOut  # noqa: F401

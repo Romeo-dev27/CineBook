@@ -9,8 +9,16 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import Movie, Genre, AtmosphereTag
-from schemas import MovieBriefOut, MovieDetailOut, MovieCountOut, GenreOut, AtmosphereTagOut, WatchProviderOut
+from schemas import (
+    MovieBriefOut,
+    MovieDetailOut,
+    MovieCountOut,
+    GenreOut,
+    AtmosphereTagOut,
+    WatchProviderOut,
+)
 from watch_providers_service import watch_providers_service
+from .serializers import movie_to_brief
 
 router = APIRouter(prefix="/api", tags=["Films & Filtres"])
 
@@ -111,25 +119,7 @@ def get_movies(
     movies = _filtered_movies(db, query, genre, tag, provider, sort)
     paginated = movies[skip : skip + limit]
 
-    # Sérialisation propre avec plateformes de streaming
-    return [
-        MovieBriefOut(
-            id=m.id,
-            title=m.title,
-            year=m.year,
-            poster_path=m.poster_path,
-            backdrop_path=m.backdrop_path,
-            vote_average=m.vote_average,
-            vote_count=m.vote_count,
-            pacing=m.pacing,
-            genres=[g.name for g in m.genres],
-            atmosphere_tags=[t.name for t in m.atmosphere_tags],
-            streaming_providers=[
-                WatchProviderOut(**p) for p in watch_providers_service.get_providers_for_movie(m.id)
-            ]
-        )
-        for m in paginated
-    ]
+    return [movie_to_brief(movie) for movie in paginated]
 
 
 @router.get("/movies/count", response_model=MovieCountOut, summary="Nombre de films du catalogue")

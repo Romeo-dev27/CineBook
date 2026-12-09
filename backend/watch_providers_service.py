@@ -17,6 +17,34 @@ ROOT_DATA_DIR = ROOT_DIR / "data_pipeline" / "data"
 
 TMDB_API_KEY = os.getenv("TMDB_API_KEY", "")
 DEFAULT_COUNTRY = "FR"
+PROVIDER_NAME_SUFFIXES = (
+    " Standard with Ads",
+    " with Ads",
+    " Amazon Channel",
+    " Apple TV Channel",
+)
+
+
+def _normalize_provider_name(name: str) -> str:
+    """Retire les variantes de suffixes des noms de plateformes."""
+    for suffix in PROVIDER_NAME_SUFFIXES:
+        name = name.replace(suffix, "")
+    return name
+
+
+def _provider_matches_query(provider_name: str, query: str) -> bool:
+    """Applique les correspondances usuelles entre un nom de plateforme et une requête."""
+    if query in provider_name or provider_name in query:
+        return True
+    aliases = {
+        "prime": ("prime", "amazon"),
+        "apple": ("apple",),
+        "disney": ("disney",),
+    }
+    return any(
+        alias in query and any(candidate in provider_name for candidate in candidates)
+        for alias, candidates in aliases.items()
+    )
 
 
 class WatchProvidersService:
@@ -79,18 +107,50 @@ class WatchProvidersService:
             return True
 
         providers = self.get_providers_for_movie(movie_id, country)
-        for p in providers:
-            p_name = p.get("name", "").lower()
-            # Correspondance souple
-            if query in p_name or p_name in query:
-                return True
-            if "prime" in query and ("prime" in p_name or "amazon" in p_name):
-                return True
-            if "apple" in query and "apple" in p_name:
-                return True
-            if "disney" in query and "disney" in p_name:
-                return True
-        return False
+        return any(
+            _provider_matches_query(provider.get("name", "").lower(), query)
+            for provider in providers
+        )
+
+    @staticmethod
+    def _clean_providers(raw_providers: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Normalise les fournisseurs et supprime les doublons."""
+        clean_providers: List[Dict[str, Any]] = []
+        seen_names = set()
+        for provider in raw_providers:
+            clean_name = _normalize_provider_name(provider.get("provider_name", ""))
+            if not clean_name or clean_name in seen_names:
+                continue
+            seen_names.add(clean_name)
+            clean_providers.append({
+                "id": provider.get("provider_id", 0),
+                "name": clean_name,
+                "logo_path": provider.get("logo_path"),
+            })
+        return clean_providers
+
+    @staticmethod
+    def _append_apple_tv_if_missing(
+        providers: List[Dict[str, Any]],
+        country_data: Dict[str, Any],
+    ) -> None:
+        """Ajoute Apple TV si TMDb ne le propose que dans buy/rent."""
+        if any("apple" in provider["name"].lower() for provider in providers):
+            return
+        buy_rent = country_data.get("buy", []) + country_data.get("rent", [])
+        apple_provider = next(
+            (provider for provider in buy_rent if "Apple TV" in provider.get("provider_name", "")),
+            None,
+        )
+        if apple_provider is not None:
+            providers.append({
+                "id": apple_provider.get("provider_id", 2),
+                "name": "Apple TV",
+                "logo_path": apple_provider.get(
+                    "logo_path",
+                    "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png",
+                ),
+            })
 
     def _fetch_from_tmdb(self, movie_id: int, country: str) -> List[Dict[str, Any]]:
         """Effectue une requête HTTP sécurisée vers l'endpoint TMDb Watch Providers."""
@@ -119,40 +179,8 @@ class WatchProvidersService:
             if not raw_providers:
                 raw_providers = list(country_data.get("free", []) or country_data.get("ads", []))
 
-            clean_providers: List[Dict[str, Any]] = []
-            seen_names = set()
-
-            for p in raw_providers:
-                name = p.get("provider_name", "")
-                # Normalisation des variantes de chaînes
-                clean_name = name
-                for suffix in [" Standard with Ads", " with Ads", " Amazon Channel", " Apple TV Channel"]:
-                    if suffix in clean_name:
-                        clean_name = clean_name.replace(suffix, "")
-
-                if clean_name in seen_names:
-                    continue
-                seen_names.add(clean_name)
-
-                clean_providers.append({
-                    "id": p.get("provider_id", 0),
-                    "name": clean_name,
-                    "logo_path": p.get("logo_path")
-                })
-
-            # 3. Prise en compte d'Apple TV (souvent répertorié en buy/rent en France)
-            if not any("apple" in name.lower() for name in seen_names):
-                buy_rent = country_data.get("buy", []) + country_data.get("rent", [])
-                for p in buy_rent:
-                    p_name = p.get("provider_name", "")
-                    if "Apple TV" in p_name:
-                        clean_providers.append({
-                            "id": p.get("provider_id", 2),
-                            "name": "Apple TV",
-                            "logo_path": p.get("logo_path", "/qdEGArH3lKfFnAtYXMkSYk5wxuG.png")
-                        })
-                        break
-
+            clean_providers = self._clean_providers(raw_providers)
+            self._append_apple_tv_if_missing(clean_providers, country_data)
             return clean_providers
         except Exception:
             return []

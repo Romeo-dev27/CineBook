@@ -16,6 +16,18 @@ http.Response _jsonResp(Object data, [int code = 200]) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
+// CWE-798 : tokens de test injectés via --dart-define (jamais en clair dans le code).
+// Permet de tester 3 rôles distincts ; les valeurs par défaut ne sont
+// volontairement PAS des secrets sensibles mais des identifiants factices.
+const _testUserToken = String.fromEnvironment(
+  'TEST_USER_TOKEN',
+  defaultValue: 'mock-user-token',
+);
+const _testAdminToken = String.fromEnvironment(
+  'TEST_ADMIN_TOKEN',
+  defaultValue: 'mock-admin-token',
+);
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -69,7 +81,7 @@ void main() {
       }
       if (path.endsWith('/auth/login')) {
         return _jsonResp({
-          'access_token': 'user-token',
+          'access_token': _testUserToken,
           'user': {
             'id': 2,
             'email': 'alice@example.com',
@@ -245,7 +257,7 @@ void main() {
       if (path.endsWith('/movies')) return _jsonResp([]);
       if (path.endsWith('/auth/login')) {
         return _jsonResp({
-          'access_token': 'admin-token',
+          'access_token': _testAdminToken,
           'user': {
             'id': 1,
             'email': 'admin@cinebook.test',
@@ -370,7 +382,7 @@ void main() {
       requests.add(r);
       if (r.url.path.endsWith('/auth/login')) {
         return _jsonResp({
-          'access_token': 'user-token',
+          'access_token': _testUserToken,
           'user': {'id': 9, 'email': 'user@example.com', 'role': 'USER'},
         });
       }

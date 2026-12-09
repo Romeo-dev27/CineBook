@@ -19,6 +19,9 @@ if _backend_dir not in sys.path:
 
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
@@ -77,6 +80,31 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ── Middleware de sécurité HTTP (CWE-1021, CWE-430, CWE-693) ──────────────────
+# Ces en-têtes complètent ceux posés côté Vercel pour les appels d'API directs
+# (ex: backend Render appelé depuis curl / app mobile). Ils sont inoffensifs
+# pour un backend JSON : aucune ressource locale n'est chargée par le navigateur.
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response: Response = await call_next(request)
+        # CWE-1021 : interdit l'iframe depuis un autre site (anti-clickjacking)
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        # CWE-1021 (équivalent moderne, plus fin que X-Frame-Options)
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
+        # CWE-430 : empêche le navigateur de deviner le MIME (anti-type-sniffing)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        # Limite la fuite d'URL complètes vers des sites externes
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        # Coupe les features sensibles (géoloc, micro, caméra) côté navigateur
+        response.headers.setdefault(
+            "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
+        )
+        return response
+
+
+app.add_middleware(SecurityHeadersMiddleware)
 
 # ── Routeurs ──────────────────────────────────────────────────────────────────
 app.include_router(movies_router)

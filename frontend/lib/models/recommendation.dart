@@ -148,6 +148,9 @@ class RecommendationItem {
   }
 
   factory RecommendationItem.fromJson(Map<String, dynamic> json) {
+    // Réutilise le parsing commun via MovieBrief, puis ajoute les champs propres.
+    final briefFields = MovieBrief.fromJson(json);
+
     final rawSub = json['sub_scores'] as Map<String, dynamic>? ?? {};
     final subMap = <String, double>{};
     rawSub.forEach((k, v) {
@@ -155,34 +158,22 @@ class RecommendationItem {
     });
 
     return RecommendationItem(
-      id: json['id'] as int,
-      title: json['title'] as String? ?? 'Sans titre',
-      year: json['year'] as int? ?? 0,
-      posterPath: json['poster_path'] as String?,
-      backdropPath: json['backdrop_path'] as String?,
-      voteAverage: (json['vote_average'] as num?)?.toDouble() ?? 0.0,
-      voteCount: json['vote_count'] as int? ?? 0,
-      genres:
-          (json['genres'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
-      atmosphereTags:
-          (json['atmosphere_tags'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
-      pacing: (json['pacing'] as num?)?.toDouble() ?? 0.5,
+      id: briefFields.id,
+      title: briefFields.title,
+      year: briefFields.year,
+      posterPath: briefFields.posterPath,
+      backdropPath: briefFields.backdropPath,
+      voteAverage: briefFields.voteAverage,
+      voteCount: briefFields.voteCount,
+      genres: briefFields.genres,
+      atmosphereTags: briefFields.atmosphereTags,
+      streamingProviders: briefFields.streamingProviders,
+      pacing: briefFields.pacing,
       score: (json['score'] as num?)?.toDouble() ?? 0.0,
       baseSimilarity: (json['base_similarity'] as num?)?.toDouble() ?? 0.0,
       discoveryFactor: (json['discovery_factor'] as num?)?.toDouble() ?? 1.0,
       subScores: subMap,
       explanation: json['explanation'] as String? ?? '',
-      streamingProviders:
-          (json['streaming_providers'] as List<dynamic>?)
-              ?.map((e) => WatchProvider.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
     );
   }
 }

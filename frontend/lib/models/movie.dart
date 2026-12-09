@@ -64,33 +64,45 @@ class MovieBrief {
       ? 'https://image.tmdb.org/t/p/w1280$backdropPath'
       : null;
 
-  factory MovieBrief.fromJson(Map<String, dynamic> json) {
+  /// Parse les champs communs (MovieDetail hérite de MovieBrief, factorisation
+  /// CWE-1005/anti-duplication : un seul extracteur de MovieBrief partagé).
+  static MovieBrief fromJson(Map<String, dynamic> json) {
     return MovieBrief(
       id: json['id'] as int,
-      title: json['title'] as String? ?? 'Sans titre',
-      year: json['year'] as int? ?? 0,
+      title: _titleOrDefault(json),
+      year: _intOrDefault(json['year'], 0),
       posterPath: json['poster_path'] as String?,
       backdropPath: json['backdrop_path'] as String?,
-      voteAverage: (json['vote_average'] as num?)?.toDouble() ?? 0.0,
-      voteCount: json['vote_count'] as int? ?? 0,
-      pacing: (json['pacing'] as num?)?.toDouble() ?? 0.5,
-      genres:
-          (json['genres'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
-      atmosphereTags:
-          (json['atmosphere_tags'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
-      streamingProviders:
-          (json['streaming_providers'] as List<dynamic>?)
-              ?.map((e) => WatchProvider.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
+      voteAverage: _doubleOrDefault(json['vote_average'], 0.0),
+      voteCount: _intOrDefault(json['vote_count'], 0),
+      pacing: _doubleOrDefault(json['pacing'], 0.5),
+      genres: _listOrEmpty(json['genres']),
+      atmosphereTags: _listOrEmpty(json['atmosphere_tags']),
+      streamingProviders: _providersOrEmpty(json['streaming_providers']),
     );
   }
+}
+
+String _titleOrDefault(Map<String, dynamic> json) =>
+    json['title'] as String? ?? 'Sans titre';
+
+int _intOrDefault(Object? v, int fallback) =>
+    v == null ? fallback : (v as num).toInt();
+
+double _doubleOrDefault(Object? v, double fallback) =>
+    v == null ? fallback : (v as num).toDouble();
+
+List<String> _listOrEmpty(Object? v) {
+  final list = v as List<dynamic>?;
+  return list?.map((e) => e.toString()).toList() ?? <String>[];
+}
+
+List<WatchProvider> _providersOrEmpty(Object? v) {
+  final list = v as List<dynamic>?;
+  return list
+          ?.map((e) => WatchProvider.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      <WatchProvider>[];
 }
 
 class MovieCatalogueCount {
@@ -173,30 +185,20 @@ class MovieDetail extends MovieBrief {
   });
 
   factory MovieDetail.fromJson(Map<String, dynamic> json) {
+    // Réutilise MovieBrief.fromJson : factorise le parsing des champs communs.
+    final briefFields = MovieBrief.fromJson(json);
     return MovieDetail(
-      id: json['id'] as int,
-      title: json['title'] as String? ?? 'Sans titre',
-      year: json['year'] as int? ?? 0,
-      posterPath: json['poster_path'] as String?,
-      backdropPath: json['backdrop_path'] as String?,
-      voteAverage: (json['vote_average'] as num?)?.toDouble() ?? 0.0,
-      voteCount: json['vote_count'] as int? ?? 0,
-      pacing: (json['pacing'] as num?)?.toDouble() ?? 0.5,
-      genres:
-          (json['genres'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
-      atmosphereTags:
-          (json['atmosphere_tags'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
-      streamingProviders:
-          (json['streaming_providers'] as List<dynamic>?)
-              ?.map((e) => WatchProvider.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
+      id: briefFields.id,
+      title: briefFields.title,
+      year: briefFields.year,
+      posterPath: briefFields.posterPath,
+      backdropPath: briefFields.backdropPath,
+      voteAverage: briefFields.voteAverage,
+      voteCount: briefFields.voteCount,
+      pacing: briefFields.pacing,
+      genres: briefFields.genres,
+      atmosphereTags: briefFields.atmosphereTags,
+      streamingProviders: briefFields.streamingProviders,
       originalTitle: json['original_title'] as String?,
       overview: json['overview'] as String?,
       popularity: (json['popularity'] as num?)?.toDouble() ?? 0.0,

@@ -32,6 +32,25 @@ DATA_DIR = ROOT_DIR / "data_pipeline" / "data"
 MATRIX_FILE = DATA_DIR / "feature_matrix.json"
 COLOR_FILE  = DATA_DIR / "color_features.json"
 
+COLOR_PALETTE_ATTRIBUTES = (
+    "warmth",
+    "coolness",
+    "avg_brightness",
+    "avg_saturation",
+    "contrast",
+    "colorfulness",
+    "darkness_ratio",
+    "vividness_ratio",
+    "teal_ratio",
+    "orange_ratio",
+)
+
+
+def _copy_color_palette_attributes(target, source) -> None:
+    """Copie les attributs de palette sans imbriquer la logique de mise à jour."""
+    for attribute in COLOR_PALETTE_ATTRIBUTES:
+        setattr(target, attribute, getattr(source, attribute))
+
 
 def init_db():
     """Crée les tables et applique les migrations sûres dans SQLite."""
@@ -49,7 +68,6 @@ def seed_database():
     color_data = json.loads(COLOR_FILE.read_text(encoding="utf-8")) if COLOR_FILE.exists() else {}
 
     db = SessionLocal()
-
     try:
         print(f"\n{'═'*62}")
         print(f"  🎬 CineBook — Peuplement SQLite (Jalon 2)")
@@ -128,8 +146,7 @@ def seed_database():
                 existing.atmosphere_tags = movie_tags
 
                 if existing.color_palette:
-                    for attr in ["warmth", "coolness", "avg_brightness", "avg_saturation", "contrast", "colorfulness", "darkness_ratio", "vividness_ratio", "teal_ratio", "orange_ratio"]:
-                        setattr(existing.color_palette, attr, getattr(palette_obj, attr))
+                    _copy_color_palette_attributes(existing.color_palette, palette_obj)
                 else:
                     existing.color_palette = palette_obj
 

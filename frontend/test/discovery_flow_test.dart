@@ -11,6 +11,12 @@ import 'package:cinebook_frontend/widgets/recommendation_card.dart';
 import 'package:cinebook_frontend/widgets/reference_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+// CWE-798 : token de test injecté via --dart-define=TEST_ACCESS_TOKEN=...
+const _testAccessToken = String.fromEnvironment(
+  'TEST_ACCESS_TOKEN',
+  defaultValue: 'mock-token',
+);
+
 final catalogue = [
   {
     'id': 1,
@@ -285,7 +291,7 @@ void main() {
         }
         if (request.url.path.endsWith('/auth/login')) {
           return jsonResponse({
-            'access_token': 'test-token',
+            'access_token': _testAccessToken,
             'user': {'id': 1, 'email': 'ux@example.test'},
           });
         }

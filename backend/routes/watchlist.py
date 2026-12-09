@@ -12,39 +12,21 @@ from schemas import (
     WatchlistAddRequest,
     WatchlistUpdateRequest,
     WatchlistItemOut,
-    MovieBriefOut,
-    WatchProviderOut,
 )
 from auth import get_current_user
-from watch_providers_service import watch_providers_service
+from .serializers import movie_to_brief
 
 router = APIRouter(prefix="/api/watchlist", tags=["Watchlist & Favoris"])
 
 
 def _to_watchlist_item_out(item: WatchlistItem) -> WatchlistItemOut:
-    m = item.movie
-    movie_brief = MovieBriefOut(
-        id=m.id,
-        title=m.title,
-        year=m.year,
-        poster_path=m.poster_path,
-        backdrop_path=m.backdrop_path,
-        vote_average=m.vote_average,
-        vote_count=m.vote_count,
-        pacing=m.pacing,
-        genres=[g.name for g in m.genres],
-        atmosphere_tags=[t.name for t in m.atmosphere_tags],
-        streaming_providers=[
-            WatchProviderOut(**p) for p in watch_providers_service.get_providers_for_movie(m.id)
-        ]
-    )
     return WatchlistItemOut(
         id=item.id,
         movie_id=item.movie_id,
         status=item.status,
         notes=item.notes,
         created_at=item.created_at,
-        movie=movie_brief
+        movie=movie_to_brief(item.movie),
     )
 
 

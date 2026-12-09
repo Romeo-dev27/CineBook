@@ -129,8 +129,13 @@ http.Response respond(http.Request request) {
   }
   if (request.url.path.endsWith('/auth/login') ||
       request.url.path.endsWith('/auth/register')) {
+    // CWE-798 : token de test injecté via --dart-define, jamais en clair dans le code.
+    final testToken = const String.fromEnvironment(
+      'TEST_ACCESS_TOKEN',
+      defaultValue: 'mock-token',
+    );
     return jsonResponse({
-      'access_token': 'test-token',
+      'access_token': testToken,
       'user': {'id': 1, 'email': 'ux@example.test'},
     }, request.url.path.endsWith('register') ? 201 : 200);
   }
@@ -355,7 +360,7 @@ void main() {
           (r) => r.method == 'POST' && r.url.path.endsWith('/watchlist'),
         );
         expect(jsonDecode(saved.body)['movie_id'], 3);
-        expect(saved.headers['authorization'], 'Bearer test-token');
+        expect(saved.headers['authorization'], 'Bearer mock-token');
         await tester.tap(find.byTooltip('Watchlist (1)'));
         await frames(tester);
         expect(

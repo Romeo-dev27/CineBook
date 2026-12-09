@@ -32,15 +32,15 @@ CineBook/
 
 ### 1. Page d'Accueil (`Home`)
 
-![Accueil](./docs/images/Home.png)
+![Accueil](./docs/images/Home.webp)
 
 ### 2. Recherche et Sélection de Films (`Movie Search`)
 
-![Recherche de films](./docs/images/MovieSearch.png)
+![Recherche de films](./docs/images/MovieSearch.webp)
 
 ### 3. Gestion de la Liste de Souhaits (`WishList`)
 
-![Wishlist](./docs/images/WishList.png)
+![Wishlist](./docs/images/WishList.webp)
 
 ---
 

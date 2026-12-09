@@ -70,5 +70,10 @@ envs/
 *.log
 *.sqlite3
 
+# ─── Copies de travail et artefacts temporaires ───────────────────────────────
+/CineBook/
+/tempCodeRunnerFile.c
+/tempCodeRunnerFile.exe
+
 
 
