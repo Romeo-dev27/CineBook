@@ -40,6 +40,8 @@ echo "📥 Téléchargement des dépendances pub..."
 flutter pub get
 
 echo "🔧 Compilation Flutter Web..."
-flutter build web --release --no-tree-shake-icons --pwa-strategy=none --dart-define=API_URL="$API_URL"
+# Les ressources CanvasKit sont embarquées dans le build pour ne pas dépendre
+# d'un CDN externe bloqué par la Content-Security-Policy de Vercel.
+flutter build web --release --no-web-resources-cdn --no-tree-shake-icons --pwa-strategy=none --dart-define=API_URL="$API_URL"
 
 echo "🎉 Compilation terminée dans build/web !"
