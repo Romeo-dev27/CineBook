@@ -6,6 +6,7 @@ des tags d'atmosphère, analyse HSV de la palette de couleurs et vectorisation)
 sans dépendre d'effets de bord à l'importation.
 """
 
+import http.client
 import io
 import json
 import logging
@@ -17,12 +18,16 @@ import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+from PIL import Image
 
 from movie_utils import ATMOSPHERE_TAGS, COLOR_KEYS
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
 TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p"
 REQUEST_TIMEOUT = 10.0
+
+# Seuls formats servis par TMDb : les autres décodeurs de Pillow ne sont jamais sollicités.
+_IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")
 
 _KEYWORD_RULES: Dict[str, List[str]] = {
     "melancholic": ["melancholy", "grief", "sadness", "loss", "death", "depression", "tragedy", "loneliness", "tearjerker"],
@@ -157,16 +162,12 @@ def _rgb_to_hsv(rgb: np.ndarray) -> np.ndarray:
 
 
 def extract_palette_from_backdrop_bytes(img_bytes: bytes) -> Optional[Dict[str, float]]:
+    """Calcule les 10 mesures de couleur d'une image, ou None si elle est illisible."""
     try:
-        from PIL import Image
-    except ImportError:
-        return None
-
-    try:
-        img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-        img = img.resize((200, 112), Image.LANCZOS)
-        pixels = np.array(img)
-    except Exception:
+        with Image.open(io.BytesIO(img_bytes), formats=_IMAGE_FORMATS) as img:
+            pixels = np.array(img.convert("RGB").resize((200, 112), Image.LANCZOS))
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        logger.warning("Image TMDb illisible (%s)", type(exc).__name__)
         return None
 
     hsv = _rgb_to_hsv(pixels)
@@ -194,11 +195,13 @@ def extract_palette_from_backdrop_bytes(img_bytes: bytes) -> Optional[Dict[str, 
     }
 
 
-def extract_movie_palette(movie_data: Dict[str, Any]) -> Dict[str, float]:
-    neutral = {k: 0.25 for k in COLOR_KEYS}
-    neutral["avg_brightness"] = 0.45
-    neutral["avg_saturation"] = 0.35
+def extract_movie_palette(movie_data: Dict[str, Any]) -> Optional[Dict[str, float]]:
+    """
+    Palette moyenne des deux meilleures images du film.
 
+    Retourne None si aucune image n'est exploitable : le film est alors enregistré
+    sans palette, plutôt qu'avec des couleurs neutres inventées.
+    """
     backdrops = movie_data.get("images", {}).get("backdrops", [])
     paths: List[str] = []
     if backdrops:
@@ -216,11 +219,12 @@ def extract_movie_palette(movie_data: Dict[str, Any]) -> Dict[str, float]:
                 palette = extract_palette_from_backdrop_bytes(resp.read())
                 if palette:
                     extracted.append(palette)
-        except Exception:
-            continue
+        except (OSError, http.client.HTTPException) as exc:
+            logger.warning("Image TMDb inaccessible (%s)", type(exc).__name__)
 
     if not extracted:
-        return neutral
+        logger.warning("Film TMDb %s : aucune palette extraite", movie_data.get("id"))
+        return None
 
     return {
         k: round(sum(p[k] for p in extracted) / len(extracted), 4)

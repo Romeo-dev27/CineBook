@@ -22,5 +22,8 @@ python-dotenv==1.0.1      # Import direct de database.py, sans dépendre de la t
 numpy==1.26.4; python_version < "3.13"
 numpy==2.5.4; python_version >= "3.13"
 
+# ── Catalogue (palette des films importés depuis TMDb) ────────────────────────
+pillow==13.0.0            # Décodage des images ; même version que data_pipeline
+
 # ── Sécurité (hachage Argon2id des mots de passe) ─────────────────────────────
 argon2-cffi==25.1.0       # Argon2id (OWASP) ; comptes PBKDF2 migrés à la connexion

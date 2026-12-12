@@ -5,7 +5,7 @@ requests==2.32.3       # Appels HTTP à l'API TMDb
 python-dotenv==1.0.1   # Chargement du fichier .env
 
 # ── Jalon 1.2 ──────────────────────────────────────────────────────────────────
-Pillow==10.4.0         # Traitement des images (extraction de couleurs)
+Pillow==13.0.0         # Traitement des images (extraction de couleurs)
 numpy==2.5.4           # Calculs vectoriels — wheels Python 3.13 disponibles
 google-genai==2.31.0   # Enrichissement LLM des tags via Gemini
 pydantic==2.14.1       # Schémas de sortie structurée pour Gemini (compatible google-genai)
