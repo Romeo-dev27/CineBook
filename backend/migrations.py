@@ -16,6 +16,7 @@ _USER_COLUMN_MIGRATIONS = [
     ("avatar_url", "VARCHAR(500)"),
     ("role", "VARCHAR(20) NOT NULL DEFAULT 'USER'"),
     ("is_active", "BOOLEAN NOT NULL DEFAULT 1"),
+    ("token_version", "INTEGER NOT NULL DEFAULT 0"),
     ("preferred_genres", "JSON NOT NULL DEFAULT '[]'"),
     ("preferred_moods", "JSON NOT NULL DEFAULT '[]'"),
     ("preferred_atmospheres", "JSON NOT NULL DEFAULT '[]'"),
@@ -48,6 +49,7 @@ def run_safe_migrations(target_engine: Engine = default_engine) -> None:
             )
         )
         conn.execute(text("UPDATE users SET is_active = 1 WHERE is_active IS NULL"))
+        conn.execute(text("UPDATE users SET token_version = 0 WHERE token_version IS NULL"))
         conn.execute(text("UPDATE users SET preferred_genres = '[]' WHERE preferred_genres IS NULL"))
         conn.execute(text("UPDATE users SET preferred_moods = '[]' WHERE preferred_moods IS NULL"))
         conn.execute(

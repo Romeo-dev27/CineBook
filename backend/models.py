@@ -151,6 +151,7 @@ class User(Base):
     avatar_url = Column(String(500), nullable=True)
     role = Column(String(20), nullable=False, default="USER", server_default="USER", index=True)
     is_active = Column(Boolean, nullable=False, default=True, server_default="1")
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
     preferred_genres = Column(JSON, nullable=False, default=list)
     preferred_moods = Column(JSON, nullable=False, default=list)
     preferred_atmospheres = Column(JSON, nullable=False, default=list)

@@ -374,6 +374,13 @@ class AuthService extends ChangeNotifier {
         _extractError(response, 'Impossible de modifier le mot de passe'),
       );
     }
+    // Les anciens jetons sont révoqués côté serveur : on conserve la session
+    // courante avec le nouveau jeton renvoyé par l'API.
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    final newToken = data is Map ? data['access_token'] : null;
+    if (newToken is String && newToken.isNotEmpty) {
+      _token = newToken;
+    }
   }
 
   /// Supprime le compte utilisateur après vérification du mot de passe

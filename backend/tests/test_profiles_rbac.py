@@ -5,6 +5,7 @@ historique, préférences, gestion catalogue TMDb et migrations sûres.
 Utilise une base SQLite temporaire isolée afin de ne jamais altérer cinebook.db.
 """
 
+import secrets
 import sqlite3
 import tempfile
 from pathlib import Path
@@ -13,6 +14,15 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
+
+# Mots de passe de test générés à chaque exécution : aucun secret en dur (CWE-798).
+ADMIN_PASSWORD = secrets.token_urlsafe(16)
+USER_PASSWORD = secrets.token_urlsafe(16)
+ALICE_PASSWORD = secrets.token_urlsafe(16)
+ALICE_NEW_PASSWORD = secrets.token_urlsafe(16)
+BOB_PASSWORD = secrets.token_urlsafe(16)
+CAROL_PASSWORD = secrets.token_urlsafe(16)
+DAVE_PASSWORD = secrets.token_urlsafe(16)
 
 try:
     from main import app
@@ -122,7 +132,7 @@ def isolated_env():
             # Créer le premier administrateur directement en base (jamais via inscription publique)
             admin_user = User(
                 email="admin@cinebook.test",
-                hashed_password=hash_password("AdminPass2026!"),
+                hashed_password=hash_password(ADMIN_PASSWORD),
                 display_name="Chef Opérateur",
                 role="ADMIN",
                 is_active=True,
@@ -150,7 +160,7 @@ def isolated_env():
             test_engine.dispose()
 
 
-def _register_and_headers(client: TestClient, email: str, password: str = "UserPass2026!", extra: dict | None = None):
+def _register_and_headers(client: TestClient, email: str, password: str = USER_PASSWORD, extra: dict | None = None):
     payload = {"email": email, "password": password}
     if extra:
         payload.update(extra)
@@ -174,7 +184,7 @@ def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
     reg_data, headers = _register_and_headers(
         client,
         "alice@example.com",
-        "AlicePass123!",
+        ALICE_PASSWORD,
         extra={"role": "ADMIN", "display_name": "Alice Ciné"},
     )
     assert reg_data["user"]["role"] == "USER"
@@ -236,21 +246,21 @@ def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
     pwd_res = client.post(
         "/api/profile/change-password",
         headers=headers,
-        json={"current_password": "AlicePass123!", "new_password": "AliceNewPass456!"},
+        json={"current_password": ALICE_PASSWORD, "new_password": ALICE_NEW_PASSWORD},
     )
     assert pwd_res.status_code == 200
 
     old_login = client.post(
         "/api/auth/login",
-        json={"email": "alice@example.com", "password": "AlicePass123!"},
+        json={"email": "alice@example.com", "password": ALICE_PASSWORD},
     )
     assert old_login.status_code == 401
-    _, new_headers = _login_headers(client, "alice@example.com", "AliceNewPass456!")
+    _, new_headers = _login_headers(client, "alice@example.com", ALICE_NEW_PASSWORD)
 
     # 6. Suppression de compte avec confirmation du mot de passe
     bad_del = client.request("DELETE", "/api/profile", headers=new_headers, json={"password": "wrong"})
     assert bad_del.status_code == 400
-    ok_del = client.request("DELETE", "/api/profile", headers=new_headers, json={"password": "AliceNewPass456!"})
+    ok_del = client.request("DELETE", "/api/profile", headers=new_headers, json={"password": ALICE_NEW_PASSWORD})
     assert ok_del.status_code == 200
     assert client.get("/api/profile", headers=new_headers).status_code == 401
 
@@ -258,8 +268,8 @@ def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
 def test_rbac_and_user_isolation_security(isolated_env):
     client, _ = isolated_env
 
-    _, bob_headers = _register_and_headers(client, "bob@example.com", "BobPass123!")
-    _, carol_headers = _register_and_headers(client, "carol@example.com", "CarolPass123!")
+    _, bob_headers = _register_and_headers(client, "bob@example.com", BOB_PASSWORD)
+    _, carol_headers = _register_and_headers(client, "carol@example.com", CAROL_PASSWORD)
 
     # Watchlist isolation
     assert client.post("/api/watchlist", headers=bob_headers, json={"movie_id": 335984}).status_code == 201
@@ -284,8 +294,8 @@ def test_rbac_and_user_isolation_security(isolated_env):
 def test_admin_dashboard_users_roles_and_tmdb_movies(isolated_env, monkeypatch):
     client, TestingSessionLocal = isolated_env
 
-    _, admin_headers = _login_headers(client, "admin@cinebook.test", "AdminPass2026!")
-    _, dave_data_headers = _register_and_headers(client, "dave@example.com", "DavePass123!", extra={"display_name": "Dave Tester"})
+    _, admin_headers = _login_headers(client, "admin@cinebook.test", ADMIN_PASSWORD)
+    _, dave_data_headers = _register_and_headers(client, "dave@example.com", DAVE_PASSWORD, extra={"display_name": "Dave Tester"})
     dave_id = _register_user_id_from_me(client, dave_data_headers)
 
     # 1. Statistiques réelles
@@ -312,7 +322,7 @@ def test_admin_dashboard_users_roles_and_tmdb_movies(isolated_env, monkeypatch):
     assert deact.json()["is_active"] is False
 
     # L'utilisateur désactivé ne peut plus ni se connecter ni utiliser son ancien token
-    assert client.post("/api/auth/login", json={"email": "dave@example.com", "password": "DavePass123!"}).status_code == 403
+    assert client.post("/api/auth/login", json={"email": "dave@example.com", "password": DAVE_PASSWORD}).status_code == 403
     assert client.get("/api/profile", headers=dave_data_headers).status_code == 403
 
     react = client.patch(f"/api/admin/users/{dave_id}/status", headers=admin_headers, json={"is_active": True})

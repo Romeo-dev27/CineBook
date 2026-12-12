@@ -21,3 +21,6 @@ python-dotenv==1.0.1      # Import direct de database.py, sans dépendre de la t
 # Les deux branches sont testées (Render en 1.x, développement local en 2.x).
 numpy==1.26.4; python_version < "3.13"
 numpy==2.5.4; python_version >= "3.13"
+
+# ── Sécurité (hachage Argon2id des mots de passe) ─────────────────────────────
+argon2-cffi==25.1.0       # Argon2id (OWASP) ; comptes PBKDF2 migrés à la connexion

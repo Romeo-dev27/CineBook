@@ -8,6 +8,7 @@ n'est pas définie.
 """
 
 import os
+import secrets
 import pytest
 import uuid
 from fastapi.testclient import TestClient
@@ -23,15 +24,15 @@ def _random_email():
     return f"cineaste_{uuid.uuid4().hex[:8]}@example.com"
 
 
-def _password(env_name, default):
-    """Lit un mot de passe de test depuis l'environnement (jamais en dur)."""
+def _password(env_name):
+    """Lit un mot de passe de test depuis l'environnement, sinon en génère un (jamais en dur)."""
     value = os.getenv(env_name)
-    return value if value else default
+    return value if value else secrets.token_urlsafe(16)
 
 
 def test_register_and_login_flow():
     email = _random_email()
-    password = _password("TEST_PASSWORD_STRONG", "TestPassword2026!")
+    password = _password("TEST_PASSWORD_STRONG")
 
     # 1. Inscription
     reg_res = client.post("/api/auth/register", json={"email": email, "password": password})
@@ -55,7 +56,7 @@ def test_register_and_login_flow():
 
 def test_register_duplicate_email():
     email = _random_email()
-    password = _password("TEST_PASSWORD_DUPLICATE", "TestPassword123!")
+    password = _password("TEST_PASSWORD_DUPLICATE")
 
     client.post("/api/auth/register", json={"email": email, "password": password})
     res_dup = client.post("/api/auth/register", json={"email": email, "password": password})
@@ -66,7 +67,7 @@ def test_register_duplicate_email():
 def test_login_invalid_credentials():
     email = _random_email()
     # Inexistant — mot de passe lu depuis l'environnement (CWE-798)
-    wrong_password = _password("TEST_PASSWORD_WRONG", "Wp-Strong-2026!")
+    wrong_password = _password("TEST_PASSWORD_WRONG")
     res = client.post("/api/auth/login", json={"email": email, "password": wrong_password})
     assert res.status_code == 401
 
@@ -80,7 +81,7 @@ def test_unauthorized_access():
 
 
 def test_watchlist_crud_and_isolation():
-    shared_pwd = _password("TEST_PASSWORD_WATCHLIST", "Wl-Strong-2026!")
+    shared_pwd = _password("TEST_PASSWORD_WATCHLIST")
     # Créer Utilisateur 1
     u1_email = _random_email()
     res1 = client.post("/api/auth/register", json={"email": u1_email, "password": shared_pwd})
@@ -134,7 +135,7 @@ def test_watchlist_crud_and_isolation():
 
 def test_watchlist_add_invalid_movie():
     email = _random_email()
-    password = _password("TEST_PASSWORD_ADD_INVALID", "Iv-Strong-2026!")
+    password = _password("TEST_PASSWORD_ADD_INVALID")
     res = client.post("/api/auth/register", json={"email": email, "password": password})
     token = res.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}

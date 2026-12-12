@@ -41,10 +41,10 @@ class _AuthDialogState extends State<AuthDialog> {
       setState(() => _errorMessage = 'Veuillez remplir tous les champs.');
       return;
     }
-    if (password.length < 6) {
+    if (_isSignUp && password.length < 8) {
       setState(
         () => _errorMessage =
-            'Le mot de passe doit comporter au moins 6 caractères.',
+            'Le mot de passe doit comporter au moins 8 caractères.',
       );
       return;
     }

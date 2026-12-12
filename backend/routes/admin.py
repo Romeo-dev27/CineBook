@@ -289,7 +289,7 @@ def admin_search_tmdb(
     try:
         results = search_tmdb_movies(query=query, year=year)
     except TmdbIntegrationError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc))
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
     existing_ids = {row[0] for row in db.query(Movie.id).all()}
     return [
@@ -318,7 +318,7 @@ def admin_import_movie_from_tmdb(
     try:
         tmdb_data = fetch_tmdb_movie_details(req.tmdb_id)
     except TmdbIntegrationError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc))
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
     rel_date = tmdb_data.get("release_date") or "2000"
     try:

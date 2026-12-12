@@ -246,9 +246,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       _showMessage('Veuillez remplir tous les champs.', isError: true);
       return;
     }
-    if (next.length < 6) {
+    if (next.length < 8) {
       _showMessage(
-        'Le nouveau mot de passe doit comporter au moins 6 caractères.',
+        'Le nouveau mot de passe doit comporter au moins 8 caractères.',
         isError: true,
       );
       return;

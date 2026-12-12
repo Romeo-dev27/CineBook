@@ -58,6 +58,133 @@ def init_db():
     run_safe_migrations(engine)
 
 
+def _resolve_genres(db, names, genre_cache):
+    """Retourne les objets Genre pour une liste de noms, en créant les manquants."""
+    resolved = []
+    for name in names:
+        if name not in genre_cache:
+            new_genre = Genre(name=name)
+            db.add(new_genre)
+            db.flush()
+            genre_cache[name] = new_genre
+        resolved.append(genre_cache[name])
+    return resolved
+
+
+def _resolve_tags(db, names, tag_cache):
+    """Retourne les objets AtmosphereTag pour une liste de noms, en créant les manquants."""
+    resolved = []
+    for name in names:
+        if name not in tag_cache:
+            new_tag = AtmosphereTag(name=name)
+            db.add(new_tag)
+            db.flush()
+            tag_cache[name] = new_tag
+        resolved.append(tag_cache[name])
+    return resolved
+
+
+def _build_color_palette(col_info):
+    """Construit la palette HSV (10 features) d'un film à partir des données extraites."""
+    return MovieColorPalette(
+        warmth=float(col_info.get("warmth", 0.0)),
+        coolness=float(col_info.get("coolness", 0.0)),
+        avg_brightness=float(col_info.get("avg_brightness", 0.0)),
+        avg_saturation=float(col_info.get("avg_saturation", 0.0)),
+        contrast=float(col_info.get("contrast", 0.0)),
+        colorfulness=float(col_info.get("colorfulness", 0.0)),
+        darkness_ratio=float(col_info.get("darkness_ratio", 0.0)),
+        vividness_ratio=float(col_info.get("vividness_ratio", 0.0)),
+        teal_ratio=float(col_info.get("teal_ratio", 0.0)),
+        orange_ratio=float(col_info.get("orange_ratio", 0.0)),
+    )
+
+
+def _build_feature_vector(vecs):
+    """Construit le vecteur de features précalculé d'un film."""
+    return MovieVector(
+        genre_vec=vecs["genre"],
+        atmosphere_vec=vecs["atmosphere"],
+        visual_vec=vecs["visual"],
+        era_scalar=float(vecs["era"][0]),
+        pacing_scalar=float(vecs["pacing"][0]),
+    )
+
+
+def _update_existing_movie(existing, data, movie_genres, movie_tags, palette_obj, vector_obj):
+    """Met à jour de façon idempotente un film déjà présent en base."""
+    existing.title = data["title"]
+    existing.original_title = data.get("original_title", "")
+    existing.year = data["year"]
+    existing.overview = data.get("overview", "")
+    existing.poster_path = data.get("poster_path", "")
+    existing.backdrop_path = data.get("backdrop_path", "")
+    existing.vote_average = data.get("vote_average", 0.0)
+    existing.vote_count = data.get("vote_count", 0)
+    existing.popularity = data.get("popularity", 0.0)
+    existing.pacing = data.get("pacing", 0.5)
+    existing.genres = movie_genres
+    existing.atmosphere_tags = movie_tags
+
+    if existing.color_palette:
+        _copy_color_palette_attributes(existing.color_palette, palette_obj)
+    else:
+        existing.color_palette = palette_obj
+
+    if existing.feature_vector:
+        existing.feature_vector.genre_vec = vector_obj.genre_vec
+        existing.feature_vector.atmosphere_vec = vector_obj.atmosphere_vec
+        existing.feature_vector.visual_vec = vector_obj.visual_vec
+        existing.feature_vector.era_scalar = vector_obj.era_scalar
+        existing.feature_vector.pacing_scalar = vector_obj.pacing_scalar
+    else:
+        existing.feature_vector = vector_obj
+
+
+def _insert_new_movie(db, tmdb_id, data, movie_genres, movie_tags, palette_obj, vector_obj):
+    """Insère un nouveau film en base."""
+    db.add(
+        Movie(
+            id=tmdb_id,
+            title=data["title"],
+            original_title=data.get("original_title", ""),
+            year=data["year"],
+            overview=data.get("overview", ""),
+            poster_path=data.get("poster_path", ""),
+            backdrop_path=data.get("backdrop_path", ""),
+            vote_average=data.get("vote_average", 0.0),
+            vote_count=data.get("vote_count", 0),
+            popularity=data.get("popularity", 0.0),
+            pacing=data.get("pacing", 0.5),
+            genres=movie_genres,
+            atmosphere_tags=movie_tags,
+            color_palette=palette_obj,
+            feature_vector=vector_obj,
+        )
+    )
+
+
+def _print_seed_summary(db, inserted_count, updated_count):
+    """Affiche le bilan du peuplement."""
+    total_movies = db.query(Movie).count()
+    total_genres = db.query(Genre).count()
+    total_tags = db.query(AtmosphereTag).count()
+
+    print("✅ Succès du peuplement SQLite :")
+    print(f"   • Films dans la base  : {total_movies} (nouveaux: {inserted_count}, maj: {updated_count})")
+    print(f"   • Genres uniques      : {total_genres}")
+    print(f"   • Tags d'atmosphère   : {total_tags}")
+    print(f"{'═' * 62}\n")
+
+
+def _print_seed_header(movies_count):
+    """Affiche l'en-tête du peuplement."""
+    print(f"\n{'═' * 62}")
+    print("  🎬 CineBook — Peuplement SQLite (Jalon 2)")
+    print(f"  Films à insérer : {movies_count}")
+    print(f"{'═' * 62}\n")
+
+
 def seed_database():
     if not MATRIX_FILE.exists():
         print(f"❌ Fichier introuvable : {MATRIX_FILE}")
@@ -69,12 +196,8 @@ def seed_database():
 
     db = SessionLocal()
     try:
-        print(f"\n{'═'*62}")
-        print(f"  🎬 CineBook — Peuplement SQLite (Jalon 2)")
-        print(f"  Films à insérer : {len(movies_data)}")
-        print(f"{'═'*62}\n")
+        _print_seed_header(len(movies_data))
 
-        # 1. Gestion des caches pour les entités uniques (Genres et Tags)
         genre_cache = {g.name: g for g in db.query(Genre).all()}
         tag_cache = {t.name: t for t in db.query(AtmosphereTag).all()}
 
@@ -85,114 +208,20 @@ def seed_database():
             tmdb_id = data["id"]
             existing = db.query(Movie).filter(Movie.id == tmdb_id).first()
 
-            # Résolution des genres
-            movie_genres = []
-            for gname in data.get("genres", []):
-                if gname not in genre_cache:
-                    new_g = Genre(name=gname)
-                    db.add(new_g)
-                    db.flush()
-                    genre_cache[gname] = new_g
-                movie_genres.append(genre_cache[gname])
-
-            # Résolution des tags d'atmosphère
-            movie_tags = []
-            for tname in data.get("atmosphere_tags", []):
-                if tname not in tag_cache:
-                    new_t = AtmosphereTag(name=tname)
-                    db.add(new_t)
-                    db.flush()
-                    tag_cache[tname] = new_t
-                movie_tags.append(tag_cache[tname])
-
-            # Palette de couleurs (10 features HSV)
-            col_info = color_data.get(mid_str, {})
-            palette_obj = MovieColorPalette(
-                warmth=float(col_info.get("warmth", 0.0)),
-                coolness=float(col_info.get("coolness", 0.0)),
-                avg_brightness=float(col_info.get("avg_brightness", 0.0)),
-                avg_saturation=float(col_info.get("avg_saturation", 0.0)),
-                contrast=float(col_info.get("contrast", 0.0)),
-                colorfulness=float(col_info.get("colorfulness", 0.0)),
-                darkness_ratio=float(col_info.get("darkness_ratio", 0.0)),
-                vividness_ratio=float(col_info.get("vividness_ratio", 0.0)),
-                teal_ratio=float(col_info.get("teal_ratio", 0.0)),
-                orange_ratio=float(col_info.get("orange_ratio", 0.0)),
-            )
-
-            # Vecteurs précalculés (JSON)
-            vecs = data["vectors"]
-            vector_obj = MovieVector(
-                genre_vec=vecs["genre"],
-                atmosphere_vec=vecs["atmosphere"],
-                visual_vec=vecs["visual"],
-                era_scalar=float(vecs["era"][0]),
-                pacing_scalar=float(vecs["pacing"][0]),
-            )
+            movie_genres = _resolve_genres(db, data.get("genres", []), genre_cache)
+            movie_tags = _resolve_tags(db, data.get("atmosphere_tags", []), tag_cache)
+            palette_obj = _build_color_palette(color_data.get(mid_str, {}))
+            vector_obj = _build_feature_vector(data["vectors"])
 
             if existing:
-                # Mise à jour idempotente
-                existing.title = data["title"]
-                existing.original_title = data.get("original_title", "")
-                existing.year = data["year"]
-                existing.overview = data.get("overview", "")
-                existing.poster_path = data.get("poster_path", "")
-                existing.backdrop_path = data.get("backdrop_path", "")
-                existing.vote_average = data.get("vote_average", 0.0)
-                existing.vote_count = data.get("vote_count", 0)
-                existing.popularity = data.get("popularity", 0.0)
-                existing.pacing = data.get("pacing", 0.5)
-                existing.genres = movie_genres
-                existing.atmosphere_tags = movie_tags
-
-                if existing.color_palette:
-                    _copy_color_palette_attributes(existing.color_palette, palette_obj)
-                else:
-                    existing.color_palette = palette_obj
-
-                if existing.feature_vector:
-                    existing.feature_vector.genre_vec = vector_obj.genre_vec
-                    existing.feature_vector.atmosphere_vec = vector_obj.atmosphere_vec
-                    existing.feature_vector.visual_vec = vector_obj.visual_vec
-                    existing.feature_vector.era_scalar = vector_obj.era_scalar
-                    existing.feature_vector.pacing_scalar = vector_obj.pacing_scalar
-                else:
-                    existing.feature_vector = vector_obj
-
+                _update_existing_movie(existing, data, movie_genres, movie_tags, palette_obj, vector_obj)
                 updated_count += 1
             else:
-                # Nouvelle insertion
-                new_movie = Movie(
-                    id=tmdb_id,
-                    title=data["title"],
-                    original_title=data.get("original_title", ""),
-                    year=data["year"],
-                    overview=data.get("overview", ""),
-                    poster_path=data.get("poster_path", ""),
-                    backdrop_path=data.get("backdrop_path", ""),
-                    vote_average=data.get("vote_average", 0.0),
-                    vote_count=data.get("vote_count", 0),
-                    popularity=data.get("popularity", 0.0),
-                    pacing=data.get("pacing", 0.5),
-                    genres=movie_genres,
-                    atmosphere_tags=movie_tags,
-                    color_palette=palette_obj,
-                    feature_vector=vector_obj,
-                )
-                db.add(new_movie)
+                _insert_new_movie(db, tmdb_id, data, movie_genres, movie_tags, palette_obj, vector_obj)
                 inserted_count += 1
 
         db.commit()
-
-        total_movies = db.query(Movie).count()
-        total_genres = db.query(Genre).count()
-        total_tags = db.query(AtmosphereTag).count()
-
-        print(f"✅ Succès du peuplement SQLite :")
-        print(f"   • Films dans la base  : {total_movies} (nouveaux: {inserted_count}, maj: {updated_count})")
-        print(f"   • Genres uniques      : {total_genres}")
-        print(f"   • Tags d'atmosphère   : {total_tags}")
-        print(f"{'═'*62}\n")
+        _print_seed_summary(db, inserted_count, updated_count)
 
     except Exception as e:
         db.rollback()

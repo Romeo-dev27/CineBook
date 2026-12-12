@@ -8,6 +8,7 @@ sans dépendre d'effets de bord à l'importation.
 
 import io
 import json
+import logging
 import os
 import re
 import urllib.error
@@ -47,9 +48,13 @@ _KEYWORD_RULES: Dict[str, List[str]] = {
 }
 
 
+logger = logging.getLogger("cinebook.tmdb")
+
+
 class TmdbIntegrationError(Exception):
     def __init__(self, message: str, status_code: int = 502):
         super().__init__(message)
+        self.message = message
         self.status_code = status_code
 
 
@@ -82,7 +87,9 @@ def _tmdb_get_json(path: str, params: Optional[Dict[str, Any]] = None) -> Dict[s
             raise TmdbIntegrationError("Clé API TMDb invalide ou expirée.", status_code=503) from exc
         raise TmdbIntegrationError(f"Erreur TMDb ({exc.code}).", status_code=502) from exc
     except Exception as exc:
-        raise TmdbIntegrationError(f"Impossible de joindre TMDb : {exc}", status_code=502) from exc
+        # Le détail brut peut contenir l'URL complète (donc la clé API) : on ne le renvoie jamais au client.
+        logger.warning("Appel TMDb impossible (%s)", type(exc).__name__)
+        raise TmdbIntegrationError("Impossible de joindre TMDb.", status_code=502) from exc
 
 
 def search_tmdb_movies(query: str, year: Optional[int] = None) -> List[Dict[str, Any]]:

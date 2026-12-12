@@ -2,13 +2,14 @@
 auth.py — Routes REST pour l'inscription, la connexion et le profil utilisateur
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User
 from schemas import UserRegister, UserLogin, UserOut, TokenOut
-from auth import hash_password, verify_password, create_access_token, get_current_user
+from auth import hash_password, verify_password_and_upgrade, create_user_token, get_current_user
+from rate_limit import is_blocked, record_failure, reset
 
 router = APIRouter(prefix="/api/auth", tags=["Authentification & Comptes"])
 
@@ -48,7 +49,7 @@ def register(user_data: UserRegister, db: Session = Depends(get_db)):
     db.refresh(user)
 
     # Génération du token JWT
-    token = create_access_token({"sub": str(user.id), "email": user.email, "role": user.role})
+    token = create_user_token(user)
 
     return TokenOut(
         access_token=token,
@@ -63,16 +64,35 @@ def register(user_data: UserRegister, db: Session = Depends(get_db)):
     summary="Connexion utilisateur",
     description="Authentifie un utilisateur et renvoie son JWT d'accès."
 )
-def login(credentials: UserLogin, db: Session = Depends(get_db)):
+def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
     email = credentials.email.lower().strip()
-    user = db.query(User).filter(User.email == email).first()
+    client_ip = request.client.host if request.client else "unknown"
+    limit_keys = (f"ip:{client_ip}", f"email:{email}")
 
-    if not user or not verify_password(credentials.password, user.hashed_password):
+    if is_blocked(*limit_keys):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Trop de tentatives de connexion. Réessayez dans quelques minutes.",
+        )
+
+    user = db.query(User).filter(User.email == email).first()
+    valid, new_hash = (False, None)
+    if user:
+        valid, new_hash = verify_password_and_upgrade(credentials.password, user.hashed_password)
+
+    if not user or not valid:
+        record_failure(*limit_keys)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Identifiants incorrects (email ou mot de passe invalide).",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    reset(*limit_keys)
+    if new_hash:
+        # Migration transparente PBKDF2 -> Argon2id lors de la première connexion réussie
+        user.hashed_password = new_hash
+        db.commit()
 
     if not user.is_active:
         raise HTTPException(
@@ -80,7 +100,7 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
             detail="Ce compte a été désactivé par un administrateur.",
         )
 
-    token = create_access_token({"sub": str(user.id), "email": user.email, "role": user.role})
+    token = create_user_token(user)
 
     return TokenOut(
         access_token=token,

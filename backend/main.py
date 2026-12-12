@@ -54,6 +54,11 @@ except Exception:
     finally:
         _db.close()
 
+# En production (Render), la documentation interactive est désactivée sauf si
+# ENABLE_DOCS=1 : elle expose la surface complète de l'API à un attaquant.
+_IS_PRODUCTION = bool(os.getenv("RENDER"))
+_DOCS_ENABLED = not _IS_PRODUCTION or os.getenv("ENABLE_DOCS", "").strip() == "1"
+
 app = FastAPI(
     title="CineBook API",
     description=(
@@ -62,20 +67,24 @@ app = FastAPI(
         "avec modificateur de découverte et gestion de comptes utilisateurs."
     ),
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json"
+    docs_url="/docs" if _DOCS_ENABLED else None,
+    redoc_url="/redoc" if _DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if _DOCS_ENABLED else None,
 )
 
 # ── Middleware CORS (Essentiel pour Flutter Web / Mobile) ──────────────────────
 # L'auth se fait par en-tête Bearer, jamais par cookie : allow_credentials doit
 # rester faux, sinon Starlette échoit n'importe quelle origine sur des requêtes
 # authentifiées.
+# Sans liste explicite, aucune origine navigateur n'est autorisée (pas de repli sur "*").
+# En développement local, les origines localhost sont acceptées pour Flutter web.
 _cors_origins = [o.strip() for o in os.getenv("CORS_ALLOW_ORIGINS", "").split(",") if o.strip()]
+if not _cors_origins and not _IS_PRODUCTION:
+    _cors_origins = ["http://localhost:8080", "http://localhost:5000", "http://127.0.0.1:8080"]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins or ["*"],
+    allow_origins=_cors_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -101,6 +110,14 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault(
             "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
         )
+        # HSTS : impose HTTPS aux navigateurs qui appellent l'API (Render force déjà HTTPS)
+        if _IS_PRODUCTION:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=63072000; includeSubDomains"
+            )
+        # Données de compte : interdit la mise en cache intermédiaire (proxy, navigateur partagé)
+        if request.url.path.startswith(("/api/auth", "/api/profile", "/api/watchlist", "/api/admin")):
+            response.headers.setdefault("Cache-Control", "no-store")
         return response
 
 

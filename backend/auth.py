@@ -2,9 +2,11 @@
 auth.py — Sécurité, Hachage de mot de passe et Gestion des JWT pour CineBook
 
 Fournit :
-- Hachage cryptographique sécurisé PBKDF2-HMAC-SHA256 (résistant aux attaques par timing)
+- Hachage Argon2id (argon2-cffi) pour les nouveaux mots de passe
+- Vérification des anciens hachages PBKDF2-SHA256, avec migration transparente vers Argon2id
 - Génération et vérification de jetons JWT conformes RFC 7519 (compatibles Supabase)
-- Dépendance FastAPI get_current_user pour protéger les routes de Watchlist
+- Révocation des jetons via `token_version` (incrémenté au changement de mot de passe)
+- Dépendance FastAPI get_current_user pour protéger les routes
 """
 
 import os
@@ -13,9 +15,11 @@ import hmac
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Tuple
 
 import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -23,12 +27,17 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import User
 
-# Configuration des clés
-# Sans JWT_SECRET explicite, on génère une clé éphémère plutôt que d'utiliser un
-# secret publié dans le dépôt : les jetons deviennent alors invalides à chaque
-# redémarrement, ce qui force la configuration réelle en production.
-JWT_SECRET = os.getenv("JWT_SECRET") or secrets.token_hex(32)
-if not os.getenv("JWT_SECRET"):
+# ── Configuration des clés ────────────────────────────────────────────────────
+# Sur Render (variable RENDER définie automatiquement), JWT_SECRET est obligatoire :
+# sans secret stable, les sessions seraient invalidées à chaque redémarrage et
+# un secret ouvert dans le dépôt permettrait de forger des jetons.
+# En local, une clé éphémère est générée à défaut.
+_IS_PRODUCTION = bool(os.getenv("RENDER"))
+JWT_SECRET = os.getenv("JWT_SECRET", "")
+if not JWT_SECRET:
+    if _IS_PRODUCTION:
+        raise RuntimeError("JWT_SECRET doit être défini en production.")
+    JWT_SECRET = secrets.token_hex(32)
     print("[WARN] JWT_SECRET absent - tokens invalides a chaque redemarrage.", file=sys.stderr)
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 7
@@ -36,19 +45,19 @@ ACCESS_TOKEN_EXPIRE_DAYS = 7
 # Schéma HTTP Bearer standard
 security_scheme = HTTPBearer(auto_error=False)
 
+# Argon2id avec les paramètres par défaut d'argon2-cffi (conformes RFC 9106)
+_password_hasher = PasswordHasher()
+
 
 # ── Fonctions de Hachage de Mots de Passe ──────────────────────────────────────
 
 def hash_password(password: str) -> str:
-    """Hache un mot de passe en utilisant PBKDF2 avec SHA-256 et un sel aléatoire."""
-    salt = secrets.token_bytes(16)
-    iterations = 100_000
-    derived = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
-    return f"pbkdf2:sha256:{iterations}${salt.hex()}${derived.hex()}"
+    """Hache un mot de passe avec Argon2id (sel aléatoire généré par la bibliothèque)."""
+    return _password_hasher.hash(password)
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Vérifie un mot de passe en temps constant pour éviter les attaques temporelles."""
+def _verify_legacy_pbkdf2(plain_password: str, hashed_password: str) -> bool:
+    """Vérifie un ancien hachage PBKDF2 au format `pbkdf2:sha256:N$salt$hash`."""
     try:
         parts = hashed_password.split("$")
         if len(parts) != 3:
@@ -57,11 +66,41 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         iterations = int(meta.split(":")[-1])
         salt = bytes.fromhex(salt_hex)
         expected_hash = bytes.fromhex(hash_hex)
-
         derived = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt, iterations)
         return hmac.compare_digest(derived, expected_hash)
     except Exception:
         return False
+
+
+def verify_password_and_upgrade(plain_password: str, hashed_password: str) -> Tuple[bool, Optional[str]]:
+    """
+    Vérifie un mot de passe et renvoie (valide, nouveau_hash_ou_None).
+
+    Si le mot de passe est valide mais stocké avec l'ancien schéma PBKDF2, un nouveau
+    hachage Argon2id est retourné pour être enregistré : la migration se fait donc
+    au fil des connexions, sans réinitialiser aucun compte.
+    """
+    if not hashed_password:
+        return False, None
+
+    if hashed_password.startswith("$argon2"):
+        try:
+            _password_hasher.verify(hashed_password, plain_password)
+        except (VerifyMismatchError, VerificationError, InvalidHashError):
+            return False, None
+        if _password_hasher.check_needs_rehash(hashed_password):
+            return True, hash_password(plain_password)
+        return True, None
+
+    if _verify_legacy_pbkdf2(plain_password, hashed_password):
+        return True, hash_password(plain_password)
+    return False, None
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Vérifie un mot de passe (Argon2id ou ancien PBKDF2) sans migration."""
+    valid, _ = verify_password_and_upgrade(plain_password, hashed_password)
+    return valid
 
 
 # ── Gestion des Tokens JWT ────────────────────────────────────────────────────
@@ -76,6 +115,16 @@ def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta]
 
     to_encode.update({"exp": expire, "iat": datetime.now(timezone.utc)})
     return jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def create_user_token(user: User) -> str:
+    """Crée le jeton d'accès d'un utilisateur, lié à sa version de jeton courante."""
+    return create_access_token({
+        "sub": str(user.id),
+        "email": user.email,
+        "role": user.role,
+        "tv": int(user.token_version or 0),
+    })
 
 
 def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
@@ -95,13 +144,15 @@ def get_current_user(
 ) -> User:
     """
     Extrait l'utilisateur à partir du Bearer Token dans l'en-tête Authorization.
-    Lève un code 401 si le token est manquant, corrompu ou expiré.
+    Lève un code 401 si le token est manquant, corrompu, expiré ou révoqué.
     """
+    unauthorized_headers = {"WWW-Authenticate": "Bearer"}
+
     if not credentials or not credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentification requise. Aucun jeton Bearer fourni.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=unauthorized_headers,
         )
 
     payload = decode_access_token(credentials.credentials)
@@ -109,23 +160,37 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Jeton invalide ou session expirée. Veuillez vous reconnecter.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=unauthorized_headers,
         )
 
-    user_id = payload.get("sub") or payload.get("user_id")
-    if not user_id:
+    try:
+        user_id = int(payload.get("sub") or payload.get("user_id"))
+    except (TypeError, ValueError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Jeton malformé : identifiant utilisateur absent.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=unauthorized_headers,
         )
 
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Compte utilisateur introuvable ou supprimé.",
-            headers={"WWW-Authenticate": "Bearer"},
+            headers=unauthorized_headers,
+        )
+
+    # Les jetons émis avant un changement de mot de passe (ou une révocation) sont refusés.
+    # Les anciens jetons sans claim `tv` restent valides tant que la version reste à 0.
+    try:
+        token_version = int(payload.get("tv", 0))
+    except (TypeError, ValueError):
+        token_version = -1
+    if token_version != int(user.token_version or 0):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session révoquée. Veuillez vous reconnecter.",
+            headers=unauthorized_headers,
         )
 
     if not user.is_active:

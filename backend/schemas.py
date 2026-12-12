@@ -9,6 +9,10 @@ from typing import List, Dict, Optional
 from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
+# Politique de mot de passe (NIST SP 800-63B : longueur, sans règle de composition forcée)
+PASSWORD_MIN_LENGTH = 8
+PASSWORD_MAX_LENGTH = 128
+
 
 
 
@@ -150,7 +154,7 @@ class RecommendResponse(BaseModel):
 
 class UserRegister(BaseModel):
     email: str = Field(description="Adresse email de l'utilisateur")
-    password: str = Field(min_length=6, description="Mot de passe (minimum 6 caractères)")
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH, description="Mot de passe (8 à 128 caractères)")
     display_name: Optional[str] = Field(default=None, max_length=100, description="Nom d'affichage optionnel")
 
     model_config = ConfigDict(extra="ignore")
@@ -230,7 +234,7 @@ class UserPreferencesUpdate(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1)
-    new_password: str = Field(min_length=6)
+    new_password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 
 class DeleteAccountRequest(BaseModel):

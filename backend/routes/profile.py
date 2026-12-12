@@ -14,7 +14,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from auth import get_current_user, hash_password, verify_password
+from auth import create_user_token, get_current_user, hash_password, verify_password
 from database import get_db
 from models import Movie, User, ViewingHistoryItem, WatchlistItem
 from movie_utils import MOOD_TO_ATMOSPHERES, to_movie_brief_out
@@ -304,10 +304,18 @@ def change_password(
             detail="Le mot de passe actuel est incorrect.",
         )
 
+    # Révoque tous les jetons émis avant ce changement (token_version), puis renvoie
+    # un nouveau jeton à la session courante pour ne pas la déconnecter.
     current_user.hashed_password = hash_password(req.new_password)
+    current_user.token_version = int(current_user.token_version or 0) + 1
     current_user.updated_at = datetime.now(timezone.utc)
     db.commit()
-    return {"status": "success", "message": "Mot de passe mis à jour."}
+    db.refresh(current_user)
+    return {
+        "status": "success",
+        "message": "Mot de passe mis à jour.",
+        "access_token": create_user_token(current_user),
+    }
 
 
 @router.delete("", summary="Supprimer définitivement son propre compte")
