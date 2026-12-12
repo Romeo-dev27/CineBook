@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../models/user.dart';
 import '../services/admin_service.dart';
+import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
@@ -94,7 +96,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _overviewError = e.toString().replaceAll('Exception: ', '');
+          _overviewError = ApiException.from(e).message;
           _isLoadingOverview = false;
         });
       }
@@ -116,7 +118,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoadingMovies = false);
-        _showMessage(e.toString().replaceAll('Exception: ', ''), isError: true);
+        _showError(e);
       }
     }
   }
@@ -137,9 +139,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoadingUsers = false);
-        _showMessage(e.toString().replaceAll('Exception: ', ''), isError: true);
+        _showError(e);
       }
     }
+  }
+
+  void _showError(Object error) {
+    final message = errorMessageFor(error);
+    if (message != null) _showMessage(message, isError: true);
   }
 
   void _showMessage(String msg, {bool isError = false}) {
@@ -195,7 +202,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       }
     } catch (e) {
       if (mounted) {
-        _showMessage(e.toString().replaceAll('Exception: ', ''), isError: true);
+        _showError(e);
       }
     }
   }
@@ -236,7 +243,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       }
     } catch (e) {
       if (mounted) {
-        _showMessage(e.toString().replaceAll('Exception: ', ''), isError: true);
+        _showError(e);
       }
     }
   }
@@ -271,7 +278,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       }
     } catch (e) {
       if (mounted) {
-        _showMessage(e.toString().replaceAll('Exception: ', ''), isError: true);
+        _showError(e);
       }
     }
   }
@@ -408,7 +415,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         if (mounted) _showMessage('Métadonnées mises à jour.');
       } catch (e) {
         if (mounted) {
-          _showMessage(e.toString().replaceAll('Exception: ', ''), isError: true);
+          _showError(e);
         }
       }
     }
@@ -430,188 +437,243 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          Future<void> runSearch() async {
-            final q = queryCtrl.text.trim();
-            if (q.isEmpty) return;
-            setDialogState(() {
-              searching = true;
-              dialogError = null;
-            });
-            try {
-              final list = await _adminService.searchTmdb(
-                q,
-                year: int.tryParse(yearCtrl.text.trim()),
-              );
+      // Les champs sont libérés avec le dialogue, après son animation de sortie.
+      builder: (ctx) => _DisposeWithDialog(
+        controllers: [queryCtrl, yearCtrl],
+        child: StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            Future<void> runSearch() async {
+              final q = queryCtrl.text.trim();
+              if (q.isEmpty) return;
               setDialogState(() {
-                results = list;
-                searching = false;
+                searching = true;
+                dialogError = null;
               });
-            } catch (e) {
-              setDialogState(() {
-                dialogError = e.toString().replaceAll('Exception: ', '');
-                searching = false;
-              });
+              try {
+                final list = await _adminService.searchTmdb(
+                  q,
+                  year: int.tryParse(yearCtrl.text.trim()),
+                );
+                setDialogState(() {
+                  results = list;
+                  searching = false;
+                });
+              } catch (e) {
+                setDialogState(() {
+                  dialogError = ApiException.from(e).message;
+                  searching = false;
+                });
+              }
             }
-          }
 
-          return AlertDialog(
-            title: const Text('Importer un film depuis TMDb'),
-            content: SizedBox(
-              width: 600,
-              height: 440,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            final size = MediaQuery.sizeOf(ctx);
+            final narrow = size.width < 600;
+            // Petit écran : tout le dialogue défile, clavier ouvert compris.
+            final compact = narrow || size.height < 500;
+
+            final titleField = TextField(
+              controller: queryCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Titre TMDb',
+                hintText: 'ex: Dune, Parasite...',
+              ),
+              onSubmitted: (_) => runSearch(),
+            );
+            final yearField = TextField(
+              controller: yearCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Année'),
+              onSubmitted: (_) => runSearch(),
+            );
+            final searchButton = ElevatedButton(
+              onPressed: searching ? null : runSearch,
+              child: const Text('Chercher'),
+            );
+
+            Widget resultTile(TmdbSearchResult item) {
+              final summary = Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: TextField(
-                          controller: queryCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Titre TMDb',
-                            hintText: 'ex: Dune, Parasite...',
-                          ),
-                          onSubmitted: (_) => runSearch(),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: yearCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Année'),
-                          onSubmitted: (_) => runSearch(),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: searching ? null : runSearch,
-                        child: const Text('Chercher'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (dialogError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        dialogError!,
-                        style: TextStyle(color: context.cineColors.ruby, fontSize: 12),
-                      ),
-                    ),
+                  if (item.posterUrl != null)
+                    Image.network(
+                      item.posterUrl!,
+                      width: 40,
+                      height: 60,
+                      fit: BoxFit.cover,
+                      errorBuilder: (c, e, s) =>
+                          const SizedBox(width: 40, height: 60),
+                    )
+                  else
+                    const SizedBox(width: 40, height: 60),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: searching
-                        ? const Center(child: CircularProgressIndicator())
-                        : results.isEmpty
-                            ? const Center(
-                                child: Text(
-                                  'Recherchez un film sur TMDb pour l’importer avec analyse couleur et tags.',
-                                ),
-                              )
-                            : ListView.separated(
-                                itemCount: results.length,
-                                separatorBuilder: (context, i) =>
-                                    const Divider(height: 12),
-                                itemBuilder: (context, idx) {
-                                  final item = results[idx];
-                                  return Row(
-                                    children: [
-                                      if (item.posterUrl != null)
-                                        Image.network(
-                                          item.posterUrl!,
-                                          width: 40,
-                                          height: 60,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (c, e, s) =>
-                                              const SizedBox(width: 40, height: 60),
-                                        )
-                                      else
-                                        const SizedBox(width: 40, height: 60),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '${item.title} (${item.year})',
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                            Text(
-                                              'TMDb #${item.tmdbId} • ★ ${item.voteAverage.toStringAsFixed(1)}',
-                                              style: const TextStyle(fontSize: 12),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      if (item.alreadyInCatalog)
-                                        const Chip(label: Text('Déjà présent'))
-                                      else
-                                        ElevatedButton(
-                                          onPressed: importingId != null
-                                              ? null
-                                              : () async {
-                                                  setDialogState(() {
-                                                    importingId = item.tmdbId;
-                                                    dialogError = null;
-                                                  });
-                                                  try {
-                                                    await _adminService
-                                                        .importFromTmdb(item.tmdbId);
-                                                    await Future.wait([
-                                                      _loadMovies(),
-                                                      _loadOverview(),
-                                                    ]);
-                                                    widget.onCatalogueChanged?.call();
-                                                    if (ctx.mounted) {
-                                                      Navigator.of(ctx).pop();
-                                                    }
-                                                    if (mounted) {
-                                                      _showMessage(
-                                                        '« ${item.title} » importé dans CineBook.',
-                                                      );
-                                                    }
-                                                  } catch (e) {
-                                                    setDialogState(() {
-                                                      importingId = null;
-                                                      dialogError = e
-                                                          .toString()
-                                                          .replaceAll('Exception: ', '');
-                                                    });
-                                                  }
-                                                },
-                                          child: Text(
-                                            importingId == item.tmdbId
-                                                ? 'Import...'
-                                                : 'Importer',
-                                          ),
-                                        ),
-                                    ],
-                                  );
-                                },
-                              ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${item.title} (${item.year})',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          'TMDb #${item.tmdbId} • ★ ${item.voteAverage.toStringAsFixed(1)}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
+              );
+              final Widget action = item.alreadyInCatalog
+                  ? const Chip(label: Text('Déjà présent'))
+                  : ElevatedButton(
+                      onPressed: importingId != null
+                        ? null
+                        : () async {
+                            setDialogState(() {
+                              importingId = item.tmdbId;
+                              dialogError = null;
+                            });
+                            try {
+                              await _adminService
+                                  .importFromTmdb(item.tmdbId);
+                              await Future.wait([
+                                _loadMovies(),
+                                _loadOverview(),
+                              ]);
+                              widget.onCatalogueChanged?.call();
+                              if (ctx.mounted) {
+                                Navigator.of(ctx).pop();
+                              }
+                              if (mounted) {
+                                _showMessage(
+                                  '« ${item.title} » importé dans CineBook.',
+                                );
+                              }
+                            } catch (e) {
+                              setDialogState(() {
+                                importingId = null;
+                                dialogError = ApiException.from(e).message;
+                              });
+                            }
+                          },
+                      child: Text(
+                        importingId == item.tmdbId ? 'Import...' : 'Importer',
+                      ),
+                    );
+              if (narrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [summary, const SizedBox(height: 4), action],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: summary),
+                  action,
+                ],
+              );
+            }
+
+            const emptyHint = Center(
+              child: Text(
+                'Recherchez un film sur TMDb pour l’importer avec analyse couleur et tags.',
+                textAlign: TextAlign.center,
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Fermer'),
-              ),
-            ],
-          );
-        },
+            );
+            final searchForm = <Widget>[
+              if (narrow) ...[
+                titleField,
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: yearField),
+                    const SizedBox(width: 8),
+                    searchButton,
+                  ],
+                ),
+              ] else
+                Row(
+                  children: [
+                    Expanded(flex: 3, child: titleField),
+                    const SizedBox(width: 8),
+                    Expanded(child: yearField),
+                    const SizedBox(width: 8),
+                    searchButton,
+                  ],
+                ),
+              const SizedBox(height: 12),
+              if (dialogError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    dialogError!,
+                    style: TextStyle(color: context.cineColors.ruby, fontSize: 12),
+                  ),
+                ),
+            ];
+
+            return AlertDialog(
+              scrollable: compact,
+              insetPadding: compact
+                  ? const EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+                  : null,
+              contentPadding: compact
+                  ? const EdgeInsets.fromLTRB(16, 12, 16, 8)
+                  : null,
+              title: const Text('Importer un film depuis TMDb'),
+              content: compact
+                  ? SizedBox(
+                      width: 600,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...searchForm,
+                          if (searching)
+                            const Center(child: CircularProgressIndicator())
+                          else if (results.isEmpty)
+                            emptyHint
+                          else
+                            for (final (index, item) in results.indexed) ...[
+                              if (index > 0) const Divider(height: 12),
+                              resultTile(item),
+                            ],
+                        ],
+                      ),
+                    )
+                  : SizedBox(
+                      width: 600,
+                      height: 440,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...searchForm,
+                          Expanded(
+                            child: searching
+                                ? const Center(child: CircularProgressIndicator())
+                                : results.isEmpty
+                                ? emptyHint
+                                : ListView.separated(
+                                    itemCount: results.length,
+                                    separatorBuilder: (context, i) =>
+                                        const Divider(height: 12),
+                                    itemBuilder: (context, idx) =>
+                                        resultTile(results[idx]),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Fermer'),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
-
-    queryCtrl.dispose();
-    yearCtrl.dispose();
   }
 
   @override
@@ -908,127 +970,136 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1080),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 420,
-                    child: TextField(
-                      controller: _movieSearchController,
-                      decoration: const InputDecoration(
-                        labelText: 'Rechercher dans le catalogue CineBook',
-                        prefixIcon: Icon(Icons.search, size: 18),
-                      ),
-                      onChanged: (_) {
-                        _movieDebounce?.cancel();
-                        _movieDebounce = Timer(
-                          const Duration(milliseconds: 300),
-                          _loadMovies,
-                        );
-                      },
-                    ),
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: _openTmdbImportDialog,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Ajouter depuis TMDb'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Expanded(
-                child: _isLoadingMovies
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.separated(
-                        itemCount: _movies.length,
-                        separatorBuilder: (context, i) =>
-                            const SizedBox(height: 8),
-                        itemBuilder: (context, idx) {
-                          final movie = _movies[idx];
-                          return Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: colors.border),
+          // Clavier ouvert en paysage : la zone devient minuscule, on garde une
+          // hauteur minimale et on défile au lieu de déborder.
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: SizedBox(
+                height: math.max(constraints.maxHeight, 200),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 420,
+                          child: TextField(
+                            controller: _movieSearchController,
+                            decoration: const InputDecoration(
+                              labelText: 'Rechercher dans le catalogue CineBook',
+                              prefixIcon: Icon(Icons.search, size: 18),
                             ),
-                            child: Row(
-                              children: [
-                                if (movie.posterUrl != null)
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(2),
-                                    child: Image.network(
-                                      movie.posterUrl!,
-                                      width: 40,
-                                      height: 60,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (c, e, s) =>
-                                          const SizedBox(width: 40, height: 60),
-                                    ),
-                                  )
-                                else
-                                  Container(
-                                    width: 40,
-                                    height: 60,
-                                    color: colors.posterPlaceholder,
-                                    child: Icon(Icons.movie_outlined, color: colors.textMuted),
+                            onChanged: (_) {
+                              _movieDebounce?.cancel();
+                              _movieDebounce = Timer(
+                                const Duration(milliseconds: 300),
+                                _loadMovies,
+                              );
+                            },
+                          ),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: _openTmdbImportDialog,
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Ajouter depuis TMDb'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Expanded(
+                      child: _isLoadingMovies
+                          ? const Center(child: CircularProgressIndicator())
+                          : ListView.separated(
+                              itemCount: _movies.length,
+                              separatorBuilder: (context, i) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (context, idx) {
+                                final movie = _movies[idx];
+                                return Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: colors.surface,
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: colors.border),
                                   ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                  child: Row(
                                     children: [
-                                      Text(
-                                        '${movie.title} (${movie.year})',
-                                        style: TextStyle(
-                                          fontFamily: AppTheme.displayFont,
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w600,
-                                          color: colors.textPrimary,
+                                      if (movie.posterUrl != null)
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(2),
+                                          child: Image.network(
+                                            movie.posterUrl!,
+                                            width: 40,
+                                            height: 60,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (c, e, s) =>
+                                                const SizedBox(width: 40, height: 60),
+                                          ),
+                                        )
+                                      else
+                                        Container(
+                                          width: 40,
+                                          height: 60,
+                                          color: colors.posterPlaceholder,
+                                          child: Icon(Icons.movie_outlined, color: colors.textMuted),
+                                        ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '${movie.title} (${movie.year})',
+                                              style: TextStyle(
+                                                fontFamily: AppTheme.displayFont,
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w600,
+                                                color: colors.textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              'ID #${movie.id} • ★ ${movie.voteAverage.toStringAsFixed(1)} • ${movie.genres.join(', ')}',
+                                              style: TextStyle(
+                                                color: colors.textSecondary,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        'ID #${movie.id} • ★ ${movie.voteAverage.toStringAsFixed(1)} • ${movie.genres.join(', ')}',
-                                        style: TextStyle(
-                                          color: colors.textSecondary,
-                                          fontSize: 12,
+                                      if (widget.onOpenDetails != null)
+                                        IconButton(
+                                          tooltip: 'Voir la fiche',
+                                          icon: const Icon(Icons.visibility_outlined, size: 18),
+                                          onPressed: () =>
+                                              widget.onOpenDetails!(movie),
                                         ),
+                                      IconButton(
+                                        tooltip: 'Modifier les métadonnées',
+                                        icon: const Icon(Icons.edit_outlined, size: 18),
+                                        onPressed: () => _openEditMovieDialog(movie),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Retirer du catalogue',
+                                        icon: Icon(Icons.delete_outline, color: colors.ruby, size: 19),
+                                        onPressed: () => _confirmDeleteMovie(movie),
                                       ),
                                     ],
                                   ),
-                                ),
-                                if (widget.onOpenDetails != null)
-                                  IconButton(
-                                    tooltip: 'Voir la fiche',
-                                    icon: const Icon(Icons.visibility_outlined, size: 18),
-                                    onPressed: () =>
-                                        widget.onOpenDetails!(movie),
-                                  ),
-                                IconButton(
-                                  tooltip: 'Modifier les métadonnées',
-                                  icon: const Icon(Icons.edit_outlined, size: 18),
-                                  onPressed: () => _openEditMovieDialog(movie),
-                                ),
-                                IconButton(
-                                  tooltip: 'Retirer du catalogue',
-                                  icon: Icon(Icons.delete_outline, color: colors.ruby, size: 19),
-                                  onPressed: () => _confirmDeleteMovie(movie),
-                                ),
-                              ],
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1043,155 +1114,195 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1080),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 420,
-                    child: TextField(
-                      controller: _userSearchController,
-                      decoration: const InputDecoration(
-                        labelText: 'Rechercher par nom ou email',
-                        prefixIcon: Icon(Icons.search, size: 18),
-                      ),
-                      onChanged: (_) {
-                        _userDebounce?.cancel();
-                        _userDebounce = Timer(
-                          const Duration(milliseconds: 300),
-                          _loadUsers,
-                        );
-                      },
+          child: MediaQuery.sizeOf(context).height < 500
+              // Écran bas : la recherche défile avec la liste.
+              ? CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: _buildUserFilters(),
                     ),
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    children: ['ALL', 'USER', 'ADMIN'].map((role) {
-                      return ChoiceChip(
-                        label: Text(role == 'ALL' ? 'Tous' : role),
-                        selected: _roleFilter == role,
-                        onSelected: (selected) {
-                          if (!selected) return;
-                          setState(() => _roleFilter = role);
-                          _loadUsers();
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Expanded(
-                child: _isLoadingUsers
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.separated(
+                    const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                    if (_isLoadingUsers)
+                      const SliverToBoxAdapter(
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else
+                      SliverList.separated(
                         itemCount: _users.length,
                         separatorBuilder: (context, i) =>
                             const SizedBox(height: 8),
-                        itemBuilder: (context, idx) {
-                          final u = _users[idx];
-                          final isSelf = u.id == currentAdminId;
-                          return Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: colors.border),
-                            ),
-                            child: Wrap(
-                              spacing: 12,
-                              runSpacing: 10,
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    UserAvatar(
-                                      avatarUrl: u.avatarUrl,
-                                      initials: u.effectiveName
-                                          .substring(0, 1)
-                                          .toUpperCase(),
-                                      size: 40,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Text(
-                                              u.effectiveName,
-                                              style: TextStyle(
-                                                color: colors.textPrimary,
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                            if (isSelf) ...[
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                '(Vous)',
-                                                style: TextStyle(
-                                                  color: colors.gold,
-                                                  fontSize: 11,
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                        Text(
-                                          '${u.email} • Watchlist: ${u.watchlistCount} • Inscrit: ${_formatDate(u.createdAt)}',
-                                          style: TextStyle(
-                                            color: colors.textSecondary,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _roleChip(colors, u.role, u.isActive),
-                                    const SizedBox(width: 10),
-                                    OutlinedButton(
-                                      onPressed: isSelf
-                                          ? null
-                                          : () => _toggleUserStatus(u),
-                                      child: Text(
-                                        u.isActive ? 'Désactiver' : 'Réactiver',
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    OutlinedButton(
-                                      onPressed: isSelf
-                                          ? null
-                                          : () => _toggleUserRole(u),
-                                      child: Text(
-                                        u.isAdmin
-                                            ? 'Rétrograder USER'
-                                            : 'Promouvoir ADMIN',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+                        itemBuilder: (context, idx) => _buildUserTile(
+                          colors,
+                          _users[idx],
+                          currentAdminId,
+                        ),
                       ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildUserFilters(),
+                    const SizedBox(height: 14),
+                    Expanded(
+                      child: _isLoadingUsers
+                          ? const Center(child: CircularProgressIndicator())
+                          : ListView.separated(
+                              itemCount: _users.length,
+                              separatorBuilder: (context, i) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (context, idx) => _buildUserTile(
+                                colors,
+                                _users[idx],
+                                currentAdminId,
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUserFilters() {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SizedBox(
+          width: 420,
+          child: TextField(
+            controller: _userSearchController,
+            decoration: const InputDecoration(
+              labelText: 'Rechercher par nom ou email',
+              prefixIcon: Icon(Icons.search, size: 18),
+            ),
+            onChanged: (_) {
+              _userDebounce?.cancel();
+              _userDebounce = Timer(
+                const Duration(milliseconds: 300),
+                _loadUsers,
+              );
+            },
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: ['ALL', 'USER', 'ADMIN'].map((role) {
+            return ChoiceChip(
+              label: Text(role == 'ALL' ? 'Tous' : role),
+              selected: _roleFilter == role,
+              onSelected: (selected) {
+                if (!selected) return;
+                setState(() => _roleFilter = role);
+                _loadUsers();
+              },
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildUserTile(
+    CineBookColors colors,
+    AdminUser u,
+    int? currentAdminId,
+  ) {
+    final isSelf = u.id == currentAdminId;
+    final identity = Row(
+      children: [
+        UserAvatar(
+          avatarUrl: u.avatarUrl,
+          initials: u.effectiveName
+              .substring(0, 1)
+              .toUpperCase(),
+          size: 40,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment:
+                CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                crossAxisAlignment:
+                    WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    u.effectiveName,
+                    style: TextStyle(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                  if (isSelf)
+                    Text(
+                      '(Vous)',
+                      style: TextStyle(
+                        color: colors.gold,
+                        fontSize: 11,
+                      ),
+                    ),
+                ],
+              ),
+              Text(
+                '${u.email} • Watchlist: ${u.watchlistCount} • Inscrit: ${_formatDate(u.createdAt)}',
+                style: TextStyle(
+                  color: colors.textSecondary,
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
         ),
+      ],
+    );
+    final actions = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        _roleChip(colors, u.role, u.isActive),
+        OutlinedButton(
+          onPressed: isSelf ? null : () => _toggleUserStatus(u),
+          child: Text(u.isActive ? 'Désactiver' : 'Réactiver'),
+        ),
+        OutlinedButton(
+          onPressed: isSelf ? null : () => _toggleUserRole(u),
+          child: Text(u.isAdmin ? 'Rétrograder USER' : 'Promouvoir ADMIN'),
+        ),
+      ],
+    );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: colors.border),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Sur écran étroit, les actions passent sous l'identité.
+          if (constraints.maxWidth < 720) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [identity, const SizedBox(height: 10), actions],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: identity),
+              const SizedBox(width: 12),
+              actions,
+            ],
+          );
+        },
       ),
     );
   }
@@ -1241,4 +1352,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ],
     );
   }
+}
+
+class _DisposeWithDialog extends StatefulWidget {
+  const _DisposeWithDialog({required this.controllers, required this.child});
+
+  final List<TextEditingController> controllers;
+  final Widget child;
+
+  @override
+  State<_DisposeWithDialog> createState() => _DisposeWithDialogState();
+}
+
+class _DisposeWithDialogState extends State<_DisposeWithDialog> {
+  @override
+  void dispose() {
+    for (final controller in widget.controllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

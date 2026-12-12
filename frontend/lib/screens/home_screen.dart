@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../models/recommendation.dart';
+import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/backend_wake_up.dart';
 import '../theme/app_theme.dart';
 import '../widgets/movie_search_bar.dart';
 import '../widgets/reference_card.dart';
@@ -32,6 +35,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+enum _ServerNotice { none, waking, unavailable }
+
 class _HomeScreenState extends State<HomeScreen> {
   CineBookColors get _colors => context.cineColors;
 
@@ -48,6 +53,11 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedGenre;
   String? _browseError;
   int? _catalogueCount;
+
+  /// Non nul tant que le démarrage de l'accueil est en cours.
+  BackendWakeUp? _wakeUp;
+  Timer? _slowStartTimer;
+  _ServerNotice _serverNotice = _ServerNotice.none;
 
   final List<MovieBrief> _selectedSeeds = [];
   static const String _zeroWeightsMessage =
@@ -74,15 +84,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _authService.addListener(_onAuthChanged);
-    _loadQuickPicks();
-    _loadCatalogueCount();
-    _apiService.getGenres().then((genres) {
-      if (mounted) setState(() => _genres = genres);
-    });
+    _startHome();
   }
 
   @override
   void dispose() {
+    _slowStartTimer?.cancel();
+    _wakeUp?.cancel();
     _authService.removeListener(_onAuthChanged);
     _authService.dispose();
     _pageController.dispose();
@@ -91,10 +99,76 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onAuthChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    final notice = _authService.takeNotice();
+    if (notice == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(notice), backgroundColor: _colors.ruby),
+      );
   }
 
-  Future<void> _loadQuickPicks() async {
+  /// Charge l'accueil et vérifie en parallèle que le backend est réveillé.
+  /// Un seul démarrage à la fois ; les ressources ne sont relancées qu'une fois
+  /// le backend disponible et les premières requêtes terminées.
+  Future<void> _startHome({bool isRetry = false}) async {
+    if (_wakeUp != null) return;
+    final wakeUp = BackendWakeUp(_apiService.isBackendHealthy);
+    setState(() {
+      _wakeUp = wakeUp;
+      _serverNotice = isRetry ? _ServerNotice.waking : _ServerNotice.none;
+    });
+    _slowStartTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _serverNotice = _ServerNotice.waking);
+    });
+
+    final firstLoad = _loadHomeResources(onSuccess: wakeUp.markAvailable);
+    final available = await wakeUp.start();
+    _slowStartTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _serverNotice = available
+          ? _ServerNotice.none
+          : _ServerNotice.unavailable;
+    });
+    final loaded = await firstLoad;
+    if (available && !loaded && mounted) await _loadHomeResources();
+    if (mounted) setState(() => _wakeUp = null);
+  }
+
+  /// Suggestions, nombre de films et genres. Vrai si les trois ont abouti.
+  Future<bool> _loadHomeResources({VoidCallback? onSuccess}) async {
+    Future<bool> track(Future<bool> load) async {
+      final loaded = await load;
+      if (loaded) onSuccess?.call();
+      return loaded;
+    }
+
+    final results = await Future.wait([
+      track(_loadQuickPicks()),
+      track(_loadCatalogueCount()),
+      track(_loadGenres()),
+    ]);
+    return results.every((loaded) => loaded);
+  }
+
+  void _retrySuggestions() {
+    if (_serverNotice == _ServerNotice.unavailable) {
+      _startHome(isRetry: true);
+    } else {
+      _loadQuickPicks();
+    }
+  }
+
+  Future<bool> _loadGenres() async {
+    final genres = await _apiService.getGenres();
+    if (mounted && genres.isNotEmpty) setState(() => _genres = genres);
+    return genres.isNotEmpty;
+  }
+
+  Future<bool> _loadQuickPicks() async {
     final request = ++_browseRequest;
     setState(() {
       _isLoadingQuickPicks = true;
@@ -111,6 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _isLoadingQuickPicks = false;
         });
       }
+      return true;
     } catch (_) {
       if (mounted && request == _browseRequest) {
         setState(() {
@@ -118,15 +193,18 @@ class _HomeScreenState extends State<HomeScreen> {
           _browseError = 'Impossible de charger les suggestions.';
         });
       }
+      return false;
     }
   }
 
-  Future<void> _loadCatalogueCount() async {
+  Future<bool> _loadCatalogueCount() async {
     try {
       final count = await _apiService.getMovieCount();
       if (mounted) setState(() => _catalogueCount = count.total);
+      return true;
     } catch (_) {
       if (mounted) setState(() => _catalogueCount = null);
+      return false;
     }
   }
 
@@ -324,6 +402,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         backgroundColor: _colors.surfaceElevated,
         duration: const Duration(seconds: 3),
+        // Un SnackBar avec action reste affiché par défaut.
+        persist: false,
         action: _selectedSeeds.isEmpty
             ? null
             : SnackBarAction(
@@ -388,7 +468,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       if (mounted && request == _recommendationRequest) {
         setState(() {
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = ApiException.from(e).message;
           _isLoading = false;
         });
       }
@@ -439,6 +519,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               backgroundColor: _colors.surfaceElevated,
               duration: const Duration(seconds: 4),
+              persist: false,
               action: SnackBarAction(
                 label: 'Suggestions',
                 textColor: _colors.goldLight,
@@ -449,10 +530,11 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
     } catch (e) {
-      if (mounted) {
+      final message = errorMessageFor(e);
+      if (mounted && message != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
+            content: Text(message),
             backgroundColor: _colors.ruby,
           ),
         );
@@ -706,7 +788,59 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: CinematicBackdrop(
         child: SafeArea(
-          child: isDesktop ? _buildDesktopLayout() : _buildMobileLayout(),
+          child: Column(
+            children: [
+              _buildServerNotice(),
+              Expanded(
+                child: isDesktop ? _buildDesktopLayout() : _buildMobileLayout(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildServerNotice() {
+    if (_serverNotice == _ServerNotice.none) return const SizedBox.shrink();
+    final isWaking = _serverNotice == _ServerNotice.waking;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          color: _colors.surfaceElevated,
+          border: Border(bottom: BorderSide(color: _colors.border)),
+        ),
+        child: Row(
+          children: [
+            if (isWaking)
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: _colors.accent,
+                ),
+              )
+            else
+              Icon(Icons.cloud_off_outlined, size: 18, color: _colors.ruby),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                isWaking
+                    ? 'Le serveur démarre. Cela peut prendre environ une minute, la page se complétera toute seule.'
+                    : 'Le serveur ne répond pas. Vérifiez votre connexion Internet puis réessayez.',
+                style: TextStyle(color: _colors.textPrimary, fontSize: 12),
+              ),
+            ),
+            if (!isWaking)
+              TextButton(
+                onPressed: () => _startHome(isRetry: true),
+                child: const Text('Réessayer'),
+              ),
+          ],
         ),
       ),
     );
@@ -780,7 +914,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         SliverPersistentHeader(
-          pinned: true,
+          // Sur un écran bas (paysage), le filtre épinglé masquerait le
+          // contenu : il défile alors avec la page.
+          pinned: MediaQuery.sizeOf(context).height >= 500,
           delegate: _StreamingFilterHeaderDelegate(
             height: 112,
             child: Padding(
@@ -1061,7 +1197,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _loadQuickPicks();
             },
           ),
-        if (_isLoadingQuickPicks)
+        if (_isLoadingQuickPicks || (_browseError != null && _wakeUp != null))
           const Padding(
             padding: EdgeInsets.all(16),
             child: LinearProgressIndicator(),
@@ -1072,7 +1208,7 @@ class _HomeScreenState extends State<HomeScreen> {
             style: TextStyle(color: _colors.ruby, fontSize: 12),
           ),
           TextButton.icon(
-            onPressed: _loadQuickPicks,
+            onPressed: _retrySuggestions,
             icon: const Icon(Icons.refresh, size: 16),
             label: const Text('Réessayer les suggestions'),
           ),

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../models/recommendation.dart';
+import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/load_error_notice.dart';
 import '../widgets/recommendation_card.dart';
 
 class WatchlistSuggestionsScreen extends StatefulWidget {
@@ -122,10 +124,11 @@ class _WatchlistSuggestionsScreenState
         );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
-        );
+      final message = errorMessageFor(e);
+      if (mounted && message != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
     }
   }
@@ -240,6 +243,15 @@ class _WatchlistSuggestionsScreenState
             textAlign: TextAlign.center,
             style: TextStyle(color: colors.textSecondary, fontSize: 13),
           ),
+        ),
+      );
+    }
+    if (widget.authService.watchlistLoadFailed &&
+        widget.authService.watchlist.isEmpty) {
+      return Center(
+        child: LoadErrorNotice(
+          message: 'Votre Watchlist n’a pas pu être chargée.',
+          onRetry: widget.authService.retryWatchlist,
         ),
       );
     }
