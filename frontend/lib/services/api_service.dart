@@ -196,7 +196,8 @@ class ApiService {
         return RecommendResponse.fromJson(data);
       } else {
         final error = jsonDecode(utf8.decode(response.bodyBytes));
-        throw Exception(error['detail'] ?? 'Erreur lors du calcul');
+        final detail = error is Map ? error['detail'] : null;
+        throw Exception(detail is String ? detail : 'Erreur lors du calcul');
       }
     } catch (e) {
       throw Exception('Erreur moteur de recommandation : $e');

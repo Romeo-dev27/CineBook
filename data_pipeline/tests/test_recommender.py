@@ -101,3 +101,21 @@ def test_weights_impact_ranking(recommender):
     top_default = recs_default[0]["id"]
     top_visual = recs_visual[0]["id"]
     assert recs_visual[0]["sub_scores"]["Esthétique Visuelle"] >= 0.70
+
+
+def test_zero_total_weights_are_rejected(recommender):
+    """Une somme de pondérations nulle doit lever une erreur claire, sans division par zéro."""
+    ref_id = recommender.find_movie_by_title("Blade Runner 2049")["id"]
+    zero_weights = {"genre": 0.0, "atmosphere": 0.0, "visual": 0.0, "era": 0.0, "pacing": 0.0}
+    with pytest.raises(ValueError, match="strictement positive"):
+        recommender.recommend(ref_id, top_n=5, weights=zero_weights)
+
+
+def test_single_positive_weight_is_accepted(recommender):
+    """Un seul critère actif reste valide."""
+    ref_id = recommender.find_movie_by_title("Blade Runner 2049")["id"]
+    recs = recommender.recommend(
+        ref_id, top_n=5,
+        weights={"genre": 1.0, "atmosphere": 0.0, "visual": 0.0, "era": 0.0, "pacing": 0.0}
+    )
+    assert 0 < len(recs) <= 5

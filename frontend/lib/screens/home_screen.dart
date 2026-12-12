@@ -50,6 +50,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int? _catalogueCount;
 
   final List<MovieBrief> _selectedSeeds = [];
+  static const String _zeroWeightsMessage =
+      'Active au moins un critère de pondération pour obtenir des recommandations.';
   RecommendationWeights _weights = RecommendationWeights.equilibre;
   double _discoverySlider = 0.3;
   int _topN = 5;
@@ -252,6 +254,29 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  bool get _hasActiveWeight =>
+      _weights.atmosphere +
+          _weights.visual +
+          _weights.genre +
+          _weights.era +
+          _weights.pacing >
+      0;
+
+  void _updateWeights(RecommendationWeights weights) {
+    setState(() {
+      _weights = weights;
+      _settingsChanged = true;
+      if (!_hasActiveWeight) {
+        // Plus aucun critère : les résultats affichés et la requête en cours
+        // ne correspondent plus aux réglages.
+        _recommendationRequest++;
+        _response = null;
+        _errorMessage = null;
+        _isLoading = false;
+      }
+    });
+  }
+
   void _showResults() {
     FocusScope.of(context).unfocus();
     final target = _resultsKey.currentContext;
@@ -323,6 +348,17 @@ class _HomeScreenState extends State<HomeScreen> {
           content: const Text(
             'Veuillez sélectionner au moins un film de référence.',
           ),
+          backgroundColor: _colors.ruby,
+        ),
+      );
+      return;
+    }
+
+    if (!_hasActiveWeight) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(_zeroWeightsMessage),
           backgroundColor: _colors.ruby,
         ),
       );
@@ -1187,10 +1223,7 @@ class _HomeScreenState extends State<HomeScreen> {
               weights: _weights,
               discoverySlider: _discoverySlider,
               topN: _topN,
-              onWeightsChanged: (weights) => setState(() {
-                _weights = weights;
-                _settingsChanged = true;
-              }),
+              onWeightsChanged: _updateWeights,
               onDiscoveryChanged: (value) => setState(() {
                 _discoverySlider = value;
                 _settingsChanged = true;
@@ -1517,14 +1550,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (_response == null || _response!.recommendations.isEmpty) {
+      final hasNoCriteria = _selectedSeeds.isNotEmpty && !_hasActiveWeight;
       final isFiltered =
-          _selectedProvider != 'Tous' && _selectedSeeds.isNotEmpty;
-      final emptyTitle = isFiltered
+          !hasNoCriteria &&
+          _selectedProvider != 'Tous' &&
+          _selectedSeeds.isNotEmpty;
+      final emptyTitle = hasNoCriteria
+          ? 'Aucun critère actif'
+          : isFiltered
           ? 'Aucun film trouvé sur $_selectedProvider pour cette sélection'
           : _selectedSeeds.isEmpty
           ? 'Tes découvertes apparaîtront ici'
           : 'Aucun résultat pour cette sélection';
-      final emptyDescription = isFiltered
+      final emptyDescription = hasNoCriteria
+          ? _zeroWeightsMessage
+          : isFiltered
           ? 'Essayez de repasser sur « Tous » ou d’ajuster vos curseurs pour élargir la recherche.'
           : _selectedSeeds.isEmpty
           ? 'Recherche un titre en haut ou choisis une suggestion. Aucun compte nécessaire.'

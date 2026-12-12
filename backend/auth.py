@@ -136,6 +136,25 @@ def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _token_belongs_to_account(payload: Dict[str, Any], user: User) -> bool:
+    """
+    Vérifie que le jeton a bien été émis pour CE compte, pas seulement pour son id.
+
+    Un id peut être réattribué : SQLite réutilise celui d'un compte supprimé, et la base
+    repart de zéro sur Render Free alors que JWT_SECRET reste le même. L'email doit donc
+    correspondre, et le jeton ne peut pas être antérieur à la création du compte.
+    """
+    if payload.get("email") != user.email:
+        return False
+    issued_at = payload.get("iat")
+    if not isinstance(issued_at, (int, float)):
+        return False
+    if user.created_at is None:  # compte historique sans date de création
+        return True
+    # `iat` est arrondi à la seconde ; created_at est enregistré en UTC sans fuseau.
+    return issued_at >= int(user.created_at.replace(tzinfo=timezone.utc).timestamp())
+
+
 # ── Dépendance FastAPI pour récupérer l'utilisateur connecté ──────────────────
 
 def get_current_user(
@@ -177,6 +196,13 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Compte utilisateur introuvable ou supprimé.",
+            headers=unauthorized_headers,
+        )
+
+    if not _token_belongs_to_account(payload, user):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session révoquée. Veuillez vous reconnecter.",
             headers=unauthorized_headers,
         )
 
