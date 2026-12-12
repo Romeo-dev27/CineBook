@@ -25,9 +25,17 @@ GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
 DATA_DIR = ROOT_DIR / "data_pipeline" / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-# ── Validation au démarrage ─────────────────────────────────────────────────────
-if not TMDB_API_KEY:
-    raise EnvironmentError(
-        "❌ TMDB_API_KEY manquante.\n"
-        "   → Copie .env.example en .env et remplis ta clé TMDb."
-    )
+
+def require_tmdb_api_key() -> str:
+    """
+    Retourne la clé TMDb, ou lève une erreur explicite si elle est absente.
+
+    À appeler par les scripts qui interrogent réellement TMDb. Importer ce module
+    n'exige aucune clé : le moteur de recommandation et ses tests n'en ont pas besoin.
+    """
+    if not TMDB_API_KEY:
+        raise EnvironmentError(
+            "❌ TMDB_API_KEY manquante.\n"
+            "   → Copie .env.example en .env et remplis ta clé TMDb."
+        )
+    return TMDB_API_KEY

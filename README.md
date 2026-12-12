@@ -86,7 +86,9 @@ cp .env.example .env
 
 - `TMDB_API_KEY` : **optionnelle** — rafraîchissement live des plateformes de
   streaming (clé gratuite sur https://www.themoviedb.org/settings/api).
-  Sans elle, le cache local fourni dans le dépôt est utilisé.
+  Sans elle, le cache local fourni dans le dépôt est utilisé. Elle n'est
+  nécessaire que pour importer un film depuis l'espace admin ou pour relancer
+  `python -m data_pipeline.fetch_movies`.
 - `JWT_SECRET` : **optionnel** — généré automatiquement s'il est absent.
 - `DATABASE_URL` : **optionnel** — base SQLite à la racine du dépôt par défaut.
 
@@ -136,12 +138,18 @@ Pour viser un autre backend (ex. la version en ligne) :
 
 ### 6. Vérifier l'installation (optionnel)
 
+Depuis la racine du dépôt, avec l'environnement Python activé :
+
 ```bash
-cd backend
-python -m pytest tests -q
+python -m pytest
 ```
 
-Les 29 tests du backend doivent passer. Côté frontend : `flutter analyze`
+Tous les tests du backend et du moteur de recommandation doivent passer, **sans
+clé API ni connexion Internet**. GitHub Actions lance la même commande à chaque
+pull request et à chaque push sur `main`
+([`.github/workflows/backend-tests.yml`](.github/workflows/backend-tests.yml)).
+
+Côté frontend : `flutter analyze`
 ne doit remonter aucun issue.
 
 ---

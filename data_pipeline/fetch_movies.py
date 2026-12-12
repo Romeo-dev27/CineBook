@@ -30,7 +30,7 @@ import requests
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-from data_pipeline.config import TMDB_API_KEY, TMDB_BASE_URL, DATA_DIR
+from data_pipeline.config import TMDB_BASE_URL, DATA_DIR, require_tmdb_api_key
 
 # ── Fichiers ────────────────────────────────────────────────────────────────────
 SEED_FILE       = Path(__file__).parent / "movies_seed.json"
@@ -104,7 +104,7 @@ def fetch_by_id(tmdb_id: int) -> Optional[dict]:
     """
     url = f"{TMDB_BASE_URL}/movie/{tmdb_id}"
     params = {
-        "api_key":                TMDB_API_KEY,
+        "api_key":                require_tmdb_api_key(),
         "language":               "en-US",
         "append_to_response":     "keywords,credits,images",
         "include_image_language": "en,null",
@@ -126,7 +126,7 @@ def search_by_title(title: str, year: int) -> Optional[dict]:
     """
     url = f"{TMDB_BASE_URL}/search/movie"
     params = {
-        "api_key":       TMDB_API_KEY,
+        "api_key":       require_tmdb_api_key(),
         "query":         title,
         "year":          year,
         "language":      "en-US",
@@ -194,6 +194,8 @@ def process_seed(seed: dict) -> tuple[Optional[dict], str]:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def main() -> None:
+    require_tmdb_api_key()  # Échoue tout de suite, avant de lire ou d'écrire des données
+
     # ── Charger la seed list ─────────────────────────────────────────────────
     if not SEED_FILE.exists():
         print(f"❌ Fichier introuvable : {SEED_FILE}")

@@ -20,7 +20,7 @@ import json
 import requests
 
 # Import de notre config centralisée (gère le chargement du .env)
-from data_pipeline.config import TMDB_API_KEY, TMDB_BASE_URL
+from data_pipeline.config import TMDB_API_KEY, TMDB_BASE_URL, require_tmdb_api_key
 
 
 # ── Constantes de test ──────────────────────────────────────────────────────────
@@ -101,6 +101,8 @@ def test_get_movie_details() -> dict:
 
 def main() -> None:
     """Point d'entrée principal — exécute les 3 tests en séquence."""
+    require_tmdb_api_key()
+
     print("\n" + "═" * 60)
     print("  🎬 CineBook — Test de connexion TMDb (Jalon 0)")
     print("═" * 60)
