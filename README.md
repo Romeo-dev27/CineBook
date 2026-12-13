@@ -100,11 +100,7 @@ cp .env.example .env
 ```bash
 conda env create -f backend/environment.yaml
 conda activate cinebook
-pip install -r backend/requirements.txt
 ```
-
-La dernière commande est nécessaire : `environment.yaml` ne liste pas `argon2-cffi`, requis par
-l'authentification.
 
 **Option B — venv + pip (sans Conda)**
 
