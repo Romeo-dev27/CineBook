@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import User
+from models import User, ROLE_USER
 from schemas import UserRegister, UserLogin, UserOut, TokenOut
 from auth import hash_password, verify_password_and_upgrade, create_user_token, get_current_user
 from rate_limit import get_client_ip, is_blocked, make_login_key, record_failure, reset
@@ -38,7 +38,7 @@ def register(user_data: UserRegister, db: Session = Depends(get_db)):
         email=email,
         hashed_password=hashed,
         display_name=user_data.display_name,
-        role="USER",
+        role=ROLE_USER,
         is_active=True,
         preferred_genres=[],
         preferred_moods=[],

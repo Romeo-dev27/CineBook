@@ -42,29 +42,14 @@ import numpy as np
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
+from backend.taxonomy import ATMOSPHERE_TAGS, COLOR_KEYS, TMDB_GENRES
 from data_pipeline.config import DATA_DIR
-from data_pipeline.enrich_tags import ATMOSPHERE_TAGS
 
 # ── Fichiers ────────────────────────────────────────────────────────────────────
 RAW_FILE      = DATA_DIR / "movies_raw.json"
 COLOR_FILE    = DATA_DIR / "color_features.json"
 ENRICH_FILE   = DATA_DIR / "enriched_tags.json"
 OUTPUT_FILE   = DATA_DIR / "feature_matrix.json"
-
-# ── Taxonomie des 19 genres standards TMDb ─────────────────────────────────────
-TMDB_GENRES = [
-    "Action", "Adventure", "Animation", "Comedy", "Crime",
-    "Documentary", "Drama", "Family", "Fantasy", "History",
-    "Horror", "Music", "Mystery", "Romance", "Science Fiction",
-    "TV Movie", "Thriller", "War", "Western"
-]
-
-# ── Clés des 10 features couleur (Vector 3) ────────────────────────────────────
-COLOR_KEYS = [
-    "warmth", "coolness", "avg_brightness", "avg_saturation",
-    "contrast", "colorfulness", "darkness_ratio", "vividness_ratio",
-    "teal_ratio", "orange_ratio"
-]
 
 def l2_normalize(vec: np.ndarray) -> list[float]:
     """Normalise un vecteur en norme L2 euclidienne (longueur = 1.0)."""

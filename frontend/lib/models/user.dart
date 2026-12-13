@@ -230,7 +230,8 @@ class AdminOverview {
       activeUsers: (json['active_users'] as num?)?.toInt() ?? 0,
       adminCount: (json['admin_count'] as num?)?.toInt() ?? 0,
       totalMovies: (json['total_movies'] as num?)?.toInt() ?? 0,
-      totalWatchlistItems: (json['total_watchlist_items'] as num?)?.toInt() ?? 0,
+      totalWatchlistItems:
+          (json['total_watchlist_items'] as num?)?.toInt() ?? 0,
       totalHistoryItems: (json['total_history_items'] as num?)?.toInt() ?? 0,
       avgMovieRating: (json['avg_movie_rating'] as num?)?.toDouble() ?? 0.0,
       recentUsers:

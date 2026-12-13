@@ -21,7 +21,6 @@ Usage :
 
 import io
 import json
-import re
 import sys
 import time
 from pathlib import Path
@@ -33,6 +32,7 @@ from pydantic import BaseModel
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
+from backend.taxonomy import ATMOSPHERE_TAGS, estimate_pacing, infer_tag_scores
 from data_pipeline.config import GEMINI_API_KEY, DATA_DIR
 
 # ── Fichiers ────────────────────────────────────────────────────────────────────
@@ -43,15 +43,6 @@ CHECKPOINT_FILE = DATA_DIR / "_checkpoint_enrich.json"
 # ── Paramètres Gemini ───────────────────────────────────────────────────────────
 GEMINI_MODEL        = "gemini-3.1-flash-lite"
 DELAY_BETWEEN_CALLS = 1.0
-
-# ── Vocabulaire des 20 tags (Vector 2 — Atmosphère) ─────────────────────────────
-ATMOSPHERE_TAGS = [
-    "melancholic", "joyful",    "tense",    "dreamlike", "raw",
-    "tender",      "nostalgic", "dark",     "epic",      "intimate",
-    "poetic",      "surreal",   "chaotic",  "meditative","elegant",
-    "bleak",       "warm",      "cold",     "kinetic",   "disturbing",
-]
-
 
 class AtmosphereTags(BaseModel):
     melancholic: int
@@ -81,29 +72,6 @@ class AtmosphereTags(BaseModel):
 #  Résolveur sémantique déterministe (Fallback basé sur les données TMDb réelles)
 # ═══════════════════════════════════════════════════════════════════════════════
 
-KEYWORD_RULES = {
-    "melancholic": ["melancholy", "grief", "sadness", "loss", "death", "depression", "tragedy", "loneliness", "tearjerker"],
-    "joyful":      ["comedy", "humor", "friendship", "party", "adventure", "celebration", "fun", "uplifting", "satire"],
-    "tense":       ["thriller", "suspense", "hostage", "kidnapping", "murder", "investigation", "detective", "danger", "paranoia"],
-    "dreamlike":   ["dream", "surreal", "fantasy", "illusion", "vision", "hallucination", "subconscious", "wonderland"],
-    "raw":         ["violence", "brutality", "prison", "gritty", "drugs", "blood", "crime", "slum", "harsh", "poverty"],
-    "tender":      ["love", "romance", "kiss", "affection", "family", "heartwarming", "father daughter", "mother son"],
-    "nostalgic":   ["nostalgia", "childhood", "retro", "memories", "past", "vintage", "coming of age", "1970s", "1980s", "1960s"],
-    "dark":        ["noir", "neo-noir", "dark", "night", "underworld", "evil", "gothic", "sinister", "macabre", "dystopia"],
-    "epic":        ["epic", "space", "war", "galaxy", "journey", "rebellion", "quest", "historical", "monumental", "empire"],
-    "intimate":    ["dialogue", "chamber drama", "marriage", "couple", "two people", "apartment", "isolation", "confession"],
-    "poetic":      ["poetic", "nature", "art", "metaphor", "meditation", "philosophy", "cinema", "symbolism"],
-    "surreal":     ["bizarre", "absurd", "dimension", "time travel", "multiverse", "weird", "reality", "unreal"],
-    "chaotic":     ["chaos", "frenzy", "madness", "chase", "riot", "panic", "heist gone wrong", "insanity", "mayhem"],
-    "meditative":  ["slow", "contemplation", "silence", "walking", "solitude", "thinking", "quiet", "minimalist"],
-    "elegant":     ["aristocracy", "ballet", "classical music", "haute couture", "high society", "refined", "theatre", "art"],
-    "bleak":       ["bleak", "hopeless", "nihilism", "barren", "grim", "apocalypse", "despair", "ruins", "bleakness"],
-    "warm":        ["sun", "summer", "cozy", "village", "mediterranean", "countryside", "warmth", "kindness"],
-    "cold":        ["snow", "winter", "ice", "cyberpunk", "sterile", "laboratory", "spaceship", "frost", "cold war"],
-    "kinetic":     ["martial arts", "gunfight", "car chase", "speed", "explosion", "superhero", "combat", "action packed"],
-    "disturbing":  ["nightmare", "psychological", "torment", "serial killer", "obsession", "cannibalism", "cult", "shocking"]
-}
-
 def semantic_enrich(movie: dict) -> dict:
     """
     Extrait les tags d'atmosphère et le rythme de manière déterministe
@@ -116,75 +84,10 @@ def semantic_enrich(movie: dict) -> dict:
     seeds = movie.get("_seed", {}).get("atmosphere_seeds", [])
     runtime = movie.get("runtime", 110) or 110
 
-    full_text = " ".join(genres + keywords + [overview])
-
-    scores = {tag: 0 for tag in ATMOSPHERE_TAGS}
-
-    # 1. Intègre les tags curés du seed (poids prioritaire)
-    for s in seeds:
-        tag = s.lower().strip()
-        if tag in scores:
-            scores[tag] = 1
-
-    # 2. Match avec les règles de mots-clés et genres
-    for tag, patterns in KEYWORD_RULES.items():
-        for pat in patterns:
-            if re.search(r"\b" + re.escape(pat) + r"\b", full_text):
-                scores[tag] = 1
-                break
-
-    # 3. Règles structurelles selon les genres principaux
-    if "horror" in genres or "horreur" in genres:
-        scores["dark"] = 1
-        scores["tense"] = 1
-    if "thriller" in genres:
-        scores["tense"] = 1
-    if "action" in genres:
-        scores["kinetic"] = 1
-    if "romance" in genres:
-        scores["tender"] = 1
-    if "science fiction" in genres or "science-fiction" in genres:
-        scores["cold"] = scores.get("cold", 0) or 1
-    if "comedy" in genres or "comédie" in genres:
-        scores["joyful"] = 1
-    if "war" in genres or "guerre" in genres:
-        scores["epic"] = 1
-        scores["raw"] = 1
-
-    # Assure qu'au moins 3 tags sont actifs
-    active_count = sum(scores.values())
-    if active_count < 3:
-        scores["intimate"] = 1
-        scores["raw"] = 1
-
-    # 4. Estimation du rythme (pacing)
-    pacing = 0.50
-    if "action" in genres or "adventure" in genres:
-        pacing += 0.25
-    if "thriller" in genres or "crime" in genres:
-        pacing += 0.15
-    if "animation" in genres:
-        pacing += 0.10
-    if "drama" in genres or "drame" in genres:
-        pacing -= 0.15
-    if "mystery" in genres:
-        pacing -= 0.05
-    if scores.get("meditative") == 1:
-        pacing -= 0.15
-    if scores.get("kinetic") == 1:
-        pacing += 0.15
-
-    # Modificateur de durée
-    if runtime < 95:
-        pacing += 0.05
-    elif runtime > 150:
-        pacing -= 0.10
-
-    pacing = max(0.10, min(0.95, round(pacing, 2)))
-
+    scores = infer_tag_scores(genres, " ".join(genres + keywords + [overview]), seeds)
     return {
         "atmosphere": scores,
-        "pacing":     pacing,
+        "pacing":     estimate_pacing(genres, scores, runtime),
         "_source":    "tmdb_semantic_mapper",
     }
 

@@ -8,9 +8,6 @@ class CinematicBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: context.cineColors.background,
-      child: child,
-    );
+    return ColoredBox(color: context.cineColors.background, child: child);
   }
 }

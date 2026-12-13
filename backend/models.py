@@ -17,6 +17,13 @@ from sqlalchemy.orm import relationship
 from database import Base
 
 
+# ── Rôles ──────────────────────────────────────────────────────────────────────
+
+ROLE_USER = "USER"
+ROLE_ADMIN = "ADMIN"
+ROLES = (ROLE_USER, ROLE_ADMIN)
+
+
 # ── Tables d'association Many-to-Many ──────────────────────────────────────────
 
 movie_genres = Table(

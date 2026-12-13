@@ -25,7 +25,10 @@ class AdminService {
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
     }
-    throw ApiException.fromResponse(response, 'Impossible de charger les statistiques.');
+    throw ApiException.fromResponse(
+      response,
+      'Impossible de charger les statistiques.',
+    );
   }
 
   Future<List<AdminUser>> getUsers({
@@ -55,7 +58,10 @@ class AdminService {
           .map((e) => AdminUser.fromJson(e as Map<String, dynamic>))
           .toList();
     }
-    throw ApiException.fromResponse(response, 'Impossible de charger les utilisateurs');
+    throw ApiException.fromResponse(
+      response,
+      'Impossible de charger les utilisateurs',
+    );
   }
 
   Future<AdminUser> updateUserStatus(int userId, bool isActive) async {
@@ -72,17 +78,17 @@ class AdminService {
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
     }
-    throw ApiException.fromResponse(response, 'Impossible de modifier le statut');
+    throw ApiException.fromResponse(
+      response,
+      'Impossible de modifier le statut',
+    );
   }
 
   Future<AdminUser> updateUserRole(int userId, String role) async {
     final uri = Uri.parse('$baseUrl/admin/users/$userId/role');
     final response = await authService.authorizedRequest(
-      (headers) => http.patch(
-        uri,
-        headers: headers,
-        body: jsonEncode({'role': role}),
-      ),
+      (headers) =>
+          http.patch(uri, headers: headers, body: jsonEncode({'role': role})),
     );
     if (response.statusCode == 200) {
       return AdminUser.fromJson(
@@ -97,7 +103,9 @@ class AdminService {
     if (query != null && query.trim().isNotEmpty) {
       params['query'] = query.trim();
     }
-    final uri = Uri.parse('$baseUrl/admin/movies').replace(queryParameters: params);
+    final uri = Uri.parse(
+      '$baseUrl/admin/movies',
+    ).replace(queryParameters: params);
     final response = await authService.authorizedRequest(
       (headers) => http.get(uri, headers: headers),
     );
@@ -107,7 +115,10 @@ class AdminService {
           .map((e) => MovieDetail.fromJson(e as Map<String, dynamic>))
           .toList();
     }
-    throw ApiException.fromResponse(response, 'Impossible de charger le catalogue');
+    throw ApiException.fromResponse(
+      response,
+      'Impossible de charger le catalogue',
+    );
   }
 
   Future<List<TmdbSearchResult>> searchTmdb(String query, {int? year}) async {
@@ -115,7 +126,9 @@ class AdminService {
     if (year != null) {
       params['year'] = year.toString();
     }
-    final uri = Uri.parse('$baseUrl/admin/tmdb/search').replace(queryParameters: params);
+    final uri = Uri.parse(
+      '$baseUrl/admin/tmdb/search',
+    ).replace(queryParameters: params);
     final response = await authService.authorizedRequest(
       (headers) => http.get(uri, headers: headers),
     );
@@ -185,7 +198,10 @@ class AdminService {
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
     }
-    throw ApiException.fromResponse(response, 'Impossible de mettre à jour le film');
+    throw ApiException.fromResponse(
+      response,
+      'Impossible de mettre à jour le film',
+    );
   }
 
   Future<void> deleteMovie(int movieId) async {
@@ -194,7 +210,10 @@ class AdminService {
       (headers) => http.delete(uri, headers: headers),
     );
     if (response.statusCode != 200) {
-      throw ApiException.fromResponse(response, 'Impossible de supprimer le film');
+      throw ApiException.fromResponse(
+        response,
+        'Impossible de supprimer le film',
+      );
     }
   }
 }

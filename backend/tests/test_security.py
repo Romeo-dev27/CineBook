@@ -153,7 +153,7 @@ def test_change_password_revokes_previous_tokens():
 
 
 def test_password_policy_minimum_length_on_register():
-    res = client.post("/api/auth/register", json={"email": _email(), "password": "short7"})
+    res = client.post("/api/auth/register", json={"email": _email(), "password": _secret()[:6]})
     assert res.status_code == 422
 
 
@@ -251,4 +251,4 @@ def test_register_rejects_oversized_email():
 
 def test_admin_creation_follows_the_password_policy():
     with pytest.raises(ValueError):
-        promote_or_create_admin(_email(), create_if_missing=True, password="short7!")
+        promote_or_create_admin(_email(), create_if_missing=True, password=_secret()[:7])

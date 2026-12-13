@@ -193,99 +193,85 @@ def process_seed(seed: dict) -> tuple[Optional[dict], str]:
 #  Point d'entrée
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def main() -> None:
-    require_tmdb_api_key()  # Échoue tout de suite, avant de lire ou d'écrire des données
+def _load_checkpoint() -> dict[str, dict]:
+    """Films déjà récupérés : le script reprend là où il s'est arrêté."""
+    if not CHECKPOINT_FILE.exists():
+        return {}
+    checkpoint = json.loads(CHECKPOINT_FILE.read_text(encoding="utf-8"))
+    print(f"\n♻️  Checkpoint trouvé — {len(checkpoint)} films déjà récupérés.")
+    return checkpoint
 
-    # ── Charger la seed list ─────────────────────────────────────────────────
-    if not SEED_FILE.exists():
-        print(f"❌ Fichier introuvable : {SEED_FILE}")
-        sys.exit(1)
 
-    seeds: list[dict] = json.loads(SEED_FILE.read_text(encoding="utf-8"))
+def _write_json(path: Path, data) -> None:
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"\n{'═' * 62}")
-    print(f"  🎬 CineBook — Fetch Golden {len(seeds)} (Jalon 1.1)")
-    print(f"{'═' * 62}")
 
-    # ── Charger le checkpoint (reprend si le script a été interrompu) ─────────
-    # Pourquoi un checkpoint ?
-    #   150 films × ~0.56s = environ 84 secondes. Si la connexion coupe
-    #   au film n°120, on ne veut pas recommencer depuis le début.
-    checkpoint: dict[str, dict] = {}
-    if CHECKPOINT_FILE.exists():
-        checkpoint = json.loads(CHECKPOINT_FILE.read_text(encoding="utf-8"))
-        print(f"\n♻️  Checkpoint trouvé — {len(checkpoint)} films déjà récupérés.")
+def _fetch_one(seed: dict) -> Optional[dict]:
+    """Détails TMDb du film enrichis des métadonnées du seed, ou None après l'avoir signalé."""
+    try:
+        movie_data, status = process_seed(seed)
+    except requests.RequestException as exc:
+        print(f"❌ Erreur réseau : {exc}")
+        return None
+    if movie_data is None:
+        print("❌ Introuvable sur TMDb")
+        return None
+    movie_data["_seed"] = seed
+    movie_data["_fetch_status"] = status
+    print(f"{'✅' if status == 'id_match' else '🔄'} id={movie_data['id']}")
+    return movie_data
 
-    already_done = set(checkpoint.keys())
-    remaining    = [s for s in seeds if str(s["tmdb_id"]) not in already_done]
 
-    print(f"📋 {len(seeds)} films au total | {len(remaining)} à récupérer\n")
-
-    # ── Boucle de fetch ───────────────────────────────────────────────────────
+def _fetch_all(remaining: list[dict], checkpoint: dict[str, dict]) -> tuple[list[dict], list[dict]]:
     results: list[dict] = list(checkpoint.values())
-    failed:  list[dict] = []
-
+    failed: list[dict] = []
     for i, seed in enumerate(remaining, start=1):
         label = f"[{i:3d}/{len(remaining)}] {seed['title']} ({seed['year']})"
-        # Padding à 55 caractères pour que les ✅/❌ s'alignent
         print(f"{label:<55}", end="", flush=True)
-
-        try:
-            movie_data, status = process_seed(seed)
-        except requests.RequestException as exc:
-            print(f"❌ Erreur réseau : {exc}")
-            failed.append(seed)
-            continue
-
+        movie_data = _fetch_one(seed)
         if movie_data is None:
-            print("❌ Introuvable sur TMDb")
             failed.append(seed)
             continue
-
-        # Enrichissement : on injecte nos métadonnées de seed dans le dict TMDb
-        # Elles seront utilisées aux étapes suivantes du pipeline
-        movie_data["_seed"]         = seed
-        movie_data["_fetch_status"] = status
-
         results.append(movie_data)
         checkpoint[str(seed["tmdb_id"])] = movie_data
+        # Sauvegarde après chaque film : plus lent, mais résistant aux interruptions.
+        _write_json(CHECKPOINT_FILE, checkpoint)
+    return results, failed
 
-        # ⚠️ On sauvegarde le checkpoint APRÈS CHAQUE FILM
-        # C'est plus lent que de tout écrire à la fin, mais résistant aux pannes.
-        CHECKPOINT_FILE.write_text(
-            json.dumps(checkpoint, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
 
-        icon = "✅" if status == "id_match" else "🔄"
-        print(f"{icon} id={movie_data['id']}")
-
-    # ── Sauvegarde finale ─────────────────────────────────────────────────────
-    OUTPUT_FILE.write_text(
-        json.dumps(results, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-
+def _print_summary(results: list[dict], failed: list[dict]) -> None:
     print(f"\n{'═' * 62}")
     print(f"  ✅ {len(results)} films sauvegardés dans :")
     print(f"     {OUTPUT_FILE}")
-
     if failed:
         print(f"\n  ❌ {len(failed)} film(s) introuvable(s) :")
-        for s in failed:
-            print(f"     • {s['title']} ({s['year']}) — ID seed={s['tmdb_id']}")
+        for seed in failed:
+            print(f"     • {seed['title']} ({seed['year']}) — ID seed={seed['tmdb_id']}")
         print(
             "\n  → Pour chaque film ❌, vérifie son ID sur https://www.themoviedb.org"
             "\n    et corrige-le dans movies_seed.json, puis relance le script."
         )
-
-    # ── Statistiques finales ──────────────────────────────────────────────────
-    id_matches    = sum(1 for m in results if m.get("_fetch_status") == "id_match")
-    title_matches = sum(1 for m in results if m.get("_fetch_status") == "title_search")
-    print(f"\n  📊 Statistiques :")
-    print(f"     • ID direct    : {id_matches} films")
-    print(f"     • Recherche    : {title_matches} films (ID corrigé automatiquement)")
+    for label, status in (("ID direct    ", "id_match"), ("Recherche    ", "title_search")):
+        count = sum(1 for movie in results if movie.get("_fetch_status") == status)
+        print(f"     • {label}: {count} films")
     print(f"{'═' * 62}\n")
+
+
+def main() -> None:
+    require_tmdb_api_key()  # Échoue tout de suite, avant de lire ou d'écrire des données
+    if not SEED_FILE.exists():
+        print(f"❌ Fichier introuvable : {SEED_FILE}")
+        sys.exit(1)
+    seeds: list[dict] = json.loads(SEED_FILE.read_text(encoding="utf-8"))
+    print(f"\n{'═' * 62}\n  🎬 CineBook — Fetch Golden {len(seeds)} (Jalon 1.1)\n{'═' * 62}")
+
+    checkpoint = _load_checkpoint()
+    remaining = [seed for seed in seeds if str(seed["tmdb_id"]) not in checkpoint]
+    print(f"📋 {len(seeds)} films au total | {len(remaining)} à récupérer\n")
+
+    results, failed = _fetch_all(remaining, checkpoint)
+    _write_json(OUTPUT_FILE, results)
+    _print_summary(results, failed)
 
 
 if __name__ == "__main__":

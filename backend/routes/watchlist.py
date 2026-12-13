@@ -30,6 +30,24 @@ def _to_watchlist_item_out(item: WatchlistItem) -> WatchlistItemOut:
     )
 
 
+def _find_item(db: Session, user_id: int, movie_id: int):
+    return (
+        db.query(WatchlistItem)
+        .filter(WatchlistItem.user_id == user_id, WatchlistItem.movie_id == movie_id)
+        .first()
+    )
+
+
+def _get_item_or_404(db: Session, user_id: int, movie_id: int) -> WatchlistItem:
+    item = _find_item(db, user_id, movie_id)
+    if not item:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Ce film n'est pas dans votre watchlist."
+        )
+    return item
+
+
 @router.get(
     "",
     response_model=List[WatchlistItemOut],
@@ -70,11 +88,7 @@ def add_to_watchlist(
         )
 
     # 2. Vérifier s'il est déjà dans la watchlist (comportement d'upsert)
-    existing = (
-        db.query(WatchlistItem)
-        .filter(WatchlistItem.user_id == current_user.id, WatchlistItem.movie_id == req.movie_id)
-        .first()
-    )
+    existing = _find_item(db, current_user.id, req.movie_id)
     if existing:
         existing.status = req.status
         if req.notes is not None:
@@ -106,16 +120,7 @@ def remove_from_watchlist(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    item = (
-        db.query(WatchlistItem)
-        .filter(WatchlistItem.user_id == current_user.id, WatchlistItem.movie_id == movie_id)
-        .first()
-    )
-    if not item:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Ce film n'est pas dans votre watchlist."
-        )
+    item = _get_item_or_404(db, current_user.id, movie_id)
 
     db.delete(item)
     db.commit()
@@ -133,16 +138,7 @@ def update_watchlist_item(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    item = (
-        db.query(WatchlistItem)
-        .filter(WatchlistItem.user_id == current_user.id, WatchlistItem.movie_id == movie_id)
-        .first()
-    )
-    if not item:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Ce film n'est pas dans votre watchlist."
-        )
+    item = _get_item_or_404(db, current_user.id, movie_id)
 
     if req.status is not None:
         item.status = req.status

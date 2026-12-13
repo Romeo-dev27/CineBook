@@ -58,108 +58,106 @@ except ImportError:
     import backend.routes.admin as admin_routes
 
 
+_PALETTE = {
+    "warmth": 0.2,
+    "coolness": 0.6,
+    "avg_brightness": 0.35,
+    "avg_saturation": 0.5,
+    "contrast": 0.25,
+    "colorfulness": 0.2,
+    "darkness_ratio": 0.45,
+    "vividness_ratio": 0.3,
+    "teal_ratio": 0.4,
+    "orange_ratio": 0.2,
+}
+# (id, titre, année, note, votes, rythme, genres, tags)
+_MOVIES = [
+    (335984, "Blade Runner 2049", 2017, 8.1, 13000, 0.3, ["Science Fiction", "Drama"], ["melancholic", "cold", "dreamlike"]),
+    (603, "The Matrix", 1999, 8.2, 24000, 0.85, ["Action", "Science Fiction"], ["tense", "kinetic", "dark"]),
+    (152601, "Her", 2013, 8.0, 14000, 0.25, ["Drama", "Science Fiction"], ["melancholic", "intimate", "warm"]),
+]
+
+
+def _build_movie(spec, genres, tags) -> Movie:
+    mid, title, year, rating, votes, pacing, genre_names, tag_names = spec
+    vectors = compute_movie_vectors(
+        genres=genre_names, atmosphere_tags=tag_names, year=year, pacing=pacing, palette=_PALETTE
+    )
+    return Movie(
+        id=mid, title=title, year=year, overview=f"Synopsis of {title}",
+        vote_average=rating, vote_count=votes, popularity=50.0, pacing=pacing,
+        genres=[genres[name] for name in genre_names],
+        atmosphere_tags=[tags[name] for name in tag_names],
+        color_palette=MovieColorPalette(**_PALETTE),
+        feature_vector=MovieVector(**vectors),
+    )
+
+
+def _seed_catalogue(db) -> None:
+    """Données minimales : tags, genres et 3 films avec vecteurs."""
+    tags = {name: AtmosphereTag(name=name) for name in ATMOSPHERE_TAGS}
+    genres = {name: Genre(name=name) for name in ("Drama", "Science Fiction", "Action")}
+    db.add_all([*tags.values(), *genres.values()])
+    db.flush()
+    db.add_all(_build_movie(spec, genres, tags) for spec in _MOVIES)
+
+
+def _add_first_admin(db) -> None:
+    """Le premier administrateur est créé en base, jamais par l'inscription publique."""
+    db.add(
+        User(
+            email="admin@cinebook.test",
+            hashed_password=hash_password(ADMIN_PASSWORD),
+            display_name="Chef Opérateur",
+            role="ADMIN",
+            is_active=True,
+            preferred_genres=[],
+            preferred_moods=[],
+            preferred_atmospheres=[],
+        )
+    )
+
+
+def _make_test_engine(db_path: Path):
+    engine = create_engine(f"sqlite:///{db_path}", connect_args={"check_same_thread": False})
+
+    @event.listens_for(engine, "connect")
+    def _fk_on(dbapi_conn, _):
+        cur = dbapi_conn.cursor()
+        cur.execute("PRAGMA foreign_keys=ON")
+        cur.close()
+
+    run_safe_migrations(engine)
+    return engine
+
+
+def _session_provider(factory):
+    def override_get_db():
+        session = factory()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    return override_get_db
+
+
 @pytest.fixture(scope="module")
 def isolated_env():
     with tempfile.TemporaryDirectory() as tmpdir:
-        db_path = Path(tmpdir) / "test_cinebook.db"
-        test_engine = create_engine(
-            f"sqlite:///{db_path}",
-            connect_args={"check_same_thread": False},
-        )
-
-        @event.listens_for(test_engine, "connect")
-        def _fk_on(dbapi_conn, _):
-            cur = dbapi_conn.cursor()
-            cur.execute("PRAGMA foreign_keys=ON")
-            cur.close()
-
-        run_safe_migrations(test_engine)
-        TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
-
-        # Peupler les données minimales (tags, genres, 3 films avec vecteurs)
-        db = TestingSessionLocal()
-        try:
-            for tag_name in ATMOSPHERE_TAGS:
-                db.add(AtmosphereTag(name=tag_name))
-            drama = Genre(name="Drama")
-            scifi = Genre(name="Science Fiction")
-            action = Genre(name="Action")
-            db.add_all([drama, scifi, action])
-            db.flush()
-
-            tag_objs = {t.name: t for t in db.query(AtmosphereTag).all()}
-            palette = {
-                "warmth": 0.2,
-                "coolness": 0.6,
-                "avg_brightness": 0.35,
-                "avg_saturation": 0.5,
-                "contrast": 0.25,
-                "colorfulness": 0.2,
-                "darkness_ratio": 0.45,
-                "vividness_ratio": 0.3,
-                "teal_ratio": 0.4,
-                "orange_ratio": 0.2,
-            }
-
-            movies_spec = [
-                (335984, "Blade Runner 2049", 2017, 8.1, 13000, 0.3, [scifi, drama], ["melancholic", "cold", "dreamlike"]),
-                (603, "The Matrix", 1999, 8.2, 24000, 0.85, [action, scifi], ["tense", "kinetic", "dark"]),
-                (152601, "Her", 2013, 8.0, 14000, 0.25, [drama, scifi], ["melancholic", "intimate", "warm"]),
-            ]
-            for mid, title, year, rating, votes, pacing, g_list, t_names in movies_spec:
-                vecs = compute_movie_vectors(
-                    genres=[g.name for g in g_list],
-                    atmosphere_tags=t_names,
-                    year=year,
-                    pacing=pacing,
-                    palette=palette,
-                )
-                db.add(
-                    Movie(
-                        id=mid,
-                        title=title,
-                        year=year,
-                        overview=f"Synopsis of {title}",
-                        vote_average=rating,
-                        vote_count=votes,
-                        popularity=50.0,
-                        pacing=pacing,
-                        genres=g_list,
-                        atmosphere_tags=[tag_objs[n] for n in t_names],
-                        color_palette=MovieColorPalette(**palette),
-                        feature_vector=MovieVector(**vecs),
-                    )
-                )
-
-            # Créer le premier administrateur directement en base (jamais via inscription publique)
-            admin_user = User(
-                email="admin@cinebook.test",
-                hashed_password=hash_password(ADMIN_PASSWORD),
-                display_name="Chef Opérateur",
-                role="ADMIN",
-                is_active=True,
-                preferred_genres=[],
-                preferred_moods=[],
-                preferred_atmospheres=[],
-            )
-            db.add(admin_user)
+        engine = _make_test_engine(Path(tmpdir) / "test_cinebook.db")
+        factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+        with factory() as db:
+            _seed_catalogue(db)
+            _add_first_admin(db)
             db.commit()
-        finally:
-            db.close()
 
-        def override_get_db():
-            session = TestingSessionLocal()
-            try:
-                yield session
-            finally:
-                session.close()
-
-        app.dependency_overrides[get_db] = override_get_db
+        app.dependency_overrides[get_db] = _session_provider(factory)
         try:
-            yield TestClient(app), TestingSessionLocal
+            yield TestClient(app), factory
         finally:
             app.dependency_overrides.pop(get_db, None)
-            test_engine.dispose()
+            engine.dispose()
 
 
 def _register_and_headers(client: TestClient, email: str, password: str = USER_PASSWORD, extra: dict | None = None):
@@ -179,9 +177,7 @@ def _login_headers(client: TestClient, email: str, password: str):
     return res.json(), {"Authorization": f"Bearer {token}"}
 
 
-def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
-    client, _ = isolated_env
-
+def _check_registration_ignores_role(client):
     # 1. Inscription publique -> toujours USER même si role='ADMIN' est injecté
     reg_data, headers = _register_and_headers(
         client,
@@ -192,7 +188,10 @@ def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
     assert reg_data["user"]["role"] == "USER"
     assert reg_data["user"]["display_name"] == "Alice Ciné"
     assert "hashed_password" not in reg_data["user"]
+    return headers
 
+
+def _check_profile_update(client, headers):
     # 2. Accès profil + modification infos personnelles (tenter aussi d'injecter role=ADMIN)
     prof_res = client.get("/api/profile", headers=headers)
     assert prof_res.status_code == 200
@@ -209,6 +208,8 @@ def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
     assert upd_res.json()["avatar_url"] == "avatar:cinema_2"
     assert upd_res.json()["role"] == "USER"
 
+
+def _check_preferences(client, headers):
     # 3. Préférences cinématographiques + recommandations intégrées
     pref_res = client.put(
         "/api/profile/preferences",
@@ -227,6 +228,8 @@ def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
     assert rec_res.json()["has_preferences"] is True
     assert isinstance(rec_res.json()["recommendations"], list)
 
+
+def _check_history(client, headers):
     # 4. Historique de consultation (fiches vues)
     h1 = client.post("/api/profile/history/335984", headers=headers)
     assert h1.status_code == 201
@@ -244,6 +247,8 @@ def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
     assert clear_res.status_code == 200
     assert client.get("/api/profile/history", headers=headers).json() == []
 
+
+def _check_password_change(client, headers):
     # 5. Changement de mot de passe
     pwd_res = client.post(
         "/api/profile/change-password",
@@ -258,13 +263,27 @@ def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
     )
     assert old_login.status_code == 401
     _, new_headers = _login_headers(client, "alice@example.com", ALICE_NEW_PASSWORD)
+    return new_headers
 
+
+def _check_account_deletion(client, new_headers):
     # 6. Suppression de compte avec confirmation du mot de passe
-    bad_del = client.request("DELETE", "/api/profile", headers=new_headers, json={"password": "wrong"})
+    bad_del = client.request("DELETE", "/api/profile", headers=new_headers, json={"password": secrets.token_urlsafe(12)})
     assert bad_del.status_code == 400
     ok_del = client.request("DELETE", "/api/profile", headers=new_headers, json={"password": ALICE_NEW_PASSWORD})
     assert ok_del.status_code == 200
     assert client.get("/api/profile", headers=new_headers).status_code == 401
+
+
+def test_user_profile_preferences_history_and_account_lifecycle(isolated_env):
+    client, _ = isolated_env
+
+    headers = _check_registration_ignores_role(client)
+    _check_profile_update(client, headers)
+    _check_preferences(client, headers)
+    _check_history(client, headers)
+    new_headers = _check_password_change(client, headers)
+    _check_account_deletion(client, new_headers)
 
 
 def test_rbac_and_user_isolation_security(isolated_env):
@@ -293,151 +312,138 @@ def test_rbac_and_user_isolation_security(isolated_env):
     assert client.delete("/api/admin/movies/335984", headers=bob_headers).status_code == 403
 
 
-def test_admin_dashboard_users_roles_and_tmdb_movies(isolated_env, monkeypatch):
-    client, TestingSessionLocal = isolated_env
+def _check_overview_and_user_search(client, admin_headers):
+    overview = client.get("/api/admin/overview", headers=admin_headers)
+    assert overview.status_code == 200
+    stats = overview.json()
+    assert stats["total_movies"] == 3
+    assert stats["admin_count"] >= 1
+    assert stats["total_users"] >= 2
+    assert len(stats["recent_users"]) >= 2
 
-    _, admin_headers = _login_headers(client, "admin@cinebook.test", ADMIN_PASSWORD)
-    _, dave_data_headers = _register_and_headers(client, "dave@example.com", DAVE_PASSWORD, extra={"display_name": "Dave Tester"})
-    dave_id = _register_user_id_from_me(client, dave_data_headers)
-
-    # 1. Statistiques réelles
-    ov = client.get("/api/admin/overview", headers=admin_headers)
-    assert ov.status_code == 200
-    ov_json = ov.json()
-    assert ov_json["total_movies"] == 3
-    assert ov_json["admin_count"] >= 1
-    assert ov_json["total_users"] >= 2
-    assert len(ov_json["recent_users"]) >= 2
-
-    # 2. Recherche utilisateurs & vérification absence de secrets/hash
-    users_res = client.get("/api/admin/users?query=dave", headers=admin_headers)
-    assert users_res.status_code == 200
-    users_list = users_res.json()
-    assert len(users_list) == 1
-    assert users_list[0]["email"] == "dave@example.com"
+    found = client.get("/api/admin/users?query=dave", headers=admin_headers)
+    assert found.status_code == 200
+    users = found.json()
+    assert len(users) == 1
+    assert users[0]["email"] == "dave@example.com"
     for forbidden_key in ("hashed_password", "password", "jwt_secret"):
-        assert forbidden_key not in users_list[0]
+        assert forbidden_key not in users[0]
 
-    # 3. Désactivation / réactivation utilisateur
-    deact = client.patch(f"/api/admin/users/{dave_id}/status", headers=admin_headers, json={"is_active": False})
-    assert deact.status_code == 200
-    assert deact.json()["is_active"] is False
 
-    # L'utilisateur désactivé ne peut plus ni se connecter ni utiliser son ancien token
-    assert client.post("/api/auth/login", json={"email": "dave@example.com", "password": DAVE_PASSWORD}).status_code == 403
-    assert client.get("/api/profile", headers=dave_data_headers).status_code == 403
+def _check_deactivation(client, admin_headers, dave_headers, dave_id):
+    url = f"/api/admin/users/{dave_id}/status"
+    disabled = client.patch(url, headers=admin_headers, json={"is_active": False})
+    assert disabled.status_code == 200
+    assert disabled.json()["is_active"] is False
 
-    react = client.patch(f"/api/admin/users/{dave_id}/status", headers=admin_headers, json={"is_active": True})
-    assert react.status_code == 200
-    assert react.json()["is_active"] is True
-    assert client.get("/api/profile", headers=dave_data_headers).status_code == 200
+    # Désactivé : ni reconnexion, ni ancien jeton
+    credentials = {"email": "dave@example.com", "password": DAVE_PASSWORD}
+    assert client.post("/api/auth/login", json=credentials).status_code == 403
+    assert client.get("/api/profile", headers=dave_headers).status_code == 403
 
-    # 4. Gestion des rôles + protection du dernier admin
-    admin_me = client.get("/api/auth/me", headers=admin_headers).json()
-    self_demote = client.patch(
-        f"/api/admin/users/{admin_me['id']}/role",
-        headers=admin_headers,
-        json={"role": "USER"},
-    )
-    assert self_demote.status_code == 400
+    enabled = client.patch(url, headers=admin_headers, json={"is_active": True})
+    assert enabled.status_code == 200
+    assert enabled.json()["is_active"] is True
+    assert client.get("/api/profile", headers=dave_headers).status_code == 200
 
-    promote_dave = client.patch(
-        f"/api/admin/users/{dave_id}/role",
-        headers=admin_headers,
-        json={"role": "ADMIN"},
-    )
-    assert promote_dave.status_code == 200
-    assert promote_dave.json()["role"] == "ADMIN"
 
-    # Dave (ADMIN) peut accéder à l'overview puis être rétrogradé en USER
-    assert client.get("/api/admin/overview", headers=dave_data_headers).status_code == 200
-    demote_dave = client.patch(
-        f"/api/admin/users/{dave_id}/role",
-        headers=admin_headers,
-        json={"role": "USER"},
-    )
-    assert demote_dave.status_code == 200
-    assert client.get("/api/admin/overview", headers=dave_data_headers).status_code == 403
+def _check_roles(client, admin_headers, dave_headers, dave_id):
+    admin_id = client.get("/api/auth/me", headers=admin_headers).json()["id"]
+    own_url = f"/api/admin/users/{admin_id}/role"
+    assert client.patch(own_url, headers=admin_headers, json={"role": "USER"}).status_code == 400
 
-    # 5. Gestion des films & import TMDb (mocké pour déterminisme réseau)
+    url = f"/api/admin/users/{dave_id}/role"
+    promoted = client.patch(url, headers=admin_headers, json={"role": "ADMIN"})
+    assert promoted.status_code == 200
+    assert promoted.json()["role"] == "ADMIN"
+    assert client.get("/api/admin/overview", headers=dave_headers).status_code == 200
+
+    assert client.patch(url, headers=admin_headers, json={"role": "USER"}).status_code == 200
+    assert client.get("/api/admin/overview", headers=dave_headers).status_code == 403
+
+
+_INCEPTION_IMAGES = {
+    "poster_path": "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg",
+    "backdrop_path": "/s3TBrRGB1iav7gFOCNx3H31MoES.jpg",
+    "vote_average": 8.4,
+    "vote_count": 35000,
+}
+_INCEPTION_SEARCH = {
+    "tmdb_id": 27205,
+    "title": "Inception",
+    "original_title": "Inception",
+    "year": 2010,
+    "overview": "A thief who steals corporate secrets through dream-sharing technology.",
+    **_INCEPTION_IMAGES,
+}
+_INCEPTION_DETAILS = {
+    "title": "Inception",
+    "original_title": "Inception",
+    "release_date": "2010-07-16",
+    "overview": "Dream heist thriller.",
+    "popularity": 95.0,
+    "runtime": 148,
+    "genres": [{"name": "Action"}, {"name": "Science Fiction"}],
+    "keywords": {"keywords": [{"name": "dream"}, {"name": "thriller"}]},
+    "images": {"backdrops": []},
+    **_INCEPTION_IMAGES,
+}
+_INCEPTION_PALETTE = {
+    "warmth": 0.25,
+    "coolness": 0.55,
+    "avg_brightness": 0.4,
+    "avg_saturation": 0.4,
+    "contrast": 0.3,
+    "colorfulness": 0.25,
+    "darkness_ratio": 0.4,
+    "vividness_ratio": 0.2,
+    "teal_ratio": 0.35,
+    "orange_ratio": 0.15,
+}
+
+
+def _stub_tmdb(monkeypatch):
+    """TMDb simulé : aucun appel réseau, résultats déterministes."""
+    monkeypatch.setattr(admin_routes, "search_tmdb_movies", lambda query, year=None: [_INCEPTION_SEARCH])
     monkeypatch.setattr(
-        admin_routes,
-        "search_tmdb_movies",
-        lambda query, year=None: [
-            {
-                "tmdb_id": 27205,
-                "title": "Inception",
-                "original_title": "Inception",
-                "year": 2010,
-                "overview": "A thief who steals corporate secrets through dream-sharing technology.",
-                "poster_path": "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg",
-                "backdrop_path": "/s3TBrRGB1iav7gFOCNx3H31MoES.jpg",
-                "vote_average": 8.4,
-                "vote_count": 35000,
-            }
-        ],
+        catalog_service, "fetch_tmdb_movie_details", lambda tmdb_id: {"id": tmdb_id, **_INCEPTION_DETAILS}
     )
-    monkeypatch.setattr(
-        catalog_service,
-        "fetch_tmdb_movie_details",
-        lambda tmdb_id: {
-            "id": tmdb_id,
-            "title": "Inception",
-            "original_title": "Inception",
-            "release_date": "2010-07-16",
-            "overview": "Dream heist thriller.",
-            "poster_path": "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg",
-            "backdrop_path": "/s3TBrRGB1iav7gFOCNx3H31MoES.jpg",
-            "vote_average": 8.4,
-            "vote_count": 35000,
-            "popularity": 95.0,
-            "runtime": 148,
-            "genres": [{"name": "Action"}, {"name": "Science Fiction"}],
-            "keywords": {"keywords": [{"name": "dream"}, {"name": "thriller"}]},
-            "images": {"backdrops": []},
-        },
-    )
-    monkeypatch.setattr(
-        catalog_service,
-        "extract_movie_palette",
-        lambda movie_data: {
-            "warmth": 0.25,
-            "coolness": 0.55,
-            "avg_brightness": 0.4,
-            "avg_saturation": 0.4,
-            "contrast": 0.3,
-            "colorfulness": 0.25,
-            "darkness_ratio": 0.4,
-            "vividness_ratio": 0.2,
-            "teal_ratio": 0.35,
-            "orange_ratio": 0.15,
-        },
-    )
+    monkeypatch.setattr(catalog_service, "extract_movie_palette", lambda movie_data: _INCEPTION_PALETTE)
 
-    tmdb_search = client.get("/api/admin/tmdb/search?query=Inception", headers=admin_headers)
-    assert tmdb_search.status_code == 200
-    assert tmdb_search.json()[0]["tmdb_id"] == 27205
-    assert tmdb_search.json()[0]["already_in_catalog"] is False
+
+def _check_import_edit_delete(client, admin_headers):
+    search = client.get("/api/admin/tmdb/search?query=Inception", headers=admin_headers)
+    assert search.status_code == 200
+    assert search.json()[0]["tmdb_id"] == 27205
+    assert search.json()[0]["already_in_catalog"] is False
 
     imported = client.post("/api/admin/movies/import-tmdb", headers=admin_headers, json={"tmdb_id": 27205})
     assert imported.status_code == 201
     assert imported.json()["title"] == "Inception"
     assert "Science Fiction" in imported.json()["genres"]
 
-    # Mise à jour métadonnées
-    edited = client.patch(
-        "/api/admin/movies/27205",
-        headers=admin_headers,
-        json={"title": "Inception (Edited)", "pacing": 0.72, "atmosphere_tags": ["dreamlike", "tense"]},
-    )
+    changes = {"title": "Inception (Edited)", "pacing": 0.72, "atmosphere_tags": ["dreamlike", "tense"]}
+    edited = client.patch("/api/admin/movies/27205", headers=admin_headers, json=changes)
     assert edited.status_code == 200
     assert edited.json()["title"] == "Inception (Edited)"
     assert edited.json()["pacing"] == 0.72
 
-    # Suppression du catalogue local
-    deleted = client.delete("/api/admin/movies/27205", headers=admin_headers)
-    assert deleted.status_code == 200
+    assert client.delete("/api/admin/movies/27205", headers=admin_headers).status_code == 200
     assert client.get("/api/movies/27205").status_code == 404
+
+
+def test_admin_dashboard_users_roles_and_tmdb_movies(isolated_env, monkeypatch):
+    client, _ = isolated_env
+
+    _, admin_headers = _login_headers(client, "admin@cinebook.test", ADMIN_PASSWORD)
+    _, dave_headers = _register_and_headers(client, "dave@example.com", DAVE_PASSWORD, extra={"display_name": "Dave Tester"})
+    dave_id = _register_user_id_from_me(client, dave_headers)
+
+    _check_overview_and_user_search(client, admin_headers)
+    _check_deactivation(client, admin_headers, dave_headers, dave_id)
+    _check_roles(client, admin_headers, dave_headers, dave_id)
+    _stub_tmdb(monkeypatch)
+    _check_import_edit_delete(client, admin_headers)
 
 
 def test_safe_migration_preserves_legacy_users():
