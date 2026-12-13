@@ -25,11 +25,14 @@ dependencies:
       - 'uvicorn[standard]>=0.54.0'
       # ── Auth (JWT) & chargement du .env ─────────────────────────────────────
       - pyjwt>=2.15.1
+      - argon2-cffi>=25.1.0
       - python-dotenv>=1.0.1
       # ── Recommender System (similarité cosinus pondérée) ────────────────────
       # numpy 1.x sur Python <= 3.12, numpy 2.x sur Python >= 3.13 (les deux testés)
       - 'numpy>=1.26.4,<2.0; python_version < "3.13"'
       - 'numpy>=2.0; python_version >= "3.13"'
+      # ── Catalogue (palette des films importés depuis TMDb) ──────────────────
+      - pillow>=13.0.0
       # ── Tests unitaires & client HTTP de test ───────────────────────────────
       - pytest>=9.1.1
       - httpx>=0.28.1

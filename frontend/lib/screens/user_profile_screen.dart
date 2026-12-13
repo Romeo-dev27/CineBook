@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../models/recommendation.dart';
 import '../models/user.dart';
+import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/load_error_notice.dart';
 import '../widgets/user_avatar.dart';
 
 class UserProfileScreen extends StatefulWidget {
@@ -59,6 +61,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Set<String> _selectedAtmospheres = {};
 
   List<ViewingHistoryItem> _history = [];
+  String? _profileError;
+  String? _historyError;
+  bool _isRetryingHistory = false;
+  final Set<int> _removingMovieIds = {};
   List<RecommendationItem> _prefRecommendations = [];
   bool _hasFetchedPrefRecs = false;
 
@@ -96,27 +102,64 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _profileError = null;
+    });
+    // Chaque chargement est indépendant : un échec n'efface pas les autres.
+    await Future.wait([
+      _loadProfile(),
+      _loadHistory(),
+      widget.apiService.getGenres().then((genres) => _availableGenres = genres),
+      widget.apiService.getTags().then((tags) => _availableTags = tags),
+    ]);
+    if (mounted) setState(() => _isLoading = false);
+  }
+
+  Future<void> _loadProfile() async {
     try {
-      final results = await Future.wait([
-        widget.authService.fetchProfile(),
-        widget.authService.fetchViewingHistory(),
-        widget.apiService.getGenres(),
-        widget.apiService.getTags(),
-      ]);
-      if (!mounted) return;
-      final user = results[0] as User;
-      _syncFromUser(user);
-      setState(() {
-        _history = results[1] as List<ViewingHistoryItem>;
-        _availableGenres = results[2] as List<String>;
-        _availableTags = results[3] as List<String>;
-        _isLoading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _isLoading = false);
+      final user = await widget.authService.fetchProfile();
+      if (mounted) _syncFromUser(user);
+    } catch (e) {
+      _profileError = ApiException.from(e).message;
     }
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      _history = await widget.authService.fetchViewingHistory();
+      _historyError = null;
+    } catch (e) {
+      _historyError = ApiException.from(e).message;
+    }
+  }
+
+  Future<void> _retryHistory() async {
+    if (_isRetryingHistory) return;
+    setState(() => _isRetryingHistory = true);
+    await _loadHistory();
+    if (mounted) setState(() => _isRetryingHistory = false);
+  }
+
+  Future<void> _removeFromWatchlist(WatchlistItem item) async {
+    if (_removingMovieIds.contains(item.movieId)) return;
+    setState(() => _removingMovieIds.add(item.movieId));
+    try {
+      await widget.authService.removeFromWatchlist(item.movieId);
+      if (mounted) {
+        _showMessage('"${item.movie.title}" retiré de votre Watchlist.');
+      }
+    } catch (e) {
+      if (mounted) _showError(e);
+    } finally {
+      _removingMovieIds.remove(item.movieId);
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _showError(Object error) {
+    final message = errorMessageFor(error);
+    if (message != null) _showMessage(message, isError: true);
   }
 
   void _showMessage(String message, {bool isError = false}) {
@@ -143,10 +186,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       if (mounted) _showMessage('Profil mis à jour.');
     } catch (e) {
       if (mounted) {
-        _showMessage(
-          e.toString().replaceAll('Exception: ', ''),
-          isError: true,
-        );
+        _showError(e);
       }
     } finally {
       if (mounted) setState(() => _isSavingProfile = false);
@@ -164,10 +204,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       if (mounted) _showMessage('Préférences cinématographiques enregistrées.');
     } catch (e) {
       if (mounted) {
-        _showMessage(
-          e.toString().replaceAll('Exception: ', ''),
-          isError: true,
-        );
+        _showError(e);
       }
     } finally {
       if (mounted) setState(() => _isSavingPrefs = false);
@@ -193,10 +230,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoadingPrefRecs = false);
-        _showMessage(
-          e.toString().replaceAll('Exception: ', ''),
-          isError: true,
-        );
+        _showError(e);
       }
     }
   }
@@ -230,10 +264,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        _showMessage(
-          e.toString().replaceAll('Exception: ', ''),
-          isError: true,
-        );
+        _showError(e);
       }
     }
   }
@@ -270,10 +301,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       if (mounted) _showMessage('Mot de passe modifié avec succès.');
     } catch (e) {
       if (mounted) {
-        _showMessage(
-          e.toString().replaceAll('Exception: ', ''),
-          isError: true,
-        );
+        _showError(e);
       }
     } finally {
       if (mounted) setState(() => _isChangingPassword = false);
@@ -330,10 +358,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       }
     } catch (e) {
       if (mounted) {
-        _showMessage(
-          e.toString().replaceAll('Exception: ', ''),
-          isError: true,
-        );
+        _showError(e);
       }
     }
   }
@@ -342,6 +367,31 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     if (dt == null) return 'Récemment';
     final local = dt.toLocal();
     return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}';
+  }
+
+  Widget _buildTabs(CineBookColors colors, User user) {
+    final tabs = TabBarView(
+      children: [
+        _buildProfileAndPreferencesTab(colors, user),
+        _buildWatchlistTab(colors),
+        _buildHistoryTab(colors),
+        _buildSettingsTab(colors),
+      ],
+    );
+    final error = _profileError;
+    if (error == null) return tabs;
+
+    return Column(
+      children: [
+        LoadErrorNotice(
+          message: 'Profil non actualisé. $error',
+          onRetry: _loadData,
+          // Sur un écran bas, une seule ligne laisse la place aux onglets.
+          compact: MediaQuery.sizeOf(context).height < 500,
+        ),
+        Expanded(child: tabs),
+      ],
+    );
   }
 
   @override
@@ -399,14 +449,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         ),
         body: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                children: [
-                  _buildProfileAndPreferencesTab(colors, user),
-                  _buildWatchlistTab(colors),
-                  _buildHistoryTab(colors),
-                  _buildSettingsTab(colors),
-                ],
-              ),
+            : _buildTabs(colors, user),
       ),
     );
   }
@@ -440,13 +483,17 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              user.effectiveDisplayName,
-                              style: TextStyle(
-                                fontFamily: AppTheme.displayFont,
-                                fontSize: 26,
-                                fontWeight: FontWeight.w600,
-                                color: colors.textPrimary,
+                            Flexible(
+                              child: Text(
+                                user.effectiveDisplayName,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: AppTheme.displayFont,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textPrimary,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -763,6 +810,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       listenable: widget.authService,
       builder: (context, _) {
         final items = widget.authService.watchlist;
+        if (widget.authService.watchlistLoadFailed) {
+          return Center(
+            child: SingleChildScrollView(
+              child: LoadErrorNotice(
+                message: 'Votre Watchlist n’a pas pu être chargée.',
+                onRetry: widget.authService.retryWatchlist,
+              ),
+            ),
+          );
+        }
+        if (widget.authService.isRefreshingWatchlist) {
+          return const Center(child: CircularProgressIndicator());
+        }
         if (items.isEmpty) {
           return Center(
             child: Padding(
@@ -793,78 +853,104 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: colors.border),
                   ),
-                  child: Row(
-                    children: [
-                      _posterThumb(colors, movie.posterUrl),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => widget.onOpenDetails(movie),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                movie.title,
-                                style: TextStyle(
-                                  fontFamily: AppTheme.displayFont,
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.textPrimary,
-                                ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final poster = _posterThumb(colors, movie.posterUrl);
+                      final details = InkWell(
+                        onTap: () => widget.onOpenDetails(movie),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              movie.title,
+                              style: TextStyle(
+                                fontFamily: AppTheme.displayFont,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${movie.year} • ${movie.genres.take(3).join(' · ')} • ★ ${movie.voteAverage.toStringAsFixed(1)}',
-                                style: TextStyle(
-                                  color: colors.textSecondary,
-                                  fontSize: 12,
-                                ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${movie.year} • ${movie.genres.take(3).join(' · ')} • ★ ${movie.voteAverage.toStringAsFixed(1)}',
+                              style: TextStyle(
+                                color: colors.textSecondary,
+                                fontSize: 12,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ),
-                      DropdownButton<String>(
-                        value: const ['to_watch', 'watched', 'favorite']
-                                .contains(item.status)
-                            ? item.status
-                            : 'to_watch',
-                        underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: 'to_watch', child: Text('À voir')),
-                          DropdownMenuItem(value: 'watched', child: Text('Vu')),
-                          DropdownMenuItem(value: 'favorite', child: Text('Favori')),
-                        ],
-                        onChanged: (newStatus) async {
-                          if (newStatus == null) return;
-                          try {
-                            await widget.authService.updateWatchlistStatus(
-                              item.movieId,
-                              status: newStatus,
-                            );
-                          } catch (e) {
-                            if (mounted) {
-                              _showMessage(
-                                e.toString().replaceAll('Exception: ', ''),
-                                isError: true,
+                    );
+                      final actions = <Widget>[
+                        DropdownButton<String>(
+                          value: const ['to_watch', 'watched', 'favorite']
+                                  .contains(item.status)
+                              ? item.status
+                              : 'to_watch',
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(value: 'to_watch', child: Text('À voir')),
+                            DropdownMenuItem(value: 'watched', child: Text('Vu')),
+                            DropdownMenuItem(value: 'favorite', child: Text('Favori')),
+                          ],
+                          onChanged: (newStatus) async {
+                            if (newStatus == null) return;
+                            try {
+                              await widget.authService.updateWatchlistStatus(
+                                item.movieId,
+                                status: newStatus,
                               );
+                            } catch (e) {
+                              if (mounted) {
+                                _showError(e);
+                              }
                             }
-                          }
-                        },
-                      ),
-                      IconButton(
-                        tooltip: 'Ouvrir les détails',
-                        icon: const Icon(Icons.open_in_new, size: 18),
-                        onPressed: () => widget.onOpenDetails(movie),
-                      ),
-                      IconButton(
-                        tooltip: 'Retirer de la Watchlist',
-                        icon: Icon(Icons.delete_outline, color: colors.ruby, size: 19),
-                        onPressed: () => widget.authService.removeFromWatchlist(
-                          item.movieId,
+                          },
                         ),
-                      ),
-                    ],
+                        IconButton(
+                          tooltip: 'Ouvrir les détails',
+                          icon: const Icon(Icons.open_in_new, size: 18),
+                          onPressed: () => widget.onOpenDetails(movie),
+                        ),
+                        IconButton(
+                          tooltip: 'Retirer de la Watchlist',
+                          icon: Icon(Icons.delete_outline, color: colors.ruby, size: 19),
+                          onPressed: _removingMovieIds.contains(item.movieId)
+                              ? null
+                              : () => _removeFromWatchlist(item),
+                        ),
+                      ];
+                      // Sur écran étroit, les actions passent sous le titre.
+                      if (constraints.maxWidth < 560) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                poster,
+                                const SizedBox(width: 14),
+                                Expanded(child: details),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: actions,
+                            ),
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          poster,
+                          const SizedBox(width: 14),
+                          Expanded(child: details),
+                          ...actions,
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -876,73 +962,127 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   }
 
   Widget _buildHistoryTab(CineBookColors colors) {
+    // Sur écran étroit, le bouton passe sous le titre.
+    final header = LayoutBuilder(
+      builder: (context, constraints) {
+        final heading = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Fiches récemment consultées',
+              style: TextStyle(
+                fontFamily: AppTheme.displayFont,
+                fontSize: 22,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'Historique des fiches de films explorées sur CineBook (distinct des films visionnés).',
+              style: TextStyle(color: colors.textMuted, fontSize: 12),
+            ),
+          ],
+        );
+        final clearButton = _history.isEmpty
+            ? null
+            : OutlinedButton.icon(
+                onPressed: _clearHistory,
+                icon: Icon(Icons.delete_sweep_outlined, color: colors.ruby, size: 18),
+                label: Text(
+                  'Effacer l’historique',
+                  style: TextStyle(color: colors.ruby),
+                ),
+              );
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              heading,
+              if (clearButton != null) ...[
+                const SizedBox(height: 8),
+                clearButton,
+              ],
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: heading),
+            ?clearButton,
+          ],
+        );
+      },
+    );
+
+    final Widget? status = _historyError != null
+        ? Center(
+            child: LoadErrorNotice(
+              message: 'Historique non chargé. $_historyError',
+              onRetry: _isRetryingHistory ? null : _retryHistory,
+            ),
+          )
+        : _history.isEmpty
+        ? Center(
+            child: Text(
+              'Aucune fiche de film consultée récemment.',
+              style: TextStyle(color: colors.textSecondary),
+            ),
+          )
+        : null;
+
+    Widget tile(BuildContext context, int index) {
+      final h = _history[index];
+      return _buildMiniMovieTile(
+        colors: colors,
+        movie: h.movie,
+        subtitle:
+            'Consulté le ${_formatDate(h.viewedAt)} • ${h.movie.genres.take(2).join(' · ')}',
+      );
+    }
+
+    Widget gap(BuildContext context, int index) => const SizedBox(height: 10);
+
+    // Écran bas (paysage) : l'en-tête défile avec la liste.
+    final isShort = MediaQuery.sizeOf(context).height < 500;
+
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: isShort ? 0 : 20),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 920),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Fiches récemment consultées',
-                          style: TextStyle(
-                            fontFamily: AppTheme.displayFont,
-                            fontSize: 22,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Historique des fiches de films explorées sur CineBook (distinct des films visionnés).',
-                          style: TextStyle(color: colors.textMuted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_history.isNotEmpty)
-                    OutlinedButton.icon(
-                      onPressed: _clearHistory,
-                      icon: Icon(Icons.delete_sweep_outlined, color: colors.ruby, size: 18),
-                      label: Text(
-                        'Effacer l’historique',
-                        style: TextStyle(color: colors.ruby),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: _history.isEmpty
-                    ? Center(
-                        child: Text(
-                          'Aucune fiche de film consultée récemment.',
-                          style: TextStyle(color: colors.textSecondary),
-                        ),
-                      )
-                    : ListView.separated(
+          child: isShort
+              ? CustomScrollView(
+                  slivers: [
+                    const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                    SliverToBoxAdapter(child: header),
+                    const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                    if (status != null)
+                      SliverToBoxAdapter(child: status)
+                    else
+                      SliverList.separated(
                         itemCount: _history.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final h = _history[index];
-                          return _buildMiniMovieTile(
-                            colors: colors,
-                            movie: h.movie,
-                            subtitle:
-                                'Consulté le ${_formatDate(h.viewedAt)} • ${h.movie.genres.take(2).join(' · ')}',
-                          );
-                        },
+                        separatorBuilder: gap,
+                        itemBuilder: tile,
                       ),
-              ),
-            ],
-          ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child:
+                          status ??
+                          ListView.separated(
+                            itemCount: _history.length,
+                            separatorBuilder: gap,
+                            itemBuilder: tile,
+                          ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );
@@ -990,7 +1130,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       controller: _newPwdController,
                       obscureText: true,
                       decoration: const InputDecoration(
-                        labelText: 'Nouveau mot de passe (6 caractères min.)',
+                        labelText: 'Nouveau mot de passe (8 caractères min.)',
                         prefixIcon: Icon(Icons.lock_reset, size: 18),
                       ),
                     ),

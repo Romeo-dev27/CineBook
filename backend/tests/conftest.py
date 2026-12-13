@@ -30,6 +30,9 @@ _TEST_DB_FILE = _TEST_DIR / "cinebook_test.db"
 # Doit être défini avant tout import de database / main / routes.
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB_FILE.as_posix()}"
 
+# Même isolation pour les compteurs d'échecs de connexion (rate_limit.py).
+os.environ["RATE_LIMIT_DB_PATH"] = str(_TEST_DIR / "rate_limit_test.sqlite3")
+
 _cleaned_up = False
 
 

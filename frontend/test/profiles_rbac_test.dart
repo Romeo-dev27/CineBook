@@ -177,7 +177,7 @@ void main() {
         'alice@example.com',
       );
       await tester.enterText(
-        find.widgetWithText(TextField, 'Mot de passe (6 caractères min)'),
+        find.widgetWithText(TextField, 'Mot de passe (8 caractères min)'),
         'password123',
       );
       await tester.tap(find.text('SE CONNECTER'));
@@ -325,7 +325,7 @@ void main() {
         'admin@cinebook.test',
       );
       await tester.enterText(
-        find.widgetWithText(TextField, 'Mot de passe (6 caractères min)'),
+        find.widgetWithText(TextField, 'Mot de passe (8 caractères min)'),
         'adminpass',
       );
       await tester.tap(find.text('SE CONNECTER'));

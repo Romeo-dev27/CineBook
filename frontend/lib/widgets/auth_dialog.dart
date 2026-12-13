@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../services/api_exception.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 
@@ -24,9 +26,12 @@ class _AuthDialogState extends State<AuthDialog> {
   bool _isSignUp = false;
   bool _isLoading = false;
   String? _errorMessage;
+  bool _isSlow = false;
+  Timer? _slowTimer;
 
   @override
   void dispose() {
+    _slowTimer?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -51,7 +56,11 @@ class _AuthDialogState extends State<AuthDialog> {
 
     setState(() {
       _isLoading = true;
+      _isSlow = false;
       _errorMessage = null;
+    });
+    _slowTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _isSlow = true);
     });
 
     try {
@@ -64,10 +73,12 @@ class _AuthDialogState extends State<AuthDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = ApiException.from(e).message;
           _isLoading = false;
         });
       }
+    } finally {
+      _slowTimer?.cancel();
     }
   }
 
@@ -178,7 +189,7 @@ class _AuthDialogState extends State<AuthDialog> {
                   obscureText: true,
                   style: TextStyle(color: colors.textPrimary, fontSize: 13),
                   decoration: InputDecoration(
-                    labelText: 'Mot de passe (6 caractères min)',
+                    labelText: 'Mot de passe (8 caractères min)',
                     prefixIcon: Icon(
                       Icons.lock_outline,
                       color: colors.textMuted,
@@ -204,6 +215,14 @@ class _AuthDialogState extends State<AuthDialog> {
                         : Text(_isSignUp ? 'S’INSCRIRE' : 'SE CONNECTER'),
                   ),
                 ),
+                if (_isLoading && _isSlow) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Le serveur démarre peut-être. Cela peut prendre environ une minute.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.textSecondary, fontSize: 11),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Center(
                   child: TextButton(

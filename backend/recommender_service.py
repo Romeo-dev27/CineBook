@@ -14,6 +14,10 @@ from models import Movie, MovieVector
 from watch_providers_service import watch_providers_service
 
 
+class InvalidRecommendationWeightsError(ValueError):
+    """Somme des pondérations nulle ou négative : la moyenne pondérée est indéfinie."""
+
+
 class DatabaseRecommenderService:
     """Service de recommandation opérant directement sur la base de données SQLite."""
 
@@ -105,6 +109,10 @@ class DatabaseRecommenderService:
         if weights:
             w.update(weights)
         total_weight = sum(w.values())
+        if total_weight <= 0:
+            raise InvalidRecommendationWeightsError(
+                "La somme des pondérations doit être strictement positive : active au moins un critère."
+            )
 
         # 4. Récupère tous les autres films candidats (excluant les références et les exclusions)
         candidates = (

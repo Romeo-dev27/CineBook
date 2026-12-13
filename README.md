@@ -9,8 +9,8 @@
 ```text
 CineBook/
 ├── backend/        # API REST Python 3 & FastAPI + Base de données SQLite / SQLAlchemy
-├── frontend/       # Application Flutter / Dart (Interface web & mobile en mode sombre)
-├── data_pipeline/  # Scripts d'extraction de données (TMDb) et traitement d'image (OpenCV)
+├── frontend/       # Application Flutter / Dart (Interface web responsive en mode sombre)
+├── data_pipeline/  # Scripts d'extraction de données (TMDb) et traitement d'image (Pillow)
 └── docs/
     └── images/     # Captures d'écran pour la documentation
 ```
@@ -21,10 +21,10 @@ CineBook/
 
 | Couche              | Technologies & Outils                                                |
 | ------------------- | -------------------------------------------------------------------- |
-| **Frontend**        | Flutter / Dart (Responsive Web & Mobile, Material Design dark theme) |
+| **Frontend**        | Flutter / Dart (Web responsive, Material Design dark theme)     |
 | **Backend**         | Python 3.12, FastAPI, SQLAlchemy, Pydantic                           |
 | **Base de Données** | SQLite                                                               |
-| **Moteur & Data**   | TMDb API, OpenCV, Algorithme de Similarité Cosinus                   |
+| **Moteur & Data**   | TMDb API, Pillow, Algorithme de Similarité Cosinus                   |
 
 ---
 
@@ -59,7 +59,7 @@ peuple automatiquement au premier démarrage du backend.
 | [Git](https://git-scm.com/) | récente | Cloner le dépôt |
 | [Python](https://www.python.org/downloads/) | **3.12** (3.11 et + compatibles) | Backend FastAPI |
 | [Conda](https://docs.conda.io/en/latest/miniconda.html) (Miniconda ou Anaconda) | récente | Environnement Python isolé — recommandé : il fournit Python 3.12 même si votre système a une autre version |
-| [Flutter](https://docs.flutter.dev/get-started/install) (canal stable) | ≥ 3.27 | Frontend web & mobile |
+| [Flutter](https://docs.flutter.dev/get-started/install) (canal stable) | ≥ 3.38 (Dart ≥ 3.10.4) ; 3.38.5 utilisée au déploiement | Frontend web |
 | [Google Chrome](https://www.google.com/chrome/) | récent | Cible d'exécution `flutter run -d chrome` |
 
 > 💡 Pas de Conda ? L'alternative `venv` + `requirements.txt` est décrite à l'étape 3 (option B).
@@ -86,8 +86,11 @@ cp .env.example .env
 
 - `TMDB_API_KEY` : **optionnelle** — rafraîchissement live des plateformes de
   streaming (clé gratuite sur https://www.themoviedb.org/settings/api).
-  Sans elle, le cache local fourni dans le dépôt est utilisé.
-- `JWT_SECRET` : **optionnel** — généré automatiquement s'il est absent.
+  Sans elle, le cache local fourni dans le dépôt est utilisé. Elle n'est
+  nécessaire que pour importer un film depuis l'espace admin ou pour relancer
+  `python -m data_pipeline.fetch_movies`.
+- `JWT_SECRET` : **optionnel en local** (une clé temporaire est générée s'il est absent),
+  **obligatoire en production** (voir [DEPLOYMENT.md](./DEPLOYMENT.md)).
 - `DATABASE_URL` : **optionnel** — base SQLite à la racine du dépôt par défaut.
 
 ### 3. Créer l'environnement Python
@@ -127,22 +130,45 @@ Dans un **second terminal** (laissez le backend tourner dans le premier) :
 ```bash
 cd frontend
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome --web-port 8080
 ```
 
+Le port 8080 est nécessaire : sans `CORS_ALLOW_ORIGINS`, le backend local n'accepte
+que certaines origines `localhost` (dont le port 8080).
+
 L'application pointe par défaut vers `http://127.0.0.1:8000/api`.
-Pour viser un autre backend (ex. la version en ligne) :
-`flutter run -d chrome --dart-define=API_URL=https://votre-backend/api`
+Pour viser un autre backend, passez `API_URL` à la compilation :
+`flutter run -d chrome --web-port 8080 --dart-define=API_URL=https://votre-backend/api`
+
+Le backend en production est `https://cinebook-backend-plpt.onrender.com/api`. Il n'accepte
+que les origines listées dans sa variable `CORS_ALLOW_ORIGINS` : un frontend local peut donc
+être refusé par le navigateur.
 
 ### 6. Vérifier l'installation (optionnel)
 
+**Backend** : depuis la racine du dépôt, avec l'environnement Python activé :
+
 ```bash
-cd backend
-python -m pytest tests -q
+python -m pytest
 ```
 
-Les 29 tests du backend doivent passer. Côté frontend : `flutter analyze`
-ne doit remonter aucun issue.
+Tous les tests du backend et du moteur de recommandation doivent passer, **sans
+clé API ni connexion Internet**. GitHub Actions lance la même commande à chaque
+pull request et à chaque push sur `main`
+([`.github/workflows/backend-tests.yml`](.github/workflows/backend-tests.yml)).
+
+**Frontend** : depuis le dossier `frontend/` :
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```
+
+`flutter analyze` ne doit signaler aucun problème. Les tests Flutter ne sont pas lancés par
+GitHub Actions.
+
+Derniers résultats vérifiés en local : **101 tests backend** et **139 tests Flutter** réussis.
 
 ---
 
@@ -150,4 +176,4 @@ ne doit remonter aucun issue.
 
 - **Sélection multiple (Multi-seed Vibe Builder) :** Combine plusieurs films pour moyenner et mixer leurs ambiances esthétiques.
 - **Extraction de palettes visuelles :** Analyse des couleurs dominantes pour identifier des œuvres aux harmonies similaires.
-- **Documentation API interactive :** Accessible en local via Swagger UI (`/docs`).
+- **Documentation API interactive :** Accessible en local via Swagger UI (`/docs`), désactivée en production.

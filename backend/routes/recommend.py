@@ -17,7 +17,7 @@ from schemas import (
     RecommendationItem,
     WatchProviderOut,
 )
-from recommender_service import recommender_service
+from recommender_service import InvalidRecommendationWeightsError, recommender_service
 from watch_providers_service import watch_providers_service
 from .serializers import movie_to_brief
 
@@ -58,15 +58,21 @@ def recommend_movies(
     weights_dict = req.weights.model_dump() if req.weights else None
 
     # 4. Calculer les recommandations via le service basé sur la moyenne mathématique
-    raw_results = recommender_service.recommend(
-        db=db,
-        reference_ids=target_ids,
-        top_n=req.top_n,
-        weights=weights_dict,
-        discovery_slider=req.discovery_slider,
-        provider=req.provider,
-        exclude_ids=req.exclude_ids
-    )
+    try:
+        raw_results = recommender_service.recommend(
+            db=db,
+            reference_ids=target_ids,
+            top_n=req.top_n,
+            weights=weights_dict,
+            discovery_slider=req.discovery_slider,
+            provider=req.provider,
+            exclude_ids=req.exclude_ids
+        )
+    except InvalidRecommendationWeightsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        )
 
     # 5. Réutilise le sérialiseur partagé (movies.py / watchlist.py aussi)
     ref_briefs = [movie_to_brief(m) for m in ordered_ref_movies]

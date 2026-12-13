@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/movie.dart';
 import '../models/recommendation.dart';
+import 'api_exception.dart';
 
 class ApiService {
   static const String defaultBaseUrl = String.fromEnvironment(
@@ -12,6 +13,21 @@ class ApiService {
   final String baseUrl;
 
   ApiService({String? baseUrl}) : baseUrl = baseUrl ?? defaultBaseUrl;
+
+  /// Vérifie `/health`, exposé à la racine du backend et non sous `/api`.
+  /// Le contenu est contrôlé : une page d'attente HTML n'est pas une réponse saine.
+  Future<bool> isBackendHealthy() async {
+    try {
+      final response = await http
+          .get(Uri.parse(baseUrl).resolve('/health'))
+          .timeout(defaultRequestTimeout);
+      if (response.statusCode != 200) return false;
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      return data is Map && data['status'] == 'healthy';
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Recherche ou liste des films avec filtres
   Future<List<MovieBrief>> getMovies({
@@ -48,17 +64,18 @@ class ApiService {
     ).replace(queryParameters: queryParams);
 
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await http.get(uri).timeout(defaultRequestTimeout);
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
         return data.map((json) => MovieBrief.fromJson(json)).toList();
       } else {
-        throw Exception(
-          'Erreur API (${response.statusCode}): ${response.body}',
+        throw ApiException.fromResponse(
+          response,
+          'Impossible de charger les films.',
         );
       }
     } catch (e) {
-      throw Exception('Impossible de charger les films : $e');
+      throw ApiException.from(e);
     }
   }
 
@@ -86,17 +103,18 @@ class ApiService {
       '$baseUrl/movies/count',
     ).replace(queryParameters: queryParams.isEmpty ? null : queryParams);
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await http.get(uri).timeout(defaultRequestTimeout);
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
         return MovieCatalogueCount.fromJson(data as Map<String, dynamic>);
       } else {
-        throw Exception(
-          'Erreur API (${response.statusCode}): ${response.body}',
+        throw ApiException.fromResponse(
+          response,
+          'Impossible de charger le nombre de films.',
         );
       }
     } catch (e) {
-      throw Exception('Impossible de charger le nombre de films : $e');
+      throw ApiException.from(e);
     }
   }
 
@@ -104,15 +122,15 @@ class ApiService {
   Future<MovieDetail> getMovieDetail(int id) async {
     final uri = Uri.parse('$baseUrl/movies/$id');
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await http.get(uri).timeout(defaultRequestTimeout);
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
         return MovieDetail.fromJson(data);
       } else {
-        throw Exception('Film introuvable ($id)');
+        throw ApiException.fromResponse(response, 'Film introuvable.');
       }
     } catch (e) {
-      throw Exception('Erreur lors du chargement des détails : $e');
+      throw ApiException.from(e);
     }
   }
 
@@ -120,7 +138,7 @@ class ApiService {
   Future<List<String>> getGenres() async {
     final uri = Uri.parse('$baseUrl/genres');
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await http.get(uri).timeout(defaultRequestTimeout);
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
         return data.map((e) => e['name'].toString()).toList();
@@ -135,7 +153,7 @@ class ApiService {
   Future<List<String>> getTags() async {
     final uri = Uri.parse('$baseUrl/tags');
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      final response = await http.get(uri).timeout(defaultRequestTimeout);
       if (response.statusCode == 200) {
         final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
         return data.map((e) => e['name'].toString()).toList();
@@ -167,7 +185,10 @@ class ApiService {
     }
 
     if (resolvedIds.isEmpty) {
-      throw Exception('Au moins un film de référence doit être spécifié.');
+      throw const ApiException(
+        ApiErrorKind.request,
+        'Au moins un film de référence doit être spécifié.',
+      );
     }
 
     final payloadMap = <String, dynamic>{
@@ -189,17 +210,24 @@ class ApiService {
     try {
       final response = await http
           .post(uri, headers: {'Content-Type': 'application/json'}, body: body)
-          .timeout(const Duration(seconds: 12));
+          .timeout(defaultRequestTimeout);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
         return RecommendResponse.fromJson(data);
       } else {
-        final error = jsonDecode(utf8.decode(response.bodyBytes));
-        throw Exception(error['detail'] ?? 'Erreur lors du calcul');
+        final error = ApiException.fromResponse(
+          response,
+          'Erreur lors du calcul',
+        );
+        if (error.kind == ApiErrorKind.server) throw error;
+        throw ApiException(
+          error.kind,
+          'Erreur moteur de recommandation : ${error.message}',
+        );
       }
     } catch (e) {
-      throw Exception('Erreur moteur de recommandation : $e');
+      throw ApiException.from(e);
     }
   }
 }

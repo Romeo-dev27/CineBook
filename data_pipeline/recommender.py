@@ -126,6 +126,10 @@ class CineRecommender:
             w.update(weights)
 
         total_weight = sum(w.values())
+        if total_weight <= 0:
+            raise ValueError(
+                "La somme des pondérations doit être strictement positive : active au moins un critère."
+            )
         results = []
 
         for mid, candidate in self.movies.items():

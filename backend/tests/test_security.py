@@ -8,30 +8,35 @@ Les mots de passe sont générés à l'exécution (jamais écrits en dur, CWE-79
 import hashlib
 import secrets
 import uuid
+from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 
 try:
     from main import app
+    import auth
     import rate_limit
     from database import SessionLocal
     from models import User
+    from promote_admin import promote_or_create_admin
 except ImportError:
     from backend.main import app
-    from backend import rate_limit
+    from backend import auth, rate_limit
     from backend.database import SessionLocal
     from backend.models import User
+    from backend.promote_admin import promote_or_create_admin
 
 client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limit():
-    rate_limit._failures.clear()
+    rate_limit.clear_all()
     yield
-    rate_limit._failures.clear()
+    rate_limit.clear_all()
 
 
 def _email():
@@ -121,7 +126,10 @@ def test_successful_login_resets_failure_counter():
         client.post("/api/auth/login", json={"email": email, "password": _secret()})
     ok = client.post("/api/auth/login", json={"email": email, "password": password})
     assert ok.status_code == 200
-    assert not rate_limit.is_blocked(f"email:{email.lower()}")
+    # Compteur remis à zéro : un nouvel échec ne suffit pas à bloquer le compte
+    client.post("/api/auth/login", json={"email": email, "password": _secret()})
+    ok = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert ok.status_code == 200
 
 
 def test_change_password_revokes_previous_tokens():
@@ -164,3 +172,83 @@ def test_security_headers_present():
     res = client.get("/health")
     assert res.headers.get("x-content-type-options") == "nosniff"
     assert res.headers.get("x-frame-options") is not None
+
+
+# --- Jetons liés au compte, pas seulement à son identifiant ---
+# SQLite réattribue l'id d'un compte supprimé, et la base repart de zéro sur Render Free.
+
+def _bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_token_of_deleted_account_cannot_open_the_account_reusing_its_id():
+    password = _secret()
+    old = _register(_email(), password)
+    res = client.request(
+        "DELETE", "/api/profile", headers=_bearer(old["access_token"]), json={"password": password}
+    )
+    assert res.status_code == 200
+
+    new = _register(_email(), _secret())
+    assert new["user"]["id"] == old["user"]["id"]  # condition de l'attaque
+    assert client.get("/api/auth/me", headers=_bearer(old["access_token"])).status_code == 401
+    assert client.get("/api/auth/me", headers=_bearer(new["access_token"])).status_code == 200
+
+
+def _signed_token(user, issued_at, **overrides):
+    claims = {
+        "sub": str(user["id"]), "email": user["email"], "tv": 0,
+        "iat": issued_at, "exp": datetime.now(timezone.utc) + timedelta(days=1),
+    }
+    claims.update(overrides)
+    return jwt.encode(
+        {k: v for k, v in claims.items() if v is not None}, auth.JWT_SECRET, algorithm=auth.JWT_ALGORITHM
+    )
+
+
+def test_token_issued_before_account_creation_is_rejected():
+    user = _register(_email(), _secret())["user"]
+    now = datetime.now(timezone.utc)
+    assert client.get("/api/auth/me", headers=_bearer(_signed_token(user, now))).status_code == 200
+    before = _signed_token(user, now - timedelta(hours=1))
+    assert client.get("/api/auth/me", headers=_bearer(before)).status_code == 401
+
+
+@pytest.mark.parametrize("claim", ["email", "iat"])
+def test_token_without_account_binding_claims_is_rejected(claim):
+    user = _register(_email(), _secret())["user"]
+    token = _signed_token(user, datetime.now(timezone.utc), **{claim: None})
+    assert client.get("/api/auth/me", headers=_bearer(token)).status_code == 401
+
+
+# --- Validation des entrées enregistrées en base ---
+
+def test_watchlist_rejects_unknown_status_and_oversized_notes():
+    headers = _bearer(_register(_email(), _secret())["access_token"])
+    url, movie = "/api/watchlist", {"movie_id": 335984}
+    assert client.post(url, headers=headers, json={**movie, "status": "inconnu"}).status_code == 422
+    assert client.post(url, headers=headers, json={**movie, "notes": "a" * 2001}).status_code == 422
+    for value in ("to_watch", "watched", "favorite"):
+        res = client.post(url, headers=headers, json={**movie, "status": value, "notes": "a" * 2000})
+        assert res.status_code == 201
+    assert client.patch(f"{url}/335984", headers=headers, json={"status": "inconnu"}).status_code == 422
+    assert client.patch(f"{url}/335984", headers=headers, json={"notes": "a" * 2001}).status_code == 422
+
+
+def test_preferences_reject_oversized_values():
+    headers = _bearer(_register(_email(), _secret())["access_token"])
+    url = "/api/profile/preferences"
+    assert client.put(url, headers=headers, json={"preferred_genres": ["a" * 101]}).status_code == 422
+    assert client.put(url, headers=headers, json={"preferred_genres": ["Drama"]}).status_code == 200
+
+
+def test_register_rejects_oversized_email():
+    res = client.post(
+        "/api/auth/register", json={"email": "a" * 250 + "@example.com", "password": _secret()}
+    )
+    assert res.status_code == 422
+
+
+def test_admin_creation_follows_the_password_policy():
+    with pytest.raises(ValueError):
+        promote_or_create_admin(_email(), create_if_missing=True, password="short7!")

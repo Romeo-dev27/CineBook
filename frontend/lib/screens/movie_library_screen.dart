@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
+import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
@@ -61,6 +62,9 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
   bool _isLoadingMore = false;
   bool _hasMore = false;
   String? _error;
+  String? _loadMoreError;
+  // Conserve l'état des filtres quand la mise en page change à la rotation.
+  final GlobalKey _filtersKey = GlobalKey();
 
   @override
   void initState() {
@@ -102,6 +106,7 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
         _isLoadingMore = true;
       }
       _error = null;
+      _loadMoreError = null;
     });
 
     try {
@@ -133,10 +138,15 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
         _isLoading = false;
         _isLoadingMore = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted || request != _request) return;
       setState(() {
-        _error = 'Impossible de charger la bibliothèque.';
+        if (reset) {
+          _error = 'Impossible de charger la bibliothèque.';
+        } else {
+          // Les films déjà affichés restent en place.
+          _loadMoreError = ApiException.from(e).message;
+        }
         _isLoading = false;
         _isLoadingMore = false;
       });
@@ -193,31 +203,95 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: Column(
-        children: [
-          _buildFilters(colors),
-          Expanded(child: _buildBody(colors)),
-          if (_hasMore && !_isLoading)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: OutlinedButton.icon(
-                onPressed: _isLoadingMore
-                    ? null
-                    : () => _loadCatalogue(reset: false),
-                icon: _isLoadingMore
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.expand_more, size: 18),
-                label: Text(
-                  _isLoadingMore ? 'Chargement…' : 'Charger plus de films',
-                ),
-              ),
+      // En paysage, filtres, grille et pagination défilent ensemble.
+      body: MediaQuery.sizeOf(context).height < 500
+          ? _buildShortBody(colors)
+          : Column(
+              children: [
+                KeyedSubtree(key: _filtersKey, child: _buildFilters(colors)),
+                Expanded(child: _buildBody(colors)),
+                ..._buildPagination(colors),
+              ],
             ),
-        ],
-      ),
+    );
+  }
+
+  List<Widget> _buildPagination(CineBookColors colors) {
+    return [
+      if (_loadMoreError != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Text(
+            'La suite n’a pas pu être chargée. $_loadMoreError',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.ruby, fontSize: 12),
+          ),
+        ),
+      if (_hasMore && !_isLoading)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: OutlinedButton.icon(
+            onPressed: _isLoadingMore
+                ? null
+                : () => _loadCatalogue(reset: false),
+            icon: _isLoadingMore
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.expand_more, size: 18),
+            label: Text(
+              _isLoadingMore
+                  ? 'Chargement…'
+                  : _loadMoreError != null
+                  ? 'Réessayer de charger la suite'
+                  : 'Charger plus de films',
+            ),
+          ),
+        ),
+    ];
+  }
+
+  Widget _buildShortBody(CineBookColors colors) {
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: KeyedSubtree(key: _filtersKey, child: _buildFilters(colors)),
+        ),
+        if (_isLoading || _error != null || _movies.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: _buildBody(colors),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.all(16),
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) {
+                // Même nombre de colonnes que la grille habituelle ; la hauteur
+                // suit la largeur pour que les cartes ne débordent pas.
+                final width = constraints.crossAxisExtent;
+                final columns = (width / (220 + 14)).ceil();
+                final cardWidth = (width - 14 * (columns - 1)) / columns;
+                return SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisExtent: cardWidth * 1.5 + 210,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                  ),
+                  itemCount: _movies.length,
+                  itemBuilder: _buildMovieCard,
+                );
+              },
+            ),
+          ),
+        SliverToBoxAdapter(child: Column(children: _buildPagination(colors))),
+      ],
     );
   }
 
@@ -392,14 +466,16 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
         mainAxisSpacing: 14,
       ),
       itemCount: _movies.length,
-      itemBuilder: (context, index) {
-        final movie = _movies[index];
-        return LibraryMovieCard(
-          key: ValueKey('library-${movie.id}'),
-          movie: movie,
-          onOpenDetails: () => widget.onOpenDetails(movie),
-        );
-      },
+      itemBuilder: _buildMovieCard,
+    );
+  }
+
+  Widget _buildMovieCard(BuildContext context, int index) {
+    final movie = _movies[index];
+    return LibraryMovieCard(
+      key: ValueKey('library-${movie.id}'),
+      movie: movie,
+      onOpenDetails: () => widget.onOpenDetails(movie),
     );
   }
 }

@@ -5,13 +5,19 @@ Définit les formats d'entrée et de sortie pour les films, les filtres,
 les palettes de couleurs et le moteur de recommandation.
 """
 
-from typing import List, Dict, Optional
+from typing import Annotated, List, Dict, Literal, Optional
 from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
 # Politique de mot de passe (NIST SP 800-63B : longueur, sans règle de composition forcée)
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
+
+# Bornes des champs libres enregistrés en base (évite de saturer SQLite avec un seul compte)
+EMAIL_MAX_LENGTH = 254
+NOTES_MAX_LENGTH = 2000
+WatchlistStatus = Literal["to_watch", "watched", "favorite"]
+PreferenceLabel = Annotated[str, Field(max_length=100)]
 
 
 
@@ -153,7 +159,7 @@ class RecommendResponse(BaseModel):
 # ── Jalon 5 : Authentification & Watchlist ────────────────────────────────────
 
 class UserRegister(BaseModel):
-    email: str = Field(description="Adresse email de l'utilisateur")
+    email: str = Field(max_length=EMAIL_MAX_LENGTH, description="Adresse email de l'utilisateur")
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH, description="Mot de passe (8 à 128 caractères)")
     display_name: Optional[str] = Field(default=None, max_length=100, description="Nom d'affichage optionnel")
 
@@ -227,9 +233,9 @@ class UserProfileUpdate(BaseModel):
 
 
 class UserPreferencesUpdate(BaseModel):
-    preferred_genres: List[str] = Field(default_factory=list)
-    preferred_moods: List[str] = Field(default_factory=list)
-    preferred_atmospheres: List[str] = Field(default_factory=list)
+    preferred_genres: List[PreferenceLabel] = Field(default_factory=list)
+    preferred_moods: List[PreferenceLabel] = Field(default_factory=list)
+    preferred_atmospheres: List[PreferenceLabel] = Field(default_factory=list)
 
 
 class ChangePasswordRequest(BaseModel):
@@ -263,13 +269,13 @@ class TokenOut(BaseModel):
 
 class WatchlistAddRequest(BaseModel):
     movie_id: int = Field(description="ID TMDb du film à ajouter")
-    status: str = Field(default="to_watch", description="Statut : 'to_watch', 'watched', ou 'favorite'")
-    notes: Optional[str] = Field(default=None, description="Notes personnelles facultatives")
+    status: WatchlistStatus = Field(default="to_watch", description="Statut : 'to_watch', 'watched', ou 'favorite'")
+    notes: Optional[str] = Field(default=None, max_length=NOTES_MAX_LENGTH, description="Notes personnelles facultatives")
 
 
 class WatchlistUpdateRequest(BaseModel):
-    status: Optional[str] = Field(default=None, description="Nouveau statut : 'to_watch', 'watched', 'favorite'")
-    notes: Optional[str] = Field(default=None, description="Notes personnelles")
+    status: Optional[WatchlistStatus] = Field(default=None, description="Nouveau statut : 'to_watch', 'watched', 'favorite'")
+    notes: Optional[str] = Field(default=None, max_length=NOTES_MAX_LENGTH, description="Notes personnelles")
 
 
 class WatchlistItemOut(BaseModel):

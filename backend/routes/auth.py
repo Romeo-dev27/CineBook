@@ -9,7 +9,7 @@ from database import get_db
 from models import User
 from schemas import UserRegister, UserLogin, UserOut, TokenOut
 from auth import hash_password, verify_password_and_upgrade, create_user_token, get_current_user
-from rate_limit import is_blocked, record_failure, reset
+from rate_limit import get_client_ip, is_blocked, make_login_key, record_failure, reset
 
 router = APIRouter(prefix="/api/auth", tags=["Authentification & Comptes"])
 
@@ -66,8 +66,8 @@ def register(user_data: UserRegister, db: Session = Depends(get_db)):
 )
 def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
     email = credentials.email.lower().strip()
-    client_ip = request.client.host if request.client else "unknown"
-    limit_keys = (f"ip:{client_ip}", f"email:{email}")
+    client_ip = get_client_ip(request)
+    limit_keys = (make_login_key(client_ip, email),)
 
     if is_blocked(*limit_keys):
         raise HTTPException(

@@ -13,20 +13,24 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from auth import require_admin
+from catalog_service import (
+    MovieAlreadyExistsError,
+    MovieNotFoundError,
+    import_movie_from_tmdb,
+    update_movie,
+)
 from database import get_db
 from models import (
     AtmosphereTag,
     Genre,
     Movie,
-    MovieColorPalette,
-    MovieVector,
     User,
     ViewingHistoryItem,
     WatchlistItem,
     movie_atmosphere_tags,
     movie_genres,
 )
-from movie_utils import compute_movie_vectors, to_movie_brief_out
+from movie_utils import to_movie_brief_out
 from schemas import (
     AdminMovieUpdateRequest,
     AdminOverviewOut,
@@ -39,14 +43,7 @@ from schemas import (
     ColorPaletteOut,
     TmdbSearchResultOut,
 )
-from tmdb_importer import (
-    TmdbIntegrationError,
-    extract_movie_palette,
-    fetch_tmdb_movie_details,
-    infer_atmosphere_and_pacing,
-    search_tmdb_movies,
-)
-from watch_providers_service import watch_providers_service
+from tmdb_importer import TmdbIntegrationError, search_tmdb_movies
 
 router = APIRouter(
     prefix="/api/admin",
@@ -308,82 +305,15 @@ def admin_import_movie_from_tmdb(
     req: AdminTmdbImportRequest,
     db: Session = Depends(get_db),
 ):
-    existing = db.query(Movie).filter(Movie.id == req.tmdb_id).first()
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Le film '{existing.title}' (ID TMDb {req.tmdb_id}) est déjà dans le catalogue.",
-        )
-
     try:
-        tmdb_data = fetch_tmdb_movie_details(req.tmdb_id)
+        movie = import_movie_from_tmdb(
+            db, req.tmdb_id, atmosphere_tags=req.atmosphere_tags, pacing=req.pacing
+        )
+    except MovieAlreadyExistsError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except TmdbIntegrationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
-
-    rel_date = tmdb_data.get("release_date") or "2000"
-    try:
-        year = int(rel_date[:4]) if len(rel_date) >= 4 else 2000
-    except ValueError:
-        year = 2000
-
-    genre_names = [g["name"] for g in tmdb_data.get("genres", []) if g.get("name")]
-    inferred_tags, inferred_pacing = infer_atmosphere_and_pacing(tmdb_data)
-    final_tags = req.atmosphere_tags if req.atmosphere_tags else inferred_tags
-    final_pacing = req.pacing if req.pacing is not None else inferred_pacing
-
-    palette_dict = extract_movie_palette(tmdb_data)
-    vectors = compute_movie_vectors(
-        genres=genre_names,
-        atmosphere_tags=final_tags,
-        year=year,
-        pacing=final_pacing,
-        palette=palette_dict,
-    )
-
-    genre_objs: List[Genre] = []
-    for gname in genre_names:
-        g_obj = db.query(Genre).filter(Genre.name == gname).first()
-        if not g_obj:
-            g_obj = Genre(name=gname)
-            db.add(g_obj)
-            db.flush()
-        genre_objs.append(g_obj)
-
-    tag_objs: List[AtmosphereTag] = []
-    for tname in final_tags:
-        clean_tag = tname.strip().lower()
-        t_obj = db.query(AtmosphereTag).filter(AtmosphereTag.name == clean_tag).first()
-        if t_obj:
-            tag_objs.append(t_obj)
-
-    new_movie = Movie(
-        id=int(tmdb_data["id"]),
-        title=tmdb_data.get("title") or tmdb_data.get("original_title") or "Sans titre",
-        original_title=tmdb_data.get("original_title"),
-        year=year,
-        overview=tmdb_data.get("overview") or "",
-        poster_path=tmdb_data.get("poster_path"),
-        backdrop_path=tmdb_data.get("backdrop_path"),
-        vote_average=float(tmdb_data.get("vote_average") or 0.0),
-        vote_count=int(tmdb_data.get("vote_count") or 0),
-        popularity=float(tmdb_data.get("popularity") or 0.0),
-        pacing=final_pacing,
-        genres=genre_objs,
-        atmosphere_tags=tag_objs,
-        color_palette=MovieColorPalette(**palette_dict),
-        feature_vector=MovieVector(**vectors),
-    )
-    db.add(new_movie)
-    db.commit()
-    db.refresh(new_movie)
-
-    # Précharger le cache des plateformes de streaming si disponible
-    try:
-        watch_providers_service.get_providers_for_movie(new_movie.id)
-    except Exception:
-        pass
-
-    return _to_movie_detail_out(new_movie)
+    return _to_movie_detail_out(movie)
 
 
 @router.patch(
@@ -396,80 +326,10 @@ def admin_update_movie(
     req: AdminMovieUpdateRequest,
     db: Session = Depends(get_db),
 ):
-    movie = db.query(Movie).filter(Movie.id == movie_id).first()
-    if not movie:
+    try:
+        movie = update_movie(db, movie_id, req)
+    except MovieNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Film introuvable.")
-
-    if req.title is not None:
-        movie.title = req.title.strip()
-    if req.original_title is not None:
-        movie.original_title = req.original_title.strip() or None
-    if req.year is not None:
-        movie.year = req.year
-    if req.overview is not None:
-        movie.overview = req.overview
-    if req.vote_average is not None:
-        movie.vote_average = req.vote_average
-    if req.pacing is not None:
-        movie.pacing = req.pacing
-
-    if req.genres is not None:
-        updated_genres: List[Genre] = []
-        for gname in req.genres:
-            clean_g = gname.strip()
-            if not clean_g:
-                continue
-            g_obj = db.query(Genre).filter(Genre.name == clean_g).first()
-            if not g_obj:
-                g_obj = Genre(name=clean_g)
-                db.add(g_obj)
-                db.flush()
-            if g_obj not in updated_genres:
-                updated_genres.append(g_obj)
-        movie.genres = updated_genres
-
-    if req.atmosphere_tags is not None:
-        updated_tags: List[AtmosphereTag] = []
-        for tname in req.atmosphere_tags:
-            clean_t = tname.strip().lower()
-            t_obj = db.query(AtmosphereTag).filter(AtmosphereTag.name == clean_t).first()
-            if t_obj and t_obj not in updated_tags:
-                updated_tags.append(t_obj)
-        movie.atmosphere_tags = updated_tags
-
-    # Mettre à jour le vecteur de caractéristiques pour préserver la cohérence du moteur
-    palette_dict = {}
-    if movie.color_palette:
-        palette_dict = {
-            "warmth": movie.color_palette.warmth,
-            "coolness": movie.color_palette.coolness,
-            "avg_brightness": movie.color_palette.avg_brightness,
-            "avg_saturation": movie.color_palette.avg_saturation,
-            "contrast": movie.color_palette.contrast,
-            "colorfulness": movie.color_palette.colorfulness,
-            "darkness_ratio": movie.color_palette.darkness_ratio,
-            "vividness_ratio": movie.color_palette.vividness_ratio,
-            "teal_ratio": movie.color_palette.teal_ratio,
-            "orange_ratio": movie.color_palette.orange_ratio,
-        }
-    vectors = compute_movie_vectors(
-        genres=[g.name for g in movie.genres],
-        atmosphere_tags=[t.name for t in movie.atmosphere_tags],
-        year=movie.year,
-        pacing=movie.pacing,
-        palette=palette_dict,
-    )
-    if movie.feature_vector:
-        movie.feature_vector.genre_vec = vectors["genre_vec"]
-        movie.feature_vector.atmosphere_vec = vectors["atmosphere_vec"]
-        movie.feature_vector.visual_vec = vectors["visual_vec"]
-        movie.feature_vector.era_scalar = vectors["era_scalar"]
-        movie.feature_vector.pacing_scalar = vectors["pacing_scalar"]
-    else:
-        movie.feature_vector = MovieVector(**vectors)
-
-    db.commit()
-    db.refresh(movie)
     return _to_movie_detail_out(movie)
 
 

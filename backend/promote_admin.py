@@ -23,6 +23,7 @@ from auth import hash_password
 from database import SessionLocal, engine
 from migrations import run_safe_migrations
 from models import User
+from schemas import PASSWORD_MIN_LENGTH
 
 
 def promote_or_create_admin(
@@ -54,9 +55,13 @@ def promote_or_create_admin(
                 "Ajoutez --create pour créer un nouveau compte administrateur."
             )
 
-        pwd = password or getpass.getpass("Mot de passe administrateur (min. 6 caractères) : ")
-        if len(pwd) < 6:
-            raise ValueError("Le mot de passe doit contenir au moins 6 caractères.")
+        pwd = password or getpass.getpass(
+            f"Mot de passe administrateur (min. {PASSWORD_MIN_LENGTH} caractères) : "
+        )
+        if len(pwd) < PASSWORD_MIN_LENGTH:
+            raise ValueError(
+                f"Le mot de passe doit contenir au moins {PASSWORD_MIN_LENGTH} caractères."
+            )
         if password is None:
             confirm = getpass.getpass("Confirmez le mot de passe : ")
             if pwd != confirm:

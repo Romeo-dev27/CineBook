@@ -2,7 +2,7 @@
 movie_utils.py — Utilitaires partagés pour la sérialisation et la vectorisation des films
 """
 
-from typing import Dict, List
+from typing import Dict, List, Optional
 import numpy as np
 
 from models import Movie
@@ -54,16 +54,24 @@ def compute_movie_vectors(
     atmosphere_tags: List[str],
     year: int,
     pacing: float,
-    palette: Dict[str, float],
+    palette: Optional[Dict[str, float]],
 ) -> Dict[str, object]:
-    """Calcule les 5 sous-vecteurs alignés avec data_pipeline/build_vectors.py."""
+    """
+    Calcule les 5 sous-vecteurs alignés avec data_pipeline/build_vectors.py.
+
+    Sans palette, le vecteur visuel est nul : sa similarité cosinus vaut 0, donc le
+    film n'est jamais présenté comme visuellement proche d'un autre.
+    """
     genre_set = {g.strip().lower() for g in genres}
     genre_vec = np.array([1.0 if g.lower() in genre_set else 0.0 for g in TMDB_GENRES], dtype=float)
 
     atmo_set = {t.strip().lower() for t in atmosphere_tags}
     atmo_vec = np.array([1.0 if t.lower() in atmo_set else 0.0 for t in ATMOSPHERE_TAGS], dtype=float)
 
-    vis_vec = np.array([float(palette.get(k, 0.5)) for k in COLOR_KEYS], dtype=float)
+    if palette:
+        vis_vec = np.array([float(palette.get(k, 0.5)) for k in COLOR_KEYS], dtype=float)
+    else:
+        vis_vec = np.zeros(len(COLOR_KEYS), dtype=float)
 
     era_scalar = max(0.0, min(1.0, (int(year) - 1920) / (2026 - 1920)))
     pacing_scalar = max(0.0, min(1.0, float(pacing)))

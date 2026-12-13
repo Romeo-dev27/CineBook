@@ -38,6 +38,7 @@ try:
         User,
     )
     from movie_utils import ATMOSPHERE_TAGS, compute_movie_vectors
+    import catalog_service
     import routes.admin as admin_routes
 except ImportError:
     from backend.main import app
@@ -53,6 +54,7 @@ except ImportError:
         User,
     )
     from backend.movie_utils import ATMOSPHERE_TAGS, compute_movie_vectors
+    import backend.catalog_service as catalog_service
     import backend.routes.admin as admin_routes
 
 
@@ -376,7 +378,7 @@ def test_admin_dashboard_users_roles_and_tmdb_movies(isolated_env, monkeypatch):
         ],
     )
     monkeypatch.setattr(
-        admin_routes,
+        catalog_service,
         "fetch_tmdb_movie_details",
         lambda tmdb_id: {
             "id": tmdb_id,
@@ -396,7 +398,7 @@ def test_admin_dashboard_users_roles_and_tmdb_movies(isolated_env, monkeypatch):
         },
     )
     monkeypatch.setattr(
-        admin_routes,
+        catalog_service,
         "extract_movie_palette",
         lambda movie_data: {
             "warmth": 0.25,
