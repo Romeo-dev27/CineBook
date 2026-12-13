@@ -330,7 +330,7 @@ void main() {
           'ux@example.test',
         );
         await tester.enterText(
-          find.widgetWithText(TextField, 'Mot de passe (6 caractères min)'),
+          find.widgetWithText(TextField, 'Mot de passe (8 caractères min)'),
           'test-pass',
         );
         await tapVisible(tester, find.text('SE CONNECTER'));

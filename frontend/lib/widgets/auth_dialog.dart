@@ -189,7 +189,7 @@ class _AuthDialogState extends State<AuthDialog> {
                   obscureText: true,
                   style: TextStyle(color: colors.textPrimary, fontSize: 13),
                   decoration: InputDecoration(
-                    labelText: 'Mot de passe (6 caractères min)',
+                    labelText: 'Mot de passe (8 caractères min)',
                     prefixIcon: Icon(
                       Icons.lock_outline,
                       color: colors.textMuted,

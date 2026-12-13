@@ -768,7 +768,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.logout, size: 18, color: _colors.ruby),
                     title: Text(
-                      'D?connexion',
+                      'Déconnexion',
                       style: TextStyle(color: _colors.ruby),
                     ),
                   ),

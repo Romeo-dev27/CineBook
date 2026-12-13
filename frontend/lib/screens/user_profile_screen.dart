@@ -1130,7 +1130,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       controller: _newPwdController,
                       obscureText: true,
                       decoration: const InputDecoration(
-                        labelText: 'Nouveau mot de passe (6 caractères min.)',
+                        labelText: 'Nouveau mot de passe (8 caractères min.)',
                         prefixIcon: Icon(Icons.lock_reset, size: 18),
                       ),
                     ),
