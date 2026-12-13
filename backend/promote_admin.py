@@ -22,7 +22,7 @@ if _backend_dir not in sys.path:
 from auth import hash_password
 from database import SessionLocal, engine
 from migrations import run_safe_migrations
-from models import User
+from models import User, ROLE_ADMIN
 from schemas import PASSWORD_MIN_LENGTH
 
 
@@ -41,7 +41,7 @@ def promote_or_create_admin(
     try:
         user = db.query(User).filter(User.email == clean_email).first()
         if user:
-            user.role = "ADMIN"
+            user.role = ROLE_ADMIN
             user.is_active = True
             if display_name:
                 user.display_name = display_name.strip()
@@ -71,7 +71,7 @@ def promote_or_create_admin(
             email=clean_email,
             hashed_password=hash_password(pwd),
             display_name=display_name.strip() if display_name else None,
-            role="ADMIN",
+            role=ROLE_ADMIN,
             is_active=True,
             preferred_genres=[],
             preferred_moods=[],

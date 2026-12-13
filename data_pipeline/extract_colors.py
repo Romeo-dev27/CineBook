@@ -39,6 +39,7 @@ from PIL import Image
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
+from backend.color_analysis import THUMBNAIL_SIZE, palette_metrics
 from data_pipeline.config import TMDB_IMAGE_BASE_URL, DATA_DIR
 
 # ── Fichiers ────────────────────────────────────────────────────────────────────
@@ -51,7 +52,6 @@ BACKDROPS_DIR.mkdir(parents=True, exist_ok=True)
 # ── Paramètres ──────────────────────────────────────────────────────────────────
 IMG_RESOLUTION     = "w780"    # Taille TMDb : assez grande pour les couleurs, pas trop lourde
 MAX_BACKDROPS      = 2         # On prend les 2 premiers backdrops par film
-THUMBNAIL_SIZE     = (200, 112) # On redimensionne pour accélérer l'analyse pixel
 DOWNLOAD_DELAY     = 0.20      # Délai entre téléchargements (politesse réseau)
 REQUEST_TIMEOUT    = 20
 
@@ -92,44 +92,6 @@ def download_backdrop(file_path: str, dest: Path) -> bool:
 #  Analyse colorimétrique d'une image
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def _rgb_to_hsv(rgb: np.ndarray) -> np.ndarray:
-    """
-    Convertit un tableau NumPy de pixels RGB (valeurs 0-255) en HSV.
-
-    On implémente la conversion manuellement (sans OpenCV) pour ne dépendre
-    que de NumPy et Pillow.
-
-    H ∈ [0, 1]  (0=rouge, 0.33=vert, 0.67=bleu, 1=rouge)
-    S ∈ [0, 1]  (0=gris, 1=couleur pure)
-    V ∈ [0, 1]  (0=noir, 1=blanc)
-    """
-    # Normalise en [0, 1]
-    r, g, b = rgb[..., 0] / 255.0, rgb[..., 1] / 255.0, rgb[..., 2] / 255.0
-
-    cmax = np.maximum(np.maximum(r, g), b)
-    cmin = np.minimum(np.minimum(r, g), b)
-    delta = cmax - cmin
-
-    # Value
-    v = cmax
-
-    # Saturation
-    s = np.where(cmax == 0, 0.0, delta / cmax)
-
-    # Hue
-    h = np.zeros_like(r)
-    mask_r = (cmax == r) & (delta != 0)
-    mask_g = (cmax == g) & (delta != 0)
-    mask_b = (cmax == b) & (delta != 0)
-
-    h[mask_r] = ((g[mask_r] - b[mask_r]) / delta[mask_r]) % 6
-    h[mask_g] = (b[mask_g] - r[mask_g]) / delta[mask_g] + 2
-    h[mask_b] = (r[mask_b] - g[mask_b]) / delta[mask_b] + 4
-    h = h / 6.0  # Normalise en [0, 1]
-
-    return np.stack([h, s, v], axis=-1)
-
-
 def analyze_image(img_path: Path) -> Optional[dict]:
     """
     Analyse les couleurs d'une image et retourne un dictionnaire de 10 features.
@@ -145,59 +107,11 @@ def analyze_image(img_path: Path) -> Optional[dict]:
     """
     try:
         img = Image.open(img_path).convert("RGB")
-        img = img.resize(THUMBNAIL_SIZE, Image.LANCZOS)  # LANCZOS = meilleure qualité de redimensionnement
+        img = img.resize(THUMBNAIL_SIZE, Image.LANCZOS)  # LANCZOS = meilleure qualité
         pixels = np.array(img)                            # Shape: (H, W, 3) en RGB
     except Exception:
         return None
-
-    # ── Conversion HSV ────────────────────────────────────────────────────────
-    hsv = _rgb_to_hsv(pixels)
-    h = hsv[..., 0].flatten()  # Teinte    (0-1)
-    s = hsv[..., 1].flatten()  # Saturation (0-1)
-    v = hsv[..., 2].flatten()  # Valeur     (0-1)
-
-    # ── Feature 1 & 2 : Warmth / Coolness ─────────────────────────────────────
-    # Pixels chauds  : rouge (h<0.083 ou h>0.916), orange (0.05-0.11), jaune (0.11-0.19)
-    # Pixels froids  : vert-bleu (0.33-0.75)
-    # On ne compte que les pixels suffisamment saturés (S > 0.15) pour éviter
-    # les gris qui n'ont pas vraiment de teinte significative
-    saturated = s > 0.15
-    warm_mask = saturated & ((h < 0.19) | (h > 0.92))
-    cool_mask = saturated & (h > 0.40) & (h < 0.75)
-    warmth    = float(warm_mask.mean())
-    coolness  = float(cool_mask.mean())
-
-    # ── Features 3-6 : Statistiques globales ──────────────────────────────────
-    avg_brightness = float(v.mean())
-    avg_saturation = float(s.mean())
-    contrast       = float(v.std())          # Écart-type de la luminosité
-    colorfulness   = float(s.std())          # Écart-type de la saturation
-
-    # ── Feature 7 & 8 : Ratios extrêmes ───────────────────────────────────────
-    darkness_ratio  = float((v < 0.35).mean())   # Pixels très sombres
-    vividness_ratio = float((s > 0.65).mean())   # Pixels très saturés
-
-    # ── Feature 9 & 10 : Teal et Orange (signature cinéma) ────────────────────
-    # Le "Orange & Teal" est le color grading le plus utilisé au cinéma.
-    # Teal  : cyan/bleu-vert H ∈ [0.46, 0.58]   (films de SF, thriller)
-    # Orange: H ∈ [0.04, 0.11] avec S > 0.4     (films d'action, peau humaine chaude)
-    teal_mask   = saturated & (h > 0.46) & (h < 0.58)
-    orange_mask = (s > 0.40) & (h > 0.04) & (h < 0.12)
-    teal_ratio   = float(teal_mask.mean())
-    orange_ratio = float(orange_mask.mean())
-
-    return {
-        "warmth":          round(warmth,          4),
-        "coolness":        round(coolness,         4),
-        "avg_brightness":  round(avg_brightness,   4),
-        "avg_saturation":  round(avg_saturation,   4),
-        "contrast":        round(contrast,         4),
-        "colorfulness":    round(colorfulness,     4),
-        "darkness_ratio":  round(darkness_ratio,   4),
-        "vividness_ratio": round(vividness_ratio,  4),
-        "teal_ratio":      round(teal_ratio,       4),
-        "orange_ratio":    round(orange_ratio,     4),
-    }
+    return palette_metrics(pixels)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

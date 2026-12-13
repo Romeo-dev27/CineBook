@@ -11,7 +11,6 @@ import io
 import json
 import logging
 import os
-import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,7 +19,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 from PIL import Image
 
-from movie_utils import ATMOSPHERE_TAGS, COLOR_KEYS
+from color_analysis import THUMBNAIL_SIZE, palette_metrics
+from taxonomy import COLOR_KEYS, estimate_pacing, infer_tag_scores
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
 TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p"
@@ -28,30 +28,6 @@ REQUEST_TIMEOUT = 10.0
 
 # Seuls formats servis par TMDb : les autres décodeurs de Pillow ne sont jamais sollicités.
 _IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")
-
-_KEYWORD_RULES: Dict[str, List[str]] = {
-    "melancholic": ["melancholy", "grief", "sadness", "loss", "death", "depression", "tragedy", "loneliness", "tearjerker"],
-    "joyful": ["comedy", "humor", "friendship", "party", "adventure", "celebration", "fun", "uplifting", "satire"],
-    "tense": ["thriller", "suspense", "hostage", "kidnapping", "murder", "investigation", "detective", "danger", "paranoia"],
-    "dreamlike": ["dream", "surreal", "fantasy", "illusion", "vision", "hallucination", "subconscious", "wonderland"],
-    "raw": ["violence", "brutality", "prison", "gritty", "drugs", "blood", "crime", "slum", "harsh", "poverty"],
-    "tender": ["love", "romance", "kiss", "affection", "family", "heartwarming", "father daughter", "mother son"],
-    "nostalgic": ["nostalgia", "childhood", "retro", "memories", "past", "vintage", "coming of age", "1970s", "1980s", "1960s"],
-    "dark": ["noir", "neo-noir", "dark", "night", "underworld", "evil", "gothic", "sinister", "macabre", "dystopia"],
-    "epic": ["epic", "space", "war", "galaxy", "journey", "rebellion", "quest", "historical", "monumental", "empire"],
-    "intimate": ["dialogue", "chamber drama", "marriage", "couple", "two people", "apartment", "isolation", "confession"],
-    "poetic": ["poetic", "nature", "art", "metaphor", "meditation", "philosophy", "cinema", "symbolism"],
-    "surreal": ["bizarre", "absurd", "dimension", "time travel", "multiverse", "weird", "reality", "unreal"],
-    "chaotic": ["chaos", "frenzy", "madness", "chase", "riot", "panic", "heist gone wrong", "insanity", "mayhem"],
-    "meditative": ["slow", "contemplation", "silence", "walking", "solitude", "thinking", "quiet", "minimalist"],
-    "elegant": ["aristocracy", "ballet", "classical music", "haute couture", "high society", "refined", "theatre", "art"],
-    "bleak": ["bleak", "hopeless", "nihilism", "barren", "grim", "apocalypse", "despair", "ruins", "bleakness"],
-    "warm": ["sun", "summer", "cozy", "village", "mediterranean", "countryside", "warmth", "kindness"],
-    "cold": ["snow", "winter", "ice", "cyberpunk", "sterile", "laboratory", "spaceship", "frost", "cold war"],
-    "kinetic": ["martial arts", "gunfight", "car chase", "speed", "explosion", "superhero", "combat", "action packed"],
-    "disturbing": ["nightmare", "psychological", "torment", "serial killer", "obsession", "cannibalism", "cult", "shocking"],
-}
-
 
 logger = logging.getLogger("cinebook.tmdb")
 
@@ -141,58 +117,28 @@ def fetch_tmdb_movie_details(tmdb_id: int) -> Dict[str, Any]:
     )
 
 
-def _rgb_to_hsv(rgb: np.ndarray) -> np.ndarray:
-    r, g, b = rgb[..., 0] / 255.0, rgb[..., 1] / 255.0, rgb[..., 2] / 255.0
-    cmax = np.maximum(np.maximum(r, g), b)
-    cmin = np.minimum(np.minimum(r, g), b)
-    delta = cmax - cmin
-
-    v = cmax
-    s = np.where(cmax == 0, 0.0, delta / cmax)
-    h = np.zeros_like(r)
-    mask_r = (cmax == r) & (delta != 0)
-    mask_g = (cmax == g) & (delta != 0)
-    mask_b = (cmax == b) & (delta != 0)
-
-    h[mask_r] = ((g[mask_r] - b[mask_r]) / delta[mask_r]) % 6
-    h[mask_g] = (b[mask_g] - r[mask_g]) / delta[mask_g] + 2
-    h[mask_b] = (r[mask_b] - g[mask_b]) / delta[mask_b] + 4
-    h = h / 6.0
-    return np.stack([h, s, v], axis=-1)
-
-
 def extract_palette_from_backdrop_bytes(img_bytes: bytes) -> Optional[Dict[str, float]]:
     """Calcule les 10 mesures de couleur d'une image, ou None si elle est illisible."""
     try:
         with Image.open(io.BytesIO(img_bytes), formats=_IMAGE_FORMATS) as img:
-            pixels = np.array(img.convert("RGB").resize((200, 112), Image.LANCZOS))
+            pixels = np.array(img.convert("RGB").resize(THUMBNAIL_SIZE, Image.LANCZOS))
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
         logger.warning("Image TMDb illisible (%s)", type(exc).__name__)
         return None
 
-    hsv = _rgb_to_hsv(pixels)
-    h = hsv[..., 0].flatten()
-    s = hsv[..., 1].flatten()
-    v = hsv[..., 2].flatten()
+    return palette_metrics(pixels)
 
-    saturated = s > 0.15
-    warm_mask = saturated & ((h < 0.19) | (h > 0.92))
-    cool_mask = saturated & (h > 0.40) & (h < 0.75)
-    teal_mask = saturated & (h > 0.46) & (h < 0.58)
-    orange_mask = (s > 0.40) & (h > 0.04) & (h < 0.12)
 
-    return {
-        "warmth": round(float(warm_mask.mean()), 4),
-        "coolness": round(float(cool_mask.mean()), 4),
-        "avg_brightness": round(float(v.mean()), 4),
-        "avg_saturation": round(float(s.mean()), 4),
-        "contrast": round(float(v.std()), 4),
-        "colorfulness": round(float(s.std()), 4),
-        "darkness_ratio": round(float((v < 0.35).mean()), 4),
-        "vividness_ratio": round(float((s > 0.65).mean()), 4),
-        "teal_ratio": round(float(teal_mask.mean()), 4),
-        "orange_ratio": round(float(orange_mask.mean()), 4),
-    }
+def _download_palette(file_path: str) -> Optional[Dict[str, float]]:
+    """Télécharge une image TMDb et la mesure ; None si elle est inaccessible ou illisible."""
+    url = f"{TMDB_IMAGE_BASE_URL}/w780{file_path}"
+    req = urllib.request.Request(url, headers={"User-Agent": "CineBook-FastAPI/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+            return extract_palette_from_backdrop_bytes(resp.read())
+    except (OSError, http.client.HTTPException) as exc:
+        logger.warning("Image TMDb inaccessible (%s)", type(exc).__name__)
+        return None
 
 
 def extract_movie_palette(movie_data: Dict[str, Any]) -> Optional[Dict[str, float]]:
@@ -210,17 +156,8 @@ def extract_movie_palette(movie_data: Dict[str, Any]) -> Optional[Dict[str, floa
     if not paths and movie_data.get("backdrop_path"):
         paths = [movie_data["backdrop_path"]]
 
-    extracted: List[Dict[str, float]] = []
-    for file_path in paths:
-        url = f"{TMDB_IMAGE_BASE_URL}/w780{file_path}"
-        req = urllib.request.Request(url, headers={"User-Agent": "CineBook-FastAPI/1.0"})
-        try:
-            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
-                palette = extract_palette_from_backdrop_bytes(resp.read())
-                if palette:
-                    extracted.append(palette)
-        except (OSError, http.client.HTTPException) as exc:
-            logger.warning("Image TMDb inaccessible (%s)", type(exc).__name__)
+    palettes = (_download_palette(file_path) for file_path in paths)
+    extracted: List[Dict[str, float]] = [palette for palette in palettes if palette]
 
     if not extracted:
         logger.warning("Film TMDb %s : aucune palette extraite", movie_data.get("id"))
@@ -233,6 +170,7 @@ def extract_movie_palette(movie_data: Dict[str, Any]) -> Optional[Dict[str, floa
 
 
 def infer_atmosphere_and_pacing(movie_data: Dict[str, Any]) -> Tuple[List[str], float]:
+    """Tags d'ambiance et rythme déduits des genres, mots-clés et synopsis TMDb."""
     genres = [g["name"].lower() for g in movie_data.get("genres", []) if g.get("name")]
     keywords = [
         k["name"].lower()
@@ -240,58 +178,7 @@ def infer_atmosphere_and_pacing(movie_data: Dict[str, Any]) -> Tuple[List[str], 
         if k.get("name")
     ]
     overview = (movie_data.get("overview") or "").lower()
-    runtime = movie_data.get("runtime") or 110
-    full_text = " ".join(genres + keywords + [overview])
 
-    scores = {tag: 0 for tag in ATMOSPHERE_TAGS}
-    for tag, patterns in _KEYWORD_RULES.items():
-        for pat in patterns:
-            if re.search(r"\b" + re.escape(pat) + r"\b", full_text):
-                scores[tag] = 1
-                break
-
-    if "horror" in genres:
-        scores["dark"] = 1
-        scores["tense"] = 1
-    if "thriller" in genres:
-        scores["tense"] = 1
-    if "action" in genres:
-        scores["kinetic"] = 1
-    if "romance" in genres:
-        scores["tender"] = 1
-    if "science fiction" in genres:
-        scores["cold"] = 1
-    if "comedy" in genres:
-        scores["joyful"] = 1
-    if "war" in genres:
-        scores["epic"] = 1
-        scores["raw"] = 1
-
-    if sum(scores.values()) < 3:
-        scores["intimate"] = 1
-        scores["raw"] = 1
-
-    pacing = 0.50
-    if "action" in genres or "adventure" in genres:
-        pacing += 0.25
-    if "thriller" in genres or "crime" in genres:
-        pacing += 0.15
-    if "animation" in genres:
-        pacing += 0.10
-    if "drama" in genres:
-        pacing -= 0.15
-    if "mystery" in genres:
-        pacing -= 0.05
-    if scores.get("meditative") == 1:
-        pacing -= 0.15
-    if scores.get("kinetic") == 1:
-        pacing += 0.15
-
-    if runtime < 95:
-        pacing += 0.05
-    elif runtime > 150:
-        pacing -= 0.10
-
-    pacing = max(0.10, min(0.95, round(pacing, 2)))
-    tags = [tag for tag, val in scores.items() if val == 1]
-    return tags, pacing
+    scores = infer_tag_scores(genres, " ".join(genres + keywords + [overview]))
+    pacing = estimate_pacing(genres, scores, movie_data.get("runtime") or 110)
+    return [tag for tag, active in scores.items() if active], pacing

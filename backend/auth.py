@@ -25,7 +25,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import User
+from models import User, ROLE_ADMIN, ROLE_USER
 
 # ── Configuration des clés ────────────────────────────────────────────────────
 # Sur Render (variable RENDER définie automatiquement), JWT_SECRET est obligatoire :
@@ -230,9 +230,18 @@ def get_current_user(
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:
     """Vérifie strictement côté serveur que l'utilisateur possède le rôle ADMIN."""
-    if (current_user.role or "USER").upper() != "ADMIN":
+    if (current_user.role or ROLE_USER).upper() != ROLE_ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Accès refusé : privilèges administrateur requis.",
         )
     return current_user
+
+
+def count_other_active_admins(db: Session, user_id: int) -> int:
+    """Administrateurs actifs hors `user_id` : protège le dernier compte administrateur."""
+    return (
+        db.query(User)
+        .filter(User.role == ROLE_ADMIN, User.is_active == True, User.id != user_id)  # noqa: E712
+        .count()
+    )

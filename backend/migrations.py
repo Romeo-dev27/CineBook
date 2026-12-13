@@ -7,21 +7,27 @@ Tous les comptes existants sans rôle reçoivent automatiquement le rôle 'USER'
 """
 
 from sqlalchemy import inspect, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 from database import Base, engine as default_engine
 
 
-_USER_COLUMN_MIGRATIONS = [
-    ("display_name", "VARCHAR(100)"),
-    ("avatar_url", "VARCHAR(500)"),
-    ("role", "VARCHAR(20) NOT NULL DEFAULT 'USER'"),
-    ("is_active", "BOOLEAN NOT NULL DEFAULT 1"),
-    ("token_version", "INTEGER NOT NULL DEFAULT 0"),
-    ("preferred_genres", "JSON NOT NULL DEFAULT '[]'"),
-    ("preferred_moods", "JSON NOT NULL DEFAULT '[]'"),
-    ("preferred_atmospheres", "JSON NOT NULL DEFAULT '[]'"),
-    ("updated_at", "DATETIME"),
-]
+# SQLite n'ajoute qu'une colonne par instruction ; les instructions sont écrites en
+# entier pour qu'aucun SQL ne soit assemblé à l'exécution.
+_USER_COLUMN_MIGRATIONS = (
+    ("display_name", "ALTER TABLE users ADD COLUMN display_name VARCHAR(100)"),
+    ("avatar_url", "ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500)"),
+    ("role", "ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'USER'"),
+    ("is_active", "ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"),
+    ("token_version", "ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"),
+    ("preferred_genres", "ALTER TABLE users ADD COLUMN preferred_genres JSON NOT NULL DEFAULT '[]'"),
+    ("preferred_moods", "ALTER TABLE users ADD COLUMN preferred_moods JSON NOT NULL DEFAULT '[]'"),
+    ("preferred_atmospheres", "ALTER TABLE users ADD COLUMN preferred_atmospheres JSON NOT NULL DEFAULT '[]'"),
+    ("updated_at", "ALTER TABLE users ADD COLUMN updated_at DATETIME"),
+)
+
+
+def _add_column(conn: Connection, statement: str) -> None:
+    conn.execute(text(statement))
 
 
 def run_safe_migrations(target_engine: Engine = default_engine) -> None:
@@ -37,9 +43,9 @@ def run_safe_migrations(target_engine: Engine = default_engine) -> None:
     existing_cols = {col["name"] for col in inspector.get_columns("users")}
 
     with target_engine.begin() as conn:
-        for col_name, col_def in _USER_COLUMN_MIGRATIONS:
-            if col_name not in existing_cols:
-                conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}"))
+        for column, statement in _USER_COLUMN_MIGRATIONS:
+            if column not in existing_cols:
+                _add_column(conn, statement)
 
         # 3. Normalisation sûre des lignes existantes (jamais d'élévation automatique vers ADMIN)
         conn.execute(

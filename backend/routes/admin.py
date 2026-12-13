@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from auth import require_admin
+from auth import count_other_active_admins, require_admin
 from catalog_service import (
     MovieAlreadyExistsError,
     MovieNotFoundError,
@@ -21,6 +21,9 @@ from catalog_service import (
 )
 from database import get_db
 from models import (
+    ROLES,
+    ROLE_ADMIN,
+    ROLE_USER,
     AtmosphereTag,
     Genre,
     Movie,
@@ -59,7 +62,7 @@ def _to_admin_user_out(user: User, db: Session) -> AdminUserOut:
         email=user.email,
         display_name=user.display_name,
         avatar_url=user.avatar_url,
-        role=(user.role or "USER").upper(),
+        role=(user.role or ROLE_USER).upper(),
         is_active=bool(user.is_active),
         created_at=user.created_at,
         watchlist_count=wl_count,
@@ -86,7 +89,7 @@ def _to_movie_detail_out(movie: Movie) -> MovieDetailOut:
 def get_admin_overview(db: Session = Depends(get_db)):
     total_users = db.query(User).count()
     active_users = db.query(User).filter(User.is_active == True).count()
-    admin_count = db.query(User).filter(User.role == "ADMIN", User.is_active == True).count()
+    admin_count = db.query(User).filter(User.role == ROLE_ADMIN, User.is_active == True).count()
     total_movies = db.query(Movie).count()
     total_watchlist_items = db.query(WatchlistItem).count()
     total_history_items = db.query(ViewingHistoryItem).count()
@@ -143,7 +146,7 @@ def list_users(
     db: Session = Depends(get_db),
 ):
     q = db.query(User)
-    if role and role.strip().upper() in ("USER", "ADMIN"):
+    if role and role.strip().upper() in ROLES:
         q = q.filter(User.role == role.strip().upper())
     if is_active is not None:
         q = q.filter(User.is_active == is_active)
@@ -184,12 +187,8 @@ def update_user_status(
             detail="Un administrateur ne peut pas désactiver son propre compte.",
         )
 
-    if (target.role or "USER").upper() == "ADMIN" and not req.is_active:
-        other_active_admins = (
-            db.query(User)
-            .filter(User.role == "ADMIN", User.is_active == True, User.id != target.id)
-            .count()
-        )
+    if (target.role or ROLE_USER).upper() == ROLE_ADMIN and not req.is_active:
+        other_active_admins = count_other_active_admins(db, target.id)
         if other_active_admins == 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -219,12 +218,12 @@ def update_user_role(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable.")
 
     new_role = req.role.upper()
-    current_target_role = (target.role or "USER").upper()
+    current_target_role = (target.role or ROLE_USER).upper()
 
-    if target.id == current_admin.id and new_role != "ADMIN":
+    if target.id == current_admin.id and new_role != ROLE_ADMIN:
         active_admins = (
             db.query(User)
-            .filter(User.role == "ADMIN", User.is_active == True)
+            .filter(User.role == ROLE_ADMIN, User.is_active == True)
             .count()
         )
         if active_admins <= 1:
@@ -237,12 +236,8 @@ def update_user_role(
             detail="Un administrateur ne peut pas révoquer ses propres privilèges administrateur.",
         )
 
-    if current_target_role == "ADMIN" and new_role != "ADMIN":
-        other_active_admins = (
-            db.query(User)
-            .filter(User.role == "ADMIN", User.is_active == True, User.id != target.id)
-            .count()
-        )
+    if current_target_role == ROLE_ADMIN and new_role != ROLE_ADMIN:
+        other_active_admins = count_other_active_admins(db, target.id)
         if other_active_admins == 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

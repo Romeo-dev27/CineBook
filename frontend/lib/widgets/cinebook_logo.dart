@@ -52,33 +52,7 @@ class CineBookLogo extends StatelessWidget {
           ),
         ),
         SizedBox(width: compact ? 8 : 10),
-        Flexible(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              wordmark,
-              if (showTagline && !compact) ...[
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'LE CINÉMA, PAR ATMOSPHÈRE',
-                    style: TextStyle(
-                      fontFamily: AppTheme.bodyFont,
-                      color: colors.textMuted,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.6,
-                      height: 1,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+        _wordmark(colors, wordmark),
       ],
     );
 
@@ -98,6 +72,36 @@ class CineBookLogo extends StatelessWidget {
       button: onTap != null,
       image: true,
       child: FittedBox(fit: BoxFit.scaleDown, child: content),
+    );
+  }
+
+  Widget _wordmark(CineBookColors colors, Widget wordmark) {
+    return Flexible(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          wordmark,
+          if (showTagline && !compact) ...[
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'LE CINÉMA, PAR ATMOSPHÈRE',
+                style: TextStyle(
+                  fontFamily: AppTheme.bodyFont,
+                  color: colors.textMuted,
+                  fontSize: 8,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.6,
+                  height: 1,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

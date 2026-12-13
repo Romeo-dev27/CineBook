@@ -12,6 +12,9 @@ import 'package:cinebook_frontend/services/auth_service.dart';
 import 'package:cinebook_frontend/services/theme_controller.dart';
 import 'package:cinebook_frontend/theme/app_theme.dart';
 import 'package:cinebook_frontend/widgets/watchlist_drawer.dart';
+import 'support/fake_credentials.dart';
+
+part 'landscape/drawer_tests.dart';
 
 // Toutes les réponses sont simulées : aucun appel réseau réel.
 
@@ -58,7 +61,7 @@ class Backend {
     final path = request.url.path;
     calls.add('${request.method} $path?${request.url.query}');
     if (path.endsWith('/auth/login')) {
-      return json_({'access_token': 'token', 'user': user});
+      return json_({'access_token': sessionToken, 'user': user});
     }
     if (path.endsWith('/health')) return json_({'status': 'healthy'});
     if (path.endsWith('/genres')) return json_(<Object>[]);
@@ -125,6 +128,120 @@ Future<void> reach(
   await frames(tester);
 }
 
+// Tout débordement RenderFlex fait échouer ces tests.
+void screenTest(
+  String description,
+  Future<void> Function(WidgetTester tester, Backend backend) body, {
+  int watchlistSize = 5,
+  bool removalFails = false,
+}) {
+  testWidgets(description, (tester) async {
+    final backend = Backend(
+      watchlistSize: watchlistSize,
+      removalFails: removalFails,
+    );
+    await http.runWithClient(
+      () => body(tester, backend),
+      () => MockClient(backend.call),
+    );
+  });
+}
+
+const filterTitle = 'FILTRER PAR PLATEFORME';
+Future<void> openWithResults(WidgetTester tester, Size size) async {
+  useViewport(tester, size);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: HomeScreen(themeController: ThemeController()),
+    ),
+  );
+  await frames(tester);
+  final chip = find.widgetWithText(ActionChip, 'Film 2');
+  await reach(tester, chip, find.byType(CustomScrollView));
+  await tester.tap(chip);
+  await frames(tester);
+  // Laisse le message « ajouté au mix » disparaître (lot 1).
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
+  await frames(tester);
+  expect(find.byType(SnackBar), findsNothing);
+}
+
+Future<void> scrollToEnd(WidgetTester tester) async {
+  for (var i = 0; i < 30; i++) {
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pump();
+  }
+  await frames(tester);
+}
+
+final search = find.widgetWithText(
+  TextField,
+  'Rechercher dans la bibliothèque',
+);
+final loadMore = find.text('Charger plus de films');
+Future<void> openLibrary(WidgetTester tester, Size size) async {
+  useViewport(tester, size);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: MovieLibraryScreen(
+        apiService: ApiService(),
+        authService: AuthService(),
+        onOpenDetails: (_) {},
+        onOpenHome: () {},
+        onOpenWatchlist: () {},
+      ),
+    ),
+  );
+  await frames(tester);
+}
+
+bool askedNextPage(Backend backend) => backend.calls.any(
+  (c) => c.contains('/movies?') && RegExp(r'skip=[1-9]').hasMatch(c),
+);
+final selected = <int>[];
+var suggestions = 0;
+Future<void> openDrawer(
+  WidgetTester tester,
+  Size size, {
+  bool signedIn = true,
+}) async {
+  useViewport(tester, size);
+  selected.clear();
+  suggestions = 0;
+  final auth = AuthService();
+  if (signedIn) await auth.login('test@example.test', testPassword);
+  final scaffold = GlobalKey<ScaffoldState>();
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: Scaffold(
+        key: scaffold,
+        endDrawer: WatchlistDrawer(
+          authService: auth,
+          onSelectMovie: (movie) => selected.add(movie.id),
+          onOpenDetails: (_) {},
+          onOpenSuggestions: () => suggestions++,
+          onOpenProfile: () {},
+          onOpenAdmin: () {},
+        ),
+      ),
+    ),
+  );
+  scaffold.currentState!.openEndDrawer();
+  await frames(tester);
+}
+
+final drawerScroll = find.descendant(
+  of: find.byType(Drawer),
+  matching: find.byType(CustomScrollView),
+);
+final firstTitle = movie(1)['title']! as String;
+const removalError = 'Le film n’a pas pu être retiré. Réessaie.';
+
 void main() {
   setUpAll(() async {
     for (final font in {
@@ -134,367 +251,103 @@ void main() {
       await (FontLoader(font.key)..addFont(rootBundle.load(font.value))).load();
     }
   });
-
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     SharedPreferences.resetStatic();
   });
+  group('Accueil', _accueilTests);
+  group('Bibliothèque', _bibliothequeTests);
+  group('Panneau Watchlist', _panneauWatchlistTests);
+}
 
-  // Tout débordement RenderFlex fait échouer ces tests.
-  void screenTest(
-    String description,
-    Future<void> Function(WidgetTester tester, Backend backend) body, {
-    int watchlistSize = 5,
-    bool removalFails = false,
-  }) {
-    testWidgets(description, (tester) async {
-      final backend = Backend(
-        watchlistSize: watchlistSize,
-        removalFails: removalFails,
-      );
-      await http.runWithClient(
-        () => body(tester, backend),
-        () => MockClient(backend.call),
-      );
-    });
-  }
-
-  group('Accueil', () {
-    const filterTitle = 'FILTRER PAR PLATEFORME';
-
-    Future<void> openWithResults(WidgetTester tester, Size size) async {
-      useViewport(tester, size);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: HomeScreen(themeController: ThemeController()),
-        ),
-      );
-      await frames(tester);
-      final chip = find.widgetWithText(ActionChip, 'Film 2');
-      await reach(tester, chip, find.byType(CustomScrollView));
-      await tester.tap(chip);
-      await frames(tester);
-      // Laisse le message « ajouté au mix » disparaître (lot 1).
-      for (var i = 0; i < 4; i++) {
-        await tester.pump(const Duration(seconds: 1));
-      }
-      await frames(tester);
-      expect(find.byType(SnackBar), findsNothing);
-    }
-
-    Future<void> scrollToEnd(WidgetTester tester) async {
-      for (var i = 0; i < 30; i++) {
-        await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-        await tester.pump();
-      }
-      await frames(tester);
-    }
-
-    for (final size in landscape) {
-      screenTest('en paysage le filtre défile avec la page (${label(size)})', (
-        tester,
-        backend,
-      ) async {
-        await openWithResults(tester, size);
-        final netflix = find.widgetWithText(ChoiceChip, 'Netflix');
-        await reach(tester, netflix, find.byType(CustomScrollView));
-        await tester.tap(netflix);
-        await frames(tester);
-        expect(
-          backend.calls.any((c) => c.contains('provider=Netflix')) ||
-              backend.calls.where((c) => c.startsWith('POST')).length > 1,
-          isTrue,
-          reason: '${backend.calls}',
-        );
-
-        await reach(tester, find.text('Film 5'), find.byType(CustomScrollView));
-        expect(find.text('Film 5').hitTestable(), findsOneWidget);
-        expect(find.text(filterTitle).hitTestable(), findsNothing);
-      });
-    }
-
-    for (final size in portrait) {
-      screenTest('en portrait le filtre reste épinglé (${label(size)})', (
-        tester,
-        backend,
-      ) async {
-        await openWithResults(tester, size);
-        await scrollToEnd(tester);
-        expect(find.text(filterTitle).hitTestable(), findsOneWidget);
-      });
-    }
-  });
-
-  group('Bibliothèque', () {
-    final search = find.widgetWithText(
-      TextField,
-      'Rechercher dans la bibliothèque',
-    );
-    final loadMore = find.text('Charger plus de films');
-
-    Future<void> openLibrary(WidgetTester tester, Size size) async {
-      useViewport(tester, size);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: MovieLibraryScreen(
-            apiService: ApiService(),
-            authService: AuthService(),
-            onOpenDetails: (_) {},
-            onOpenHome: () {},
-            onOpenWatchlist: () {},
-          ),
-        ),
-      );
-      await frames(tester);
-    }
-
-    bool askedNextPage(Backend backend) => backend.calls.any(
-      (c) => c.contains('/movies?') && RegExp(r'skip=[1-9]').hasMatch(c),
-    );
-
-    for (final size in landscape) {
-      screenTest('tout défile ensemble, pagination comprise (${label(size)})', (
-        tester,
-        backend,
-      ) async {
-        await openLibrary(tester, size);
-        expect(search.hitTestable(), findsOneWidget);
-        final scroll = find.byType(CustomScrollView);
-        final visibleHeight = tester.getSize(scroll).height;
-        expect(visibleHeight, greaterThan(size.height - 100));
-
-        // Les filtres quittent l'écran et laissent toute la place aux cartes.
-        await tester.drag(scroll, const Offset(0, -400));
-        await frames(tester);
-        expect(search.hitTestable(), findsNothing);
-        await reach(tester, find.text('Film 3'), scroll, step: 100);
-        expect(find.text('Film 3').hitTestable(), findsOneWidget);
-
-        await reach(tester, loadMore, scroll, step: 400);
-        await tester.tap(loadMore);
-        await frames(tester);
-        expect(askedNextPage(backend), isTrue, reason: '${backend.calls}');
-      });
-    }
-
-    for (final size in portrait) {
-      screenTest(
-        'en portrait filtres et pagination restent fixes (${label(size)})',
-        (tester, backend) async {
-          await openLibrary(tester, size);
-          expect(find.byType(CustomScrollView), findsNothing);
-          await tester.drag(find.byType(GridView), const Offset(0, -600));
-          await frames(tester);
-          expect(search.hitTestable(), findsOneWidget);
-          await tester.tap(loadMore);
-          await frames(tester);
-          expect(askedNextPage(backend), isTrue);
-        },
-      );
-    }
-
-    screenTest('la rotation conserve la recherche et les films', (
+void _accueilTests() {
+  for (final size in landscape) {
+    screenTest('en paysage le filtre défile avec la page (${label(size)})', (
       tester,
       backend,
     ) async {
-      await openLibrary(tester, const Size(390, 844));
-      await tester.enterText(search, 'dune');
-      await tester.pump(const Duration(milliseconds: 400));
+      await openWithResults(tester, size);
+      final netflix = find.widgetWithText(ChoiceChip, 'Netflix');
+      await reach(tester, netflix, find.byType(CustomScrollView));
+      await tester.tap(netflix);
       await frames(tester);
-      final requests = backend.calls.length;
+      expect(
+        backend.calls.any((c) => c.contains('provider=Netflix')) ||
+            backend.calls.where((c) => c.startsWith('POST')).length > 1,
+        isTrue,
+        reason: '${backend.calls}',
+      );
 
-      tester.view.physicalSize = const Size(844, 390);
-      await frames(tester);
-      expect(find.text('dune'), findsOneWidget);
-      expect(backend.calls.length, requests);
+      await reach(tester, find.text('Film 5'), find.byType(CustomScrollView));
+      expect(find.text('Film 5').hitTestable(), findsOneWidget);
+      expect(find.text(filterTitle).hitTestable(), findsNothing);
     });
-  });
+  }
+  for (final size in portrait) {
+    screenTest('en portrait le filtre reste épinglé (${label(size)})', (
+      tester,
+      backend,
+    ) async {
+      await openWithResults(tester, size);
+      await scrollToEnd(tester);
+      expect(find.text(filterTitle).hitTestable(), findsOneWidget);
+    });
+  }
+}
 
-  group('Panneau Watchlist', () {
-    final selected = <int>[];
-    var suggestions = 0;
+void _bibliothequeTests() {
+  for (final size in landscape) {
+    screenTest('tout défile ensemble, pagination comprise (${label(size)})', (
+      tester,
+      backend,
+    ) async {
+      await openLibrary(tester, size);
+      expect(search.hitTestable(), findsOneWidget);
+      final scroll = find.byType(CustomScrollView);
+      final visibleHeight = tester.getSize(scroll).height;
+      expect(visibleHeight, greaterThan(size.height - 100));
 
-    Future<void> openDrawer(
-      WidgetTester tester,
-      Size size, {
-      bool signedIn = true,
-    }) async {
-      useViewport(tester, size);
-      selected.clear();
-      suggestions = 0;
-      final auth = AuthService();
-      if (signedIn) await auth.login('test@example.test', 'password123');
-      final scaffold = GlobalKey<ScaffoldState>();
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: Scaffold(
-            key: scaffold,
-            endDrawer: WatchlistDrawer(
-              authService: auth,
-              onSelectMovie: (movie) => selected.add(movie.id),
-              onOpenDetails: (_) {},
-              onOpenSuggestions: () => suggestions++,
-              onOpenProfile: () {},
-              onOpenAdmin: () {},
-            ),
-          ),
-        ),
-      );
-      scaffold.currentState!.openEndDrawer();
+      // Les filtres quittent l'écran et laissent toute la place aux cartes.
+      await tester.drag(scroll, const Offset(0, -400));
       await frames(tester);
-    }
+      expect(search.hitTestable(), findsNothing);
+      await reach(tester, find.text('Film 3'), scroll, step: 100);
+      expect(find.text('Film 3').hitTestable(), findsOneWidget);
 
-    final drawerScroll = find.descendant(
-      of: find.byType(Drawer),
-      matching: find.byType(CustomScrollView),
+      await reach(tester, loadMore, scroll, step: 400);
+      await tester.tap(loadMore);
+      await frames(tester);
+      expect(askedNextPage(backend), isTrue, reason: '${backend.calls}');
+    });
+  }
+  for (final size in portrait) {
+    screenTest(
+      'en portrait filtres et pagination restent fixes (${label(size)})',
+      (tester, backend) async {
+        await openLibrary(tester, size);
+        expect(find.byType(CustomScrollView), findsNothing);
+        await tester.drag(find.byType(GridView), const Offset(0, -600));
+        await frames(tester);
+        expect(search.hitTestable(), findsOneWidget);
+        await tester.tap(loadMore);
+        await frames(tester);
+        expect(askedNextPage(backend), isTrue);
+      },
     );
+  }
+  screenTest('la rotation conserve la recherche et les films', (
+    tester,
+    backend,
+  ) async {
+    await openLibrary(tester, const Size(390, 844));
+    await tester.enterText(search, 'dune');
+    await tester.pump(const Duration(milliseconds: 400));
+    await frames(tester);
+    final requests = backend.calls.length;
 
-    final firstTitle = movie(1)['title']! as String;
-    const removalError = 'Le film n’a pas pu être retiré. Réessaie.';
-
-    for (final size in [...landscape, ...portrait]) {
-      screenTest('un retrait refusé conserve le film (${label(size)})', (
-        tester,
-        backend,
-      ) async {
-        await openDrawer(tester, size);
-        final remove = find.byTooltip('Retirer de la watchlist').first;
-        if (size.height < 500) {
-          await reach(tester, remove, drawerScroll);
-        }
-        await tester.tap(remove);
-        await frames(tester);
-        expect(backend.calls.any((c) => c.startsWith('DELETE ')), isTrue);
-        // Panneau toujours ouvert, film toujours affiché.
-        expect(find.byType(Drawer), findsOneWidget);
-        expect(find.text(firstTitle), findsOneWidget);
-        // Un seul message, réellement visible : au premier plan et dans le
-        // panneau, pas seulement présent dans l'arbre.
-        expect(find.byType(SnackBar), findsOneWidget);
-        final message = find.text(removalError);
-        expect(message.hitTestable(), findsOneWidget);
-        final panel = tester.getRect(find.byType(Drawer));
-        final text = tester.getRect(message);
-        expect(panel.contains(text.topLeft), isTrue, reason: '$text $panel');
-        expect(panel.contains(text.bottomRight), isTrue);
-        expect((Offset.zero & size).contains(text.bottomRight), isTrue);
-
-        // Même durée qu'avant (4 s par défaut), puis disparition.
-        await tester.pump(const Duration(seconds: 2));
-        expect(message, findsOneWidget);
-        for (var i = 0; i < 3; i++) {
-          await tester.pump(const Duration(seconds: 1));
-        }
-        await frames(tester);
-        expect(find.byType(SnackBar), findsNothing);
-        expect(find.byType(Drawer), findsOneWidget);
-      }, removalFails: true);
-    }
-
-    for (final size in landscape) {
-      screenTest('liste utilisable et actions accessibles (${label(size)})', (
-        tester,
-        backend,
-      ) async {
-        await openDrawer(tester, size);
-        expect(tester.getSize(drawerScroll).height, greaterThan(200));
-
-        final remove = find.byTooltip('Retirer de la watchlist').first;
-        await reach(tester, remove, drawerScroll);
-        expect(find.text(firstTitle), findsOneWidget);
-        await tester.tap(remove);
-        await frames(tester);
-        expect(backend.calls.any((c) => c.startsWith('DELETE ')), isTrue);
-        // Le film disparaît réellement du panneau.
-        expect(find.text(firstTitle), findsNothing);
-        expect(find.byType(SnackBar), findsNothing);
-        expect(find.byType(Drawer), findsOneWidget);
-
-        await reach(tester, find.text('Film 5'), drawerScroll);
-        expect(find.text('Film 5').hitTestable(), findsOneWidget);
-        for (final action in ['Mon Profil', 'Administration']) {
-          await reach(tester, find.text(action), drawerScroll);
-          expect(find.text(action).hitTestable(), findsOneWidget);
-        }
-        await reach(tester, find.text('Se déconnecter'), drawerScroll);
-        expect(
-          find.byTooltip('Fermer la Watchlist').hitTestable(),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('Se déconnecter'));
-        await frames(tester);
-        expect(find.byType(Drawer), findsNothing);
-      });
-
-      screenTest(
-        'suggestions et « Recommander » fonctionnent (${label(size)})',
-        (tester, backend) async {
-          await openDrawer(tester, size);
-          final recommend = find.text('Recommander').first;
-          await reach(tester, recommend, drawerScroll);
-          await tester.tap(recommend);
-          await frames(tester);
-          expect(selected, [1]);
-
-          await openDrawer(tester, size);
-          await tester.tap(find.text('Suggestions pour ma Watchlist'));
-          await frames(tester);
-          expect(suggestions, 1);
-        },
-      );
-
-      screenTest('Watchlist vide (${label(size)})', (tester, backend) async {
-        await openDrawer(tester, size);
-        final empty = find.text('Votre Watchlist est vide');
-        await reach(tester, empty, drawerScroll);
-        expect(empty.hitTestable(), findsOneWidget);
-        await reach(tester, find.text('Se déconnecter'), drawerScroll);
-      }, watchlistSize: 0);
-
-      screenTest('visiteur sans compte (${label(size)})', (
-        tester,
-        backend,
-      ) async {
-        await openDrawer(tester, size, signedIn: false);
-        final button = find.text('Continuer sans compte');
-        await reach(
-          tester,
-          button,
-          find.descendant(
-            of: find.byType(Drawer),
-            matching: find.byType(SingleChildScrollView),
-          ),
-        );
-        await tester.tap(button);
-        await frames(tester);
-        expect(find.byType(Drawer), findsNothing);
-      });
-    }
-
-    for (final size in portrait) {
-      screenTest(
-        'en portrait les actions restent fixes en bas (${label(size)})',
-        (tester, backend) async {
-          await openDrawer(tester, size);
-          expect(drawerScroll, findsNothing);
-          expect(find.text('Se déconnecter').hitTestable(), findsOneWidget);
-          final list = find.descendant(
-            of: find.byType(Drawer),
-            matching: find.byType(ListView),
-          );
-          expect(tester.getSize(list).height, greaterThan(150));
-
-          await tester.tap(find.byTooltip('Retirer de la watchlist').first);
-          await frames(tester);
-          expect(find.text(firstTitle), findsNothing);
-          expect(find.byType(SnackBar), findsNothing);
-          await reach(tester, find.text('Film 5'), list);
-          expect(find.text('Se déconnecter').hitTestable(), findsOneWidget);
-        },
-      );
-    }
+    tester.view.physicalSize = const Size(844, 390);
+    await frames(tester);
+    expect(find.text('dune'), findsOneWidget);
+    expect(backend.calls.length, requests);
   });
 }

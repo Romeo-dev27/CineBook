@@ -84,7 +84,8 @@ class StreamingBadges extends StatelessWidget {
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final style = _getPlatformStyle(provider.name, colors, isDark);
-    final pixelSize = (logoSize * MediaQuery.devicePixelRatioOf(context)).round();
+    final pixelSize = (logoSize * MediaQuery.devicePixelRatioOf(context))
+        .round();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),

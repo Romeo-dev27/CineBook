@@ -40,9 +40,13 @@ class UserAvatar extends StatelessWidget {
     final resolvedInitials = initials ?? user?.initials ?? 'U';
     final isAdmin = user?.isAdmin ?? false;
 
-    final preset = kCinemaAvatarPresets.where((p) => p.key == resolvedAvatar).firstOrNull;
-    final isNetworkUrl = resolvedAvatar != null &&
-        (resolvedAvatar.startsWith('http://') || resolvedAvatar.startsWith('https://'));
+    final preset = kCinemaAvatarPresets
+        .where((p) => p.key == resolvedAvatar)
+        .firstOrNull;
+    final isNetworkUrl =
+        resolvedAvatar != null &&
+        (resolvedAvatar.startsWith('http://') ||
+            resolvedAvatar.startsWith('https://'));
 
     Widget inner;
     if (isNetworkUrl) {

@@ -47,6 +47,16 @@ def _provider_matches_query(provider_name: str, query: str) -> bool:
     )
 
 
+def _read_cache_file(path: Path) -> Optional[Dict[str, Any]]:
+    """Contenu d'un cache de plateformes, ou None s'il est absent ou illisible."""
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 class WatchProvidersService:
     """Service gérant la détection et la mise en cache des plateformes de streaming TMDb."""
 
@@ -55,18 +65,14 @@ class WatchProvidersService:
         self._load_local_cache()
 
     def _load_local_cache(self) -> None:
-        """Charge le cache local des 142 films depuis le fichier JSON s'il existe."""
-        for cache_path in [LOCAL_DATA_DIR / "watch_providers.json", ROOT_DATA_DIR / "watch_providers.json"]:
-            if cache_path.exists():
-                try:
-                    data = json.loads(cache_path.read_text(encoding="utf-8"))
-                    for mid_str, provs in data.items():
-                        if mid_str not in self._cache:
-                            self._cache[mid_str] = {}
-                        self._cache[mid_str][DEFAULT_COUNTRY] = provs
-                    break
-                except Exception:
-                    pass
+        """Charge le cache local des 142 films depuis le premier fichier JSON lisible."""
+        for cache_path in (LOCAL_DATA_DIR / "watch_providers.json", ROOT_DATA_DIR / "watch_providers.json"):
+            data = _read_cache_file(cache_path)
+            if data is None:
+                continue
+            for mid_str, providers in data.items():
+                self._cache.setdefault(mid_str, {})[DEFAULT_COUNTRY] = providers
+            return
 
     def get_providers_for_movie(self, movie_id: int, country: str = DEFAULT_COUNTRY) -> List[Dict[str, Any]]:
         """

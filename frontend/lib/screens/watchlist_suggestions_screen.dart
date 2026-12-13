@@ -277,35 +277,7 @@ class _WatchlistSuggestionsScreenState
       );
     }
     if (_recommendations.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.theaters_outlined, color: colors.textMuted, size: 44),
-              const SizedBox(height: 14),
-              Text(
-                widget.authService.watchlist.isEmpty
-                    ? 'Ajoutez un film à votre Watchlist pour recevoir des suggestions.'
-                    : 'Aucune suggestion pour cette plateforme. Essayez « Tous ».',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colors.textSecondary,
-                  fontSize: 13,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: widget.onOpenLibrary,
-                icon: const Icon(Icons.video_library_outlined, size: 18),
-                label: const Text('Ouvrir la bibliothèque'),
-              ),
-            ],
-          ),
-        ),
-      );
+      return _noSuggestions(colors);
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -322,6 +294,38 @@ class _WatchlistSuggestionsScreenState
           onToggleSeed: () => widget.onAddToMix(item.toMovieBrief()),
         );
       },
+    );
+  }
+
+  Widget _noSuggestions(CineBookColors colors) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.theaters_outlined, color: colors.textMuted, size: 44),
+            const SizedBox(height: 14),
+            Text(
+              widget.authService.watchlist.isEmpty
+                  ? 'Ajoutez un film à votre Watchlist pour recevoir des suggestions.'
+                  : 'Aucune suggestion pour cette plateforme. Essayez « Tous ».',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: colors.textSecondary,
+                fontSize: 13,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: widget.onOpenLibrary,
+              icon: const Icon(Icons.video_library_outlined, size: 18),
+              label: const Text('Ouvrir la bibliothèque'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

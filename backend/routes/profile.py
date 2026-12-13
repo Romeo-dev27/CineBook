@@ -14,9 +14,9 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from auth import create_user_token, get_current_user, hash_password, verify_password
+from auth import count_other_active_admins, create_user_token, get_current_user, hash_password, verify_password
 from database import get_db
-from models import Movie, User, ViewingHistoryItem, WatchlistItem
+from models import Movie, User, ViewingHistoryItem, WatchlistItem, ROLE_ADMIN, ROLE_USER
 from movie_utils import MOOD_TO_ATMOSPHERES, to_movie_brief_out
 from recommender_service import recommender_service
 from schemas import (
@@ -43,7 +43,7 @@ def _build_profile_out(user: User, db: Session) -> UserProfileOut:
         email=user.email,
         display_name=user.display_name,
         avatar_url=user.avatar_url,
-        role=(user.role or "USER").upper(),
+        role=(user.role or ROLE_USER).upper(),
         is_active=bool(user.is_active),
         preferred_genres=list(user.preferred_genres or []),
         preferred_moods=list(user.preferred_moods or []),
@@ -330,12 +330,8 @@ def delete_own_account(
             detail="Mot de passe incorrect. Suppression annulée.",
         )
 
-    if (current_user.role or "USER").upper() == "ADMIN":
-        other_active_admins = (
-            db.query(User)
-            .filter(User.role == "ADMIN", User.is_active == True, User.id != current_user.id)
-            .count()
-        )
+    if (current_user.role or ROLE_USER).upper() == ROLE_ADMIN:
+        other_active_admins = count_other_active_admins(db, current_user.id)
         if other_active_admins == 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

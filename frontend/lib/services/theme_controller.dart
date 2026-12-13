@@ -9,7 +9,8 @@ class ThemeController extends ChangeNotifier {
   bool _loaded = false;
   bool _disposed = false;
 
-  ThemeController({SharedPreferences? preferences}) : _preferences = preferences;
+  ThemeController({SharedPreferences? preferences})
+    : _preferences = preferences;
 
   ThemeMode get themeMode => _themeMode;
 

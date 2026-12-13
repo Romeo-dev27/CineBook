@@ -7,28 +7,8 @@ import numpy as np
 
 from models import Movie
 from schemas import MovieBriefOut, WatchProviderOut
+from taxonomy import ATMOSPHERE_TAGS, COLOR_KEYS, TMDB_GENRES
 from watch_providers_service import watch_providers_service
-
-# Taxonomies alignées avec data_pipeline/build_vectors.py et enrich_tags.py
-TMDB_GENRES: List[str] = [
-    "Action", "Adventure", "Animation", "Comedy", "Crime",
-    "Documentary", "Drama", "Family", "Fantasy", "History",
-    "Horror", "Music", "Mystery", "Romance", "Science Fiction",
-    "TV Movie", "Thriller", "War", "Western",
-]
-
-ATMOSPHERE_TAGS: List[str] = [
-    "melancholic", "joyful", "tense", "dreamlike", "raw",
-    "tender", "nostalgic", "dark", "epic", "intimate",
-    "poetic", "surreal", "chaotic", "meditative", "elegant",
-    "bleak", "warm", "cold", "kinetic", "disturbing",
-]
-
-COLOR_KEYS: List[str] = [
-    "warmth", "coolness", "avg_brightness", "avg_saturation",
-    "contrast", "colorfulness", "darkness_ratio", "vividness_ratio",
-    "teal_ratio", "orange_ratio",
-]
 
 MOOD_TO_ATMOSPHERES: Dict[str, List[str]] = {
     "contemplatif": ["meditative", "poetic", "dreamlike"],

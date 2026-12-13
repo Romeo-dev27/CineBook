@@ -103,34 +103,7 @@ class _AuthDialogState extends State<AuthDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      color: colors.accent,
-                      alignment: Alignment.center,
-                      child: Icon(Icons.person_outline, color: colors.onAccent, size: 19),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _isSignUp ? 'Créer un compte' : 'Connexion CineBook',
-                        style: TextStyle(
-                          fontFamily: AppTheme.displayFont,
-                          color: colors.textPrimary,
-                          fontSize: 23,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Fermer la connexion',
-                      icon: Icon(Icons.close, color: colors.textMuted, size: 19),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
+                _header(context, colors),
                 const SizedBox(height: 10),
                 Text(
                   _isSignUp
@@ -144,77 +117,14 @@ class _AuthDialogState extends State<AuthDialog> {
                 ),
                 const SizedBox(height: 20),
                 if (_errorMessage != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(11),
-                    decoration: BoxDecoration(
-                      color: colors.ruby.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(3),
-                      border: Border.all(color: colors.ruby.withValues(alpha: 0.45)),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.error_outline, color: colors.ruby, size: 16),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _errorMessage!,
-                            style: TextStyle(
-                              color: colors.ruby,
-                              fontSize: 11,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _errorBanner(colors),
                   const SizedBox(height: 16),
                 ],
-                TextField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  style: TextStyle(color: colors.textPrimary, fontSize: 13),
-                  decoration: InputDecoration(
-                    labelText: 'Adresse Email',
-                    prefixIcon: Icon(
-                      Icons.email_outlined,
-                      color: colors.textMuted,
-                      size: 18,
-                    ),
-                  ),
-                ),
+                _emailField(colors),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: _passwordController,
-                  obscureText: true,
-                  style: TextStyle(color: colors.textPrimary, fontSize: 13),
-                  decoration: InputDecoration(
-                    labelText: 'Mot de passe (8 caractères min)',
-                    prefixIcon: Icon(
-                      Icons.lock_outline,
-                      color: colors.textMuted,
-                      size: 18,
-                    ),
-                  ),
-                  onSubmitted: (_) => _submit(),
-                ),
+                _passwordField(colors),
                 const SizedBox(height: 20),
-                SizedBox(
-                  height: 46,
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _submit,
-                    child: _isLoading
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: colors.onAccent,
-                            ),
-                          )
-                        : Text(_isSignUp ? 'S’INSCRIRE' : 'SE CONNECTER'),
-                  ),
-                ),
+                _submitButton(colors),
                 if (_isLoading && _isSlow) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -224,36 +134,146 @@ class _AuthDialogState extends State<AuthDialog> {
                   ),
                 ],
                 const SizedBox(height: 10),
-                Center(
-                  child: TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _isSignUp = !_isSignUp;
-                        _errorMessage = null;
-                      });
-                    },
-                    child: Text(
-                      _isSignUp
-                          ? 'Déjà un compte ? Connecte-toi'
-                          : 'Pas encore de compte ? Inscris-toi',
-                      style: TextStyle(color: colors.accent, fontSize: 12),
-                    ),
-                  ),
-                ),
-                Center(
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: Text(
-                      'Continuer sans compte',
-                      style: TextStyle(color: colors.textMuted, fontSize: 11),
-                    ),
-                  ),
-                ),
+                _modeSwitch(colors),
+                _guestLink(context, colors),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _guestLink(BuildContext context, CineBookColors colors) {
+    return Center(
+      child: TextButton(
+        onPressed: () => Navigator.of(context).pop(false),
+        child: Text(
+          'Continuer sans compte',
+          style: TextStyle(color: colors.textMuted, fontSize: 11),
+        ),
+      ),
+    );
+  }
+
+  Widget _modeSwitch(CineBookColors colors) {
+    return Center(
+      child: TextButton(
+        onPressed: () {
+          setState(() {
+            _isSignUp = !_isSignUp;
+            _errorMessage = null;
+          });
+        },
+        child: Text(
+          _isSignUp
+              ? 'Déjà un compte ? Connecte-toi'
+              : 'Pas encore de compte ? Inscris-toi',
+          style: TextStyle(color: colors.accent, fontSize: 12),
+        ),
+      ),
+    );
+  }
+
+  Widget _submitButton(CineBookColors colors) {
+    return SizedBox(
+      height: 46,
+      child: ElevatedButton(
+        onPressed: _isLoading ? null : _submit,
+        child: _isLoading
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: colors.onAccent,
+                ),
+              )
+            : Text(_isSignUp ? 'S’INSCRIRE' : 'SE CONNECTER'),
+      ),
+    );
+  }
+
+  Widget _passwordField(CineBookColors colors) {
+    return TextField(
+      controller: _passwordController,
+      obscureText: true,
+      style: TextStyle(color: colors.textPrimary, fontSize: 13),
+      decoration: InputDecoration(
+        labelText: 'Mot de passe (8 caractères min)',
+        prefixIcon: Icon(Icons.lock_outline, color: colors.textMuted, size: 18),
+      ),
+      onSubmitted: (_) => _submit(),
+    );
+  }
+
+  Widget _emailField(CineBookColors colors) {
+    return TextField(
+      controller: _emailController,
+      keyboardType: TextInputType.emailAddress,
+      style: TextStyle(color: colors.textPrimary, fontSize: 13),
+      decoration: InputDecoration(
+        labelText: 'Adresse Email',
+        prefixIcon: Icon(
+          Icons.email_outlined,
+          color: colors.textMuted,
+          size: 18,
+        ),
+      ),
+    );
+  }
+
+  Widget _errorBanner(CineBookColors colors) {
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: colors.ruby.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: colors.ruby.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, color: colors.ruby, size: 16),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _errorMessage!,
+              style: TextStyle(color: colors.ruby, fontSize: 11, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, CineBookColors colors) {
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          color: colors.accent,
+          alignment: Alignment.center,
+          child: Icon(Icons.person_outline, color: colors.onAccent, size: 19),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            _isSignUp ? 'Créer un compte' : 'Connexion CineBook',
+            style: TextStyle(
+              fontFamily: AppTheme.displayFont,
+              color: colors.textPrimary,
+              fontSize: 23,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Fermer la connexion',
+          icon: Icon(Icons.close, color: colors.textMuted, size: 19),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }

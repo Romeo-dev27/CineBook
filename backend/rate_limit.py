@@ -12,13 +12,15 @@ qu'un attaquant ne verrouille un compte tiers depuis une autre adresse IP.
 
 import hashlib
 import ipaddress
+import json
 import os
 import sqlite3
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 
 from starlette.requests import Request
 
@@ -156,17 +158,41 @@ def _hash_key(key: str) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
+_COUNT_RECENT_FAILURES = """
+    SELECT COUNT(*)
+    FROM auth_failures
+    WHERE key_hash IN (SELECT value FROM json_each(?)) AND failed_at > ?
+    GROUP BY key_hash
+"""
+_FIND_FAILURE = """
+    SELECT 1 FROM auth_failures
+    WHERE key_hash IN (SELECT value FROM json_each(?)) LIMIT 1
+"""
+_DELETE_FAILURES = """
+    DELETE FROM auth_failures
+    WHERE key_hash IN (SELECT value FROM json_each(?))
+"""
+
+
+def _try_enable_wal(conn: sqlite3.Connection) -> Optional[sqlite3.OperationalError]:
+    """Tente d'activer WAL ; renvoie l'erreur de verrou au lieu de la lever."""
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+    except sqlite3.OperationalError as exc:
+        return exc
+    return None
+
+
 def _enable_wal(conn: sqlite3.Connection, attempts: int = 50) -> None:
     """Active WAL. SQLite n'attend pas le verrou ici : deux workers qui démarrent
     ensemble obtiendraient sinon « database is locked »."""
     for attempt in range(attempts):
-        try:
-            conn.execute("PRAGMA journal_mode=WAL")
+        error = _try_enable_wal(conn)
+        if error is None:
             return
-        except sqlite3.OperationalError:
-            if attempt == attempts - 1:
-                raise
-            time.sleep(0.02)
+        if attempt == attempts - 1:
+            raise error
+        time.sleep(0.02)
 
 
 class RateLimiter:
@@ -223,20 +249,27 @@ class RateLimiter:
         if not hashed:
             return False
         cutoff = self._now_fn() - self.window_seconds
-        placeholders = ",".join("?" for _ in hashed)
         with self._lock:
             conn = self._connect()
             try:
-                rows = conn.execute(
-                    f"""
-                    SELECT COUNT(*)
-                    FROM auth_failures
-                    WHERE key_hash IN ({placeholders}) AND failed_at > ?
-                    GROUP BY key_hash
-                    """,
-                    (*hashed, cutoff),
-                ).fetchall()
+                rows = conn.execute(_COUNT_RECENT_FAILURES, (json.dumps(hashed), cutoff)).fetchall()
                 return any(count >= self.max_failures for (count,) in rows)
+            finally:
+                conn.close()
+
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        """Écriture exclusive : validée si tout réussit, annulée sinon."""
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    yield conn
+                except Exception:
+                    conn.execute("ROLLBACK")
+                    raise
+                conn.execute("COMMIT")
             finally:
                 conn.close()
 
@@ -245,21 +278,18 @@ class RateLimiter:
         if not hashed:
             return
         now = self._now_fn()
-        cutoff = now - self.window_seconds
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM auth_failures WHERE failed_at <= ?", (now - self.window_seconds,))
+            conn.executemany(
+                "INSERT INTO auth_failures (key_hash, failed_at) VALUES (?, ?)",
+                [(h, now) for h in hashed],
+            )
+
+    def _has_failures(self, payload: str) -> bool:
         with self._lock:
             conn = self._connect()
             try:
-                conn.execute("BEGIN IMMEDIATE")
-                try:
-                    conn.execute("DELETE FROM auth_failures WHERE failed_at <= ?", (cutoff,))
-                    conn.executemany(
-                        "INSERT INTO auth_failures (key_hash, failed_at) VALUES (?, ?)",
-                        [(h, now) for h in hashed],
-                    )
-                    conn.execute("COMMIT")
-                except Exception:
-                    conn.execute("ROLLBACK")
-                    raise
+                return conn.execute(_FIND_FAILURE, (payload,)).fetchone() is not None
             finally:
                 conn.close()
 
@@ -267,42 +297,16 @@ class RateLimiter:
         hashed = [_hash_key(k) for k in keys if k]
         if not hashed:
             return
-        placeholders = ",".join("?" for _ in hashed)
-        with self._lock:
-            conn = self._connect()
-            try:
-                existing = conn.execute(
-                    f"SELECT 1 FROM auth_failures WHERE key_hash IN ({placeholders}) LIMIT 1",
-                    tuple(hashed),
-                ).fetchone()
-                if existing is None:
-                    return
-                conn.execute("BEGIN IMMEDIATE")
-                try:
-                    conn.execute(
-                        f"DELETE FROM auth_failures WHERE key_hash IN ({placeholders})",
-                        tuple(hashed),
-                    )
-                    conn.execute("COMMIT")
-                except Exception:
-                    conn.execute("ROLLBACK")
-                    raise
-            finally:
-                conn.close()
+        payload = json.dumps(hashed)
+        # Cas courant (connexion réussie sans échec préalable) : aucune écriture.
+        if not self._has_failures(payload):
+            return
+        with self._transaction() as conn:
+            conn.execute(_DELETE_FAILURES, (payload,))
 
     def clear_all(self) -> None:
-        with self._lock:
-            conn = self._connect()
-            try:
-                conn.execute("BEGIN IMMEDIATE")
-                try:
-                    conn.execute("DELETE FROM auth_failures")
-                    conn.execute("COMMIT")
-                except Exception:
-                    conn.execute("ROLLBACK")
-                    raise
-            finally:
-                conn.close()
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM auth_failures")
 
 
 _default_limiter = RateLimiter()
