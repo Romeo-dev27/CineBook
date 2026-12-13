@@ -31,8 +31,19 @@ Ce guide détaille la mise en ligne complète du projet CineBook :
 
 Render permet d'héberger gratuitement notre API FastAPI avec redémarrage automatique et certificat SSL HTTPS inclus.
 
-### Option A : Déploiement automatique via `render.yaml` (Recommandé)
-1. Pousse ton code sur ton dépôt GitHub (`git push origin master`).
+Le backend en production est **https://cinebook-backend-plpt.onrender.com** (base de l'API :
+`https://cinebook-backend-plpt.onrender.com/api`). Ses réglages vivent dans le tableau de bord
+Render et ne peuvent pas être vérifiés depuis le dépôt.
+
+Les options ci-dessous servent à créer un **nouveau** service.
+
+### Option A : Déploiement automatique via `render.yaml`
+
+> ⚠️ `render.yaml` nomme le service `cinebook-api`, ce qui ne correspond pas au service en
+> production. Vérifiez le tableau de bord avant d'appliquer un Blueprint. `render.yaml` ne
+> déclare pas non plus `CORS_ALLOW_ORIGINS`, à ajouter à la main (voir étape 2 plus bas).
+
+1. Pousse ton code sur ton dépôt GitHub (branche `main`).
 2. Rends-toi sur [dashboard.render.com](https://dashboard.render.com).
 3. Clique sur **"New +"** puis sélectionne **"Blueprint"**.
 4. Connecte ton dépôt GitHub `CineBook` : Render détectera automatiquement le fichier [`render.yaml`](./render.yaml).
@@ -42,10 +53,10 @@ Render permet d'héberger gratuitement notre API FastAPI avec redémarrage autom
 1. Sur Render, clique sur **"New +"** -> **"Web Service"**.
 2. Choisis ton dépôt GitHub `CineBook`.
 3. Configure les champs suivants :
-   - **Name** : `cinebook-api`
+   - **Name** : le nom de ton service (il détermine son URL)
    - **Language / Runtime** : `Python 3`
    - **Region** : `Frankfurt (EU Central)`
-   - **Branch** : `master`
+   - **Branch** : `main`
    - **Build Command** : `bash ./build.sh` (ou `pip install -r backend/requirements.txt && python -m backend.seed_db`)
    - **Start Command** : `bash ./start.sh` (ou `uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 2`)
 4. Dans **Environment Variables**, ajoute :
@@ -54,8 +65,12 @@ Render permet d'héberger gratuitement notre API FastAPI avec redémarrage autom
    - `JWT_SECRET` = `(génère une clé secrète aléatoire de 32 caractères)`
 5. Clique sur **"Create Web Service"**.
 6. Une fois le déploiement terminé, teste ton API en ouvrant :
-   - `https://cinebook-api.onrender.com/health` (doit renvoyer `{"status": "healthy", "indexed_movies": 142}`)
-   - `https://cinebook-api.onrender.com/docs` (Swagger UI complet en direct)
+   - `https://<ton-service>.onrender.com/health`, qui doit renvoyer
+     `{"status": "healthy", "database": "connected", "indexed_movies": 142}`
+     (production : https://cinebook-backend-plpt.onrender.com/health).
+
+La documentation Swagger (`/docs`) est **désactivée en production** et renvoie 404. Elle reste
+disponible en local.
 
 ---
 
@@ -69,29 +84,46 @@ Vercel offre une vitesse de chargement optimale grâce à son réseau mondial Ed
 > `flutter: command not found` (code 127).
 
 ### Étape 1 : Récupérer l'URL de ton Backend Render
-Note l'URL exacte de ton API (par exemple `https://cinebook-api.onrender.com/api`).
+L'URL de l'API en production est `https://cinebook-backend-plpt.onrender.com/api`.
 
 ### Étape 2 : Variables d'environnement côté Render
 Dans **Render → Service → Environment** :
 
 | Variable | Valeur | Rôle |
 |---|---|---|
-| `JWT_SECRET` | 32+ caractères aléatoires | Sans elle, une clé éphémère est générée : **toutes les sessions sautent à chaque redémarrage** |
+| `JWT_SECRET` | 32+ caractères aléatoires | **Obligatoire** : sans elle, le backend refuse de démarrer sur Render |
 | `TMDB_API_KEY` | ta clé (rotivée) | Plateformes de streaming ; sinon repli sur le cache JSON local |
-| `CORS_ALLOW_ORIGINS` | `https://ton-projet.vercel.app` | Autorise l'app web à appeler l'API |
+| `CORS_ALLOW_ORIGINS` | `https://ton-projet.vercel.app` | **Obligatoire** : sans elle, aucun navigateur ne peut appeler l'API |
+
+Laisser `TRUSTED_PROXY_IPS` et `FORWARDED_ALLOW_IPS` non définies : elles changent la façon
+dont la limitation des connexions identifie le client.
+
+### Limites de l'offre gratuite de Render
+- Le service se met en veille sans trafic et met du temps à se réveiller.
+- Le disque est éphémère : **comptes, watchlists et films importés sont perdus** à chaque
+  redéploiement ou redémarrage. Les 142 films sont recréés automatiquement.
+- L'offre gratuite n'a pas de shell. La création d'un administrateur
+  (`python backend/promote_admin.py --email admin@example.com --create`) se fait donc en local ;
+  l'espace d'administration se démontre en local.
 
 ### Étape 3 : Créer le projet Vercel
 1. [vercel.com](https://vercel.com) → **Add New... → Project** → importe `CineBook`.
-2. **Settings → Build & Development Settings** (le dashboard **écrase** `vercel.json`) :
-   - **Framework Preset** : `Other`
-   - **Root Directory** : `frontend`
+2. Régler **Root Directory** sur `frontend`. Vercel y lit [`frontend/vercel.json`](./frontend/vercel.json),
+   qui fixe déjà les valeurs suivantes (elles priment sur celles du tableau de bord) :
+   - **Framework** : aucun (`Other`)
    - **Install Command** : `:`
    - **Build Command** : `bash ./build.sh`
    - **Output Directory** : `build/web`
+
+   Le même fichier définit la réécriture SPA et les en-têtes de sécurité (dont la CSP).
 3. **Settings → Environment Variables** :
-   - `API_URL` = `https://<ton-service-render>/api` — **obligatoire**, le build échoue sans lui
+   - `API_URL` = `https://cinebook-backend-plpt.onrender.com/api` — **obligatoire**, le build échoue sans lui
      (il évite ainsi de livrer une app pointant sur `127.0.0.1`).
-4. **Deploy**. Premier build ~10 min (téléchargement du SDK), sous la limite de 45 min.
+4. **Deploy**. Le premier build est long (téléchargement du SDK Flutter 3.38.5).
+5. Ajouter le domaine Vercel obtenu à `CORS_ALLOW_ORIGINS` sur Render.
+
+La branche de production et le domaine sont des réglages du tableau de bord Vercel, non
+visibles dans le dépôt.
 
 ### Note sur le cache
 `build.sh` compile avec `--pwa-strategy=none` : le service worker Flutter ne retient pas
@@ -100,32 +132,32 @@ l'ancienne version, ce qui évite un déploiement invisible après un `flutter b
 
 ---
 
-## ⚡ 4. Alternative Express pour Soutenance (Déploiement en 30 secondes via CLI Vercel)
-
-Si tu souhaites compiler Flutter Web localement sur ta machine et déployer le résultat instantanément sur Vercel :
+## 🧪 4. Vérifications avant déploiement
 
 ```powershell
-# 1. Compiler Flutter Web avec l'URL de ton API Render
-cd C:\Projets_ESST\CineBook\frontend
-flutter build web --release --no-tree-shake-icons --dart-define=API_URL="https://cinebook-api.onrender.com/api"
+# Depuis la racine du dépôt
+python -m pytest
 
-# 2. Déployer directement le dossier build/web sur Vercel
-cd build\web
-npx vercel --prod
+# Frontend
+cd frontend
+flutter analyze
+flutter test
+flutter build web --release --no-web-resources-cdn --no-tree-shake-icons --pwa-strategy=none --dart-define=API_URL=https://cinebook-backend-plpt.onrender.com/api
 ```
 
-En moins de 30 secondes, ton application Web est en ligne et accessible publiquement avec un lien `.vercel.app` sécurisé !
+Derniers résultats vérifiés en local : **101 tests backend** et **139 tests Flutter** réussis.
+
+Ne déployez pas le dossier `build/web` seul avec la CLI Vercel : il ne contient pas
+`vercel.json`, donc ni la réécriture SPA ni les en-têtes de sécurité.
 
 ---
 
-## ✅ 5. Checklist de Validation Finale
+## ✅ 5. Points à contrôler avant une mise en production
 
-- [x] Backend testé avec 31 tests unitaires et d'intégration (`pytest` à 100%).
-- [x] Base SQLite initialisée avec 142 films et 5 vecteurs normalisés.
-- [x] Frontend analysé sans aucune erreur (`dart analyze`).
-- [x] Authentification par JWT et gestion de Watchlists isolées par utilisateur.
-- [x] Fichiers de déploiement Render créés (`render.yaml`, `Dockerfile`, `build.sh`, `start.sh`).
-- [x] Fichiers de déploiement Vercel créés (`frontend/vercel.json`, `frontend/build.sh`, `frontend/package.json`).
-- [ ] `TMDB_API_KEY` rotée sur TMDb puis définie comme variable d'environnement Render (l'ancienne clé a été publiée dans l'historique Git).
 - [ ] `JWT_SECRET` et `CORS_ALLOW_ORIGINS` définis sur Render.
-- [ ] Persistance des comptes : migrer SQLite (filesystem éphémère Render) vers Postgres managé.
+- [ ] `API_URL` défini sur Vercel.
+- [ ] Ancienne clé TMDb révoquée (elle figure dans l'historique Git) ; la nouvelle, si utilisée,
+      définie comme variable `TMDB_API_KEY` sur Render.
+
+Limite connue : les comptes ne sont pas persistants sur l'offre gratuite de Render (SQLite sur
+disque éphémère).
