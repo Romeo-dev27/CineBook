@@ -164,43 +164,59 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Ordinateur : l'en-tête et le rail d'affiches défilent avec la page.
+  /// En dessous, la sélection (gauche) et les résultats (droite) occupent
+  /// exactement la hauteur de l'écran et défilent chacune de leur côté :
+  /// on affine son mix sans perdre de vue les suggestions.
   Widget _buildDesktopLayout() {
-    return SingleChildScrollView(
-      controller: _pageController,
-      child: Column(
-        children: [
-          _buildHero(isDesktop: true),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
-            child: _buildPickerSection(),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final panelHeight = constraints.maxHeight < 480
+            ? 480.0
+            : constraints.maxHeight;
+        return SingleChildScrollView(
+          controller: _pageController,
+          child: Column(
             children: [
-              SizedBox(
-                width: 440,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
-                  child: _buildSelectionSection(),
-                ),
+              _buildHero(isDesktop: true),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+                child: _buildPickerSection(),
               ),
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(
-                        color: _colors.border.withValues(alpha: 0.6),
+              SizedBox(
+                height: panelHeight,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 440,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+                        child: _buildSelectionSection(),
                       ),
                     ),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(32, 4, 32, 40),
-                  child: _buildResultsSection(),
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border(
+                            left: BorderSide(
+                              color: _colors.border.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ),
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(32, 4, 32, 40),
+                          child: _buildResultsSection(),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

@@ -63,71 +63,59 @@ void main() {
 }
 
 void _desktopAtScrollsTheHero(double width) {
-  testWidgets('Desktop at $width scrolls the hero and both columns together', (
-    tester,
-  ) async {
-    tester.view.physicalSize = Size(width, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Desktop at $width scrolls the hero, then each column on its own',
+    (tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await http.runWithClient(
-      () async {
-        await tester.pumpWidget(const CineBookApp());
-        await tester.pump(const Duration(milliseconds: 300));
+      await http.runWithClient(
+        () async {
+          await tester.pumpWidget(const CineBookApp());
+          await tester.pump(const Duration(milliseconds: 300));
 
-        final scrollable = find.byWidgetPredicate(
-          (widget) =>
-              widget is Scrollable &&
-              widget.axisDirection == AxisDirection.down,
-        );
-        expect(scrollable, findsOneWidget);
-        await tester.ensureVisible(
-          find.text('Affiner ma sélection (facultatif)'),
-        );
-        await tester.pump();
-        await tester.tap(find.text('Affiner ma sélection (facultatif)'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-        tester.state<ScrollableState>(scrollable).position.jumpTo(0);
-        await tester.pump();
-        final hero = find.text('DÉCOUVRIR SANS COMPTE');
-        final controls = find.text('Choisis un film que tu aimes');
-        final results = find.text('Tes découvertes apparaîtront ici');
-        final heroBefore = tester.getTopLeft(hero).dy;
-        final controlsBefore = tester.getTopLeft(controls).dy;
-        final resultsBefore = tester.getTopLeft(results).dy;
+          // Page + colonne de gauche + colonne de droite.
+          final scrollables = find.byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          );
+          expect(scrollables, findsNWidgets(3));
+          final page = tester
+              .state<ScrollableState>(scrollables.first)
+              .position;
+          expect(page.pixels, 0);
 
-        await tester.dragFrom(const Offset(200, 820), const Offset(0, -650));
-        await tester.pump(const Duration(milliseconds: 400));
+          final hero = find.text('DÉCOUVRIR SANS COMPTE');
+          final heroBefore = tester.getTopLeft(hero).dy;
+          await tester.dragFrom(const Offset(200, 820), const Offset(0, -650));
+          await tester.pump(const Duration(milliseconds: 400));
 
-        final scrollDistance = heroBefore - tester.getTopLeft(hero).dy;
-        expect(tester.getTopLeft(hero).dy, lessThan(0));
-        expect(
-          controlsBefore - tester.getTopLeft(controls).dy,
-          closeTo(scrollDistance, 1),
-        );
-        expect(
-          resultsBefore - tester.getTopLeft(results).dy,
-          closeTo(scrollDistance, 1),
-        );
+          // L'en-tête a défilé avec la page.
+          expect(tester.getTopLeft(hero).dy, lessThan(heroBefore));
+          page.jumpTo(page.maxScrollExtent);
+          await tester.pump();
 
-        final position = tester.state<ScrollableState>(scrollable).position;
-        final offsetBefore = position.pixels;
-        await tester.dragFrom(Offset(width - 100, 600), const Offset(0, 350));
-        await tester.pump(const Duration(milliseconds: 400));
-        expect(position.pixels, lessThan(offsetBefore));
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-      () => MockClient((request) async {
-        if (request.url.path.endsWith('/movies/count')) {
-          return http.Response('{"total":0,"filtered":0}', 200);
-        }
-        return http.Response('[]', 200);
-      }),
-    );
-  });
+          // Les deux colonnes occupent l'écran : toujours visibles ensemble.
+          final selection = find.text('Lance ta séance');
+          final results = find.text('Tes découvertes apparaîtront ici');
+          expect(tester.getTopLeft(selection).dy, inInclusiveRange(0, 900));
+          expect(tester.getTopLeft(results).dy, inInclusiveRange(0, 900));
+
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox.shrink());
+        },
+        () => MockClient((request) async {
+          if (request.url.path.endsWith('/movies/count')) {
+            return http.Response('{"total":0,"filtered":0}', 200);
+          }
+          return http.Response('[]', 200);
+        }),
+      );
+    },
+  );
 }
 
 void _widthDesktopAtScrollsThe(double width) {
