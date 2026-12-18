@@ -29,14 +29,42 @@ def test_root_endpoint():
     assert "endpoints" in data
 
 
-def test_health_check():
-    """Vérifie la santé de l'API et la connexion SQLite."""
+def test_health_check_ne_touche_pas_la_base(monkeypatch):
+    """/health répond sans aucune requête SQL (sinon Render garderait Neon éveillé)."""
+    def interdit(*args, **kwargs):
+        raise AssertionError("/health ne doit pas ouvrir de connexion SQL")
+
+    from database import engine
+    monkeypatch.setattr(engine, "connect", interdit)
     response = client.get("/health")
     assert response.status_code == 200
+    assert response.json() == {"status": "healthy", "database": "not_checked"}
+
+
+def test_health_db_diagnostic():
+    """/health/db interroge réellement la base (disponible en développement)."""
+    response = client.get("/health/db")
+    assert response.status_code == 200
     data = response.json()
-    assert data["status"] == "healthy"
     assert data["database"] == "connected"
     assert data["indexed_movies"] >= 140
+
+
+def test_health_db_protege_par_jeton(monkeypatch):
+    """Avec HEALTH_DB_TOKEN défini, un jeton absent ou faux donne 404."""
+    monkeypatch.setenv("HEALTH_DB_TOKEN", "secret-de-test")
+    assert client.get("/health/db").status_code == 404
+    assert client.get("/health/db", headers={"X-Health-Token": "faux"}).status_code == 404
+    ok = client.get("/health/db", headers={"X-Health-Token": "secret-de-test"})
+    assert ok.status_code == 200
+
+
+def test_health_db_cache_en_production(monkeypatch):
+    """Sur Render sans jeton, la route de diagnostic n'existe pas."""
+    import main
+    monkeypatch.setattr(main, "_IS_PRODUCTION", True)
+    monkeypatch.delenv("HEALTH_DB_TOKEN", raising=False)
+    assert client.get("/health/db").status_code == 404
 
 
 def test_swagger_and_openapi():

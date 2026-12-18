@@ -87,8 +87,16 @@ class Movie(Base):
     pacing = Column(Float, default=0.5)  # 0.0 (lent) à 1.0 (rapide)
 
     # Relations
-    genres = relationship("Genre", secondary=movie_genres, back_populates="movies", lazy="joined")
-    atmosphere_tags = relationship("AtmosphereTag", secondary=movie_atmosphere_tags, back_populates="movies", lazy="joined")
+    # order_by : sans tri explicite, SQLite renvoie les genres/tags par identifiant croissant
+    # mais PostgreSQL dans un ordre quelconque. On fige l'ordre actuel pour que l'API affiche
+    # exactement les mêmes listes avec les deux bases.
+    genres = relationship(
+        "Genre", secondary=movie_genres, back_populates="movies", lazy="joined", order_by="Genre.id"
+    )
+    atmosphere_tags = relationship(
+        "AtmosphereTag", secondary=movie_atmosphere_tags, back_populates="movies", lazy="joined",
+        order_by="AtmosphereTag.id",
+    )
     
     color_palette = relationship(
         "MovieColorPalette",

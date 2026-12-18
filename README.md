@@ -111,7 +111,8 @@ cp .env.example .env
   `python -m data_pipeline.fetch_movies`.
 - `JWT_SECRET` : **optionnel en local** (une clé temporaire est générée s'il est absent),
   **obligatoire en production** (voir [DEPLOYMENT.md](./DEPLOYMENT.md)).
-- `DATABASE_URL` : **optionnel** — base SQLite à la racine du dépôt par défaut.
+- `DATABASE_URL` : **optionnel** — base SQLite à la racine du dépôt par défaut. Une URL PostgreSQL
+  (Neon) est aussi acceptée : voir [docs/MIGRATION_POSTGRESQL_NEON.md](./docs/MIGRATION_POSTGRESQL_NEON.md).
 
 ### 3. Créer l'environnement Python
 

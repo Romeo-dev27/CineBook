@@ -1,9 +1,9 @@
 """
-seed_db.py — Jalon 2 : Peuplement de la base de données SQLite
+seed_db.py — Jalon 2 : Peuplement de la base de données (SQLite ou PostgreSQL)
 
 Lit feature_matrix.json et color_features.json pour insérer
 tous les films du catalogue (1 000) avec leurs genres, tags, palettes et vecteurs
-dans la base de données SQLite locale (cinebook.db).
+dans la base désignée par DATABASE_URL (SQLite locale cinebook.db par défaut).
 
 Usage :
   python seed_db.py  (depuis le dossier backend)
@@ -23,7 +23,7 @@ _backend_dir = str(Path(__file__).resolve().parent)
 if _backend_dir not in sys.path:
     sys.path.insert(0, _backend_dir)
 
-from database import engine, SessionLocal, Base
+from database import engine, SessionLocal, Base, startup_lock
 from migrations import run_safe_migrations
 from models import Movie, Genre, AtmosphereTag, MovieColorPalette, MovieVector
 
@@ -53,8 +53,8 @@ def _copy_color_palette_attributes(target, source) -> None:
 
 
 def init_db():
-    """Crée les tables et applique les migrations sûres dans SQLite."""
-    print("🔨 Création/migration des tables dans SQLite...")
+    """Crée les tables et applique les migrations sûres dans la base."""
+    print("🔨 Création/migration des tables...")
     run_safe_migrations(engine)
 
 
@@ -170,7 +170,7 @@ def _print_seed_summary(db, inserted_count, updated_count):
     total_genres = db.query(Genre).count()
     total_tags = db.query(AtmosphereTag).count()
 
-    print("✅ Succès du peuplement SQLite :")
+    print("✅ Succès du peuplement :")
     print(f"   • Films dans la base  : {total_movies} (nouveaux: {inserted_count}, maj: {updated_count})")
     print(f"   • Genres uniques      : {total_genres}")
     print(f"   • Tags d'atmosphère   : {total_tags}")
@@ -180,12 +180,18 @@ def _print_seed_summary(db, inserted_count, updated_count):
 def _print_seed_header(movies_count):
     """Affiche l'en-tête du peuplement."""
     print(f"\n{'═' * 62}")
-    print("  🎬 CineBook — Peuplement SQLite (Jalon 2)")
+    print("  🎬 CineBook — Peuplement du catalogue (Jalon 2)")
     print(f"  Films à insérer : {movies_count}")
     print(f"{'═' * 62}\n")
 
 
 def seed_database():
+    """Peuple la base ; verrou de démarrage pour que deux processus ne le fassent pas ensemble."""
+    with startup_lock():
+        _seed_database()
+
+
+def _seed_database():
     if not MATRIX_FILE.exists():
         print(f"❌ Fichier introuvable : {MATRIX_FILE}")
         print("Exécute d'abord le pipeline du Jalon 1 : python -m data_pipeline.build_vectors")
@@ -250,22 +256,25 @@ def seed_if_empty():
     ne fait que des ajouts et des mises à jour, il ne supprime jamais de film ni de
     donnée utilisateur (comptes, favoris, listes de visionnage).
     """
-    init_db()
-    db = SessionLocal()
-    try:
-        count = db.query(Movie).count()
-    finally:
-        db.close()
+    # Verrou pris pour toute la décision : le 2e worker attend, puis voit la base déjà
+    # peuplée par le 1er et n'insère rien (pas de doublon, pas d'erreur d'unicité).
+    with startup_lock():
+        init_db()
+        db = SessionLocal()
+        try:
+            count = db.query(Movie).count()
+        finally:
+            db.close()
 
-    expected = _catalog_size()
-    if count == 0:
-        print("🌱 Base vide au démarrage : peuplement automatique...")
-        seed_database()
-    elif count < expected:
-        print(f"🌱 Base incomplète ({count}/{expected} films) : mise à jour du catalogue...")
-        seed_database()
-    else:
-        print(f"🎬 Base déjà peuplée : {count} films, seed ignoré.")
+        expected = _catalog_size()
+        if count == 0:
+            print("🌱 Base vide au démarrage : peuplement automatique...")
+            seed_database()
+        elif count < expected:
+            print(f"🌱 Base incomplète ({count}/{expected} films) : mise à jour du catalogue...")
+            seed_database()
+        else:
+            print(f"🎬 Base déjà peuplée : {count} films, seed ignoré.")
 
 
 if __name__ == "__main__":
