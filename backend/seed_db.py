@@ -181,6 +181,7 @@ def _print_seed_header(movies_count):
     """Affiche l'en-tête du peuplement."""
     print(f"\n{'═' * 62}")
     print("  🎬 CineBook — Peuplement du catalogue (Jalon 2)")
+    print(f"  Base utilisée   : {engine.dialect.name}")
     print(f"  Films à insérer : {movies_count}")
     print(f"{'═' * 62}\n")
 

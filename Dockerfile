@@ -1,4 +1,4 @@
-# Multi-stage production Dockerfile pour CineBook Backend (FastAPI + SQLite)
+# Multi-stage production Dockerfile pour CineBook Backend (FastAPI ; SQLite par défaut, PostgreSQL via DATABASE_URL)
 FROM python:3.12-slim AS builder
 
 WORKDIR /app
@@ -28,7 +28,7 @@ COPY data_pipeline/data/feature_matrix.json /app/data_pipeline/data/feature_matr
 COPY data_pipeline/data/color_features.json /app/data_pipeline/data/color_features.json
 COPY data_pipeline/data/enriched_tags.json /app/data_pipeline/data/enriched_tags.json
 
-# Initialisation et peuplement immédiat de la base SQLite
+# Initialisation et peuplement immédiat de la base (SQLite par défaut ; PostgreSQL si DATABASE_URL est défini au build)
 RUN python -m backend.seed_db
 
 # Utilisateur non-root pour la sécurité
