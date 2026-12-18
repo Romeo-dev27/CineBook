@@ -9,7 +9,7 @@
 ```text
 CineBook/
 ├── backend/        # API REST Python 3 & FastAPI + Base de données SQLite / SQLAlchemy
-├── frontend/       # Application Flutter / Dart (Interface web responsive en mode sombre)
+├── frontend/       # Application Flutter / Dart (Interface web responsive, thèmes sombre et clair)
 ├── data_pipeline/  # Scripts d'extraction de données (TMDb) et traitement d'image (Pillow)
 └── docs/
     └── images/     # Captures d'écran pour la documentation
@@ -21,7 +21,7 @@ CineBook/
 
 | Couche              | Technologies & Outils                                                |
 | ------------------- | -------------------------------------------------------------------- |
-| **Frontend**        | Flutter / Dart (Web responsive, Material Design dark theme)     |
+| **Frontend**        | Flutter / Dart (Web responsive, Material Design, thèmes sombre et clair)  |
 | **Backend**         | Python 3.12, FastAPI, SQLAlchemy, Pydantic                           |
 | **Base de Données** | SQLite                                                               |
 | **Moteur & Data**   | TMDb API, Pillow, Algorithme de Similarité Cosinus                   |
@@ -30,17 +30,37 @@ CineBook/
 
 ## 📸 Aperçu de l'Application
 
-### 1. Page d'Accueil (`Home`)
+Interface « Séance de nuit » : les affiches sont le contenu principal, sur fond noir de salle
+(thème sombre par défaut) avec l'or du logo comme seule couleur d'accent. Captures prises sur
+un build local avec le backend local.
 
-![Accueil](./docs/images/Home.webp)
+### 1. Accueil : choisir un film en touchant son affiche
 
-### 2. Recherche et Sélection de Films (`Movie Search`)
+![Accueil, bureau](./docs/images/ui-accueil-bureau.webp)
 
-![Recherche de films](./docs/images/MovieSearch.webp)
+### 2. Résultats : grille d'affiches avec le pourcentage d'affinité
 
-### 3. Gestion de la Liste de Souhaits (`WishList`)
+Sur ordinateur, la sélection reste fixe à gauche pendant que les résultats défilent à droite.
 
-![Wishlist](./docs/images/WishList.webp)
+![Résultats, bureau](./docs/images/ui-resultats-bureau.webp)
+
+### 3. Fiche film immersive et films proches
+
+![Fiche film](./docs/images/ui-fiche-film.webp)
+
+### 4. Bibliothèque et filtres
+
+![Bibliothèque](./docs/images/ui-bibliotheque.webp)
+
+### 5. Mobile
+
+| Accueil | Résultats |
+| ------- | --------- |
+| ![Accueil mobile](./docs/images/ui-accueil-mobile.webp) | ![Résultats mobile](./docs/images/ui-resultats-mobile.webp) |
+
+### 6. Thème clair
+
+![Thème clair](./docs/images/ui-theme-clair.webp)
 
 ---
 
@@ -174,6 +194,7 @@ Derniers résultats vérifiés en local : **101 tests backend** et **139 tests F
 
 ## ✨ Fonctionnalités Clés (V2)
 
+- **Interface « Séance de nuit » :** rail d'affiches à toucher pour démarrer, résultats en grille d'affiches, explication « Pourquoi cette vibe ? » repliable sur chaque carte, fiche film avec fond cinématographique, navigation par barre du bas sur mobile et tablette, thèmes sombre et clair.
 - **Sélection multiple (Multi-seed Vibe Builder) :** Combine plusieurs films pour moyenner et mixer leurs ambiances esthétiques.
 - **Extraction de palettes visuelles :** Analyse des couleurs dominantes pour identifier des œuvres aux harmonies similaires.
 - **Documentation API interactive :** Accessible en local via Swagger UI (`/docs`), désactivée en production.
