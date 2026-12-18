@@ -39,7 +39,8 @@ CHECKPOINT_FILE = DATA_DIR / "_checkpoint_fetch.json"
 
 # ── Paramètres ──────────────────────────────────────────────────────────────────
 DELAY_BETWEEN_REQUESTS = 0.28   # 0.28s → environ 35 req/10s (sous la limite de 40)
-REQUEST_TIMEOUT        = 15     # secondes avant de considérer la requête comme échouée
+CHECKPOINT_EVERY       = 20     # écriture du checkpoint tous les N films
+REQUEST_TIMEOUT        = 15    # secondes avant de considérer la requête comme échouée
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -234,8 +235,11 @@ def _fetch_all(remaining: list[dict], checkpoint: dict[str, dict]) -> tuple[list
             continue
         results.append(movie_data)
         checkpoint[str(seed["tmdb_id"])] = movie_data
-        # Sauvegarde après chaque film : plus lent, mais résistant aux interruptions.
-        _write_json(CHECKPOINT_FILE, checkpoint)
+        # Sauvegarde périodique : le checkpoint pèse plusieurs dizaines de Mo avec 1 000 films,
+        # l'écrire après chaque film ferait exploser la durée (on perd au pire 20 films si arrêt).
+        if i % CHECKPOINT_EVERY == 0:
+            _write_json(CHECKPOINT_FILE, checkpoint)
+    _write_json(CHECKPOINT_FILE, checkpoint)
     return results, failed
 
 
