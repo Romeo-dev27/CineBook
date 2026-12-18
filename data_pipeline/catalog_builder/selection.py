@@ -1,0 +1,167 @@
+"""
+selection.py — Sélection équilibrée par quotas.
+
+Principe (glouton, déterministe) :
+  1. Les 142 films actuels sont « verrouillés » : ils sont toujours gardés et
+     comptent dans les quotas.
+  2. On écarte les candidats qui échouent aux critères de qualité, les doublons
+     et ceux qui dépasseraient la limite par saga.
+  3. On choisit les films un par un. Priorité = qualité × (1 + besoin), où le
+     « besoin » mesure à quel point les cases du film (genre, décennie, langue,
+     pays) sont encore sous leur minimum. Un film qui remplit des cases vides
+     passe donc avant un film de qualité équivalente qui remplit des cases pleines.
+  4. Un film n'est jamais choisi si l'une de ses cases a atteint son maximum.
+"""
+
+import math
+from collections import Counter
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import settings as S
+from .rules import (bayesian_score, country_bucket, decade_label, exclusion_reason,
+                    language_bucket, normalize_title, primary_genre, year_of)
+
+DIMENSIONS = {
+    "genre": S.GENRE_QUOTAS, "decade": S.DECADE_QUOTAS,
+    "language": S.LANGUAGE_QUOTAS, "country": S.COUNTRY_QUOTAS,
+}
+
+
+def cells_of(movie: Dict[str, Any]) -> Dict[str, str]:
+    """Les 4 « cases » (une par dimension) d'un film enrichi."""
+    countries = movie.get("countries") or []
+    return {
+        "genre": primary_genre(movie.get("genres") or []) or "unknown",
+        "decade": decade_label(year_of(movie.get("release_date"))),
+        "language": language_bucket(movie.get("original_language")),
+        "country": country_bucket(countries[0] if countries else None),
+    }
+
+
+def _bounds(target: int) -> Dict[str, Dict[str, Tuple[int, int]]]:
+    return {
+        dim: {cell: (math.ceil(lo * target), math.floor(hi * target)) for cell, (lo, hi) in quotas.items()}
+        for dim, quotas in DIMENSIONS.items()
+    }
+
+
+def _blocking_cell(cells: Dict[str, str], counts: Dict[str, Counter],
+                   bounds: Dict[str, Dict[str, Tuple[int, int]]]) -> Optional[str]:
+    for dim, cell in cells.items():
+        _, hi = bounds[dim].get(cell, (0, 0))
+        if counts[dim][cell] >= hi:
+            return f"{dim}={cell}"
+    return None
+
+
+def _need(cells: Dict[str, str], counts: Dict[str, Counter],
+          bounds: Dict[str, Dict[str, Tuple[int, int]]]) -> float:
+    total = 0.0
+    for dim, cell in cells.items():
+        lo, _ = bounds[dim].get(cell, (0, 0))
+        if lo > 0:
+            total += max(0, lo - counts[dim][cell]) / lo
+    return total
+
+
+def select_catalog(enriched: Dict[str, Dict[str, Any]], locked_ids: List[int],
+                   target: int = S.TARGET_SIZE) -> Dict[str, Any]:
+    """
+    enriched   : id (texte) → film enrichi (voir collect._flatten_details)
+    locked_ids : ids du catalogue actuel (toujours conservés)
+    Retourne {"selected": [...], "excluded": [...], "target": n}.
+    """
+    bounds = _bounds(target)
+    counts: Dict[str, Counter] = {dim: Counter() for dim in DIMENSIONS}
+    collections: Counter = Counter()
+    seen_titles: Dict[Tuple[str, int], int] = {}
+    selected: List[Dict[str, Any]] = []
+    excluded: List[Dict[str, Any]] = []
+
+    def take(movie: Dict[str, Any], existing: bool) -> None:
+        cells = cells_of(movie)
+        for dim, cell in cells.items():
+            counts[dim][cell] += 1
+        if movie.get("collection_id"):
+            collections[movie["collection_id"]] += 1
+        year = year_of(movie.get("release_date")) or 0
+        seen_titles[(normalize_title(movie["title"]), year)] = movie["id"]
+        selected.append({**movie, "cells": cells, "existing": existing,
+                         "score": round(bayesian_score(movie), 3)})
+
+    def exclude(movie: Dict[str, Any], reason: str) -> None:
+        excluded.append({"id": movie["id"], "title": movie.get("title"),
+                         "year": year_of(movie.get("release_date")), "reason": reason})
+
+    locked = set(locked_ids)
+    for movie_id in sorted(locked):
+        movie = enriched.get(str(movie_id))
+        if movie:
+            take(movie, existing=True)
+
+    # Candidats : filtres de qualité + doublons (les meilleurs d'abord, donc on garde le meilleur exemplaire).
+    pool: List[Dict[str, Any]] = []
+    pool_titles: set = set()
+    candidates = sorted((m for k, m in enriched.items() if int(k) not in locked),
+                        key=lambda m: (-bayesian_score(m), m["id"]))
+    for movie in candidates:
+        reason = exclusion_reason(movie)
+        key = (normalize_title(movie.get("title") or ""), year_of(movie.get("release_date")) or 0)
+        if reason is None and key in seen_titles:
+            reason = f"doublon (même titre et année que le film {seen_titles[key]})"
+        if reason is None and key in pool_titles:
+            reason = "doublon (même titre et année qu'un autre candidat)"
+        if reason:
+            exclude(movie, reason)
+        else:
+            pool.append(movie)
+            pool_titles.add(key)
+
+    # Sélection gloutonne.
+    pool_cells = {m["id"]: cells_of(m) for m in pool}
+    while len(selected) < target and pool:
+        best, best_priority = None, -1.0
+        for movie in pool:
+            cells = pool_cells[movie["id"]]
+            if _blocking_cell(cells, counts, bounds):
+                continue
+            cid = movie.get("collection_id")
+            if cid and collections[cid] >= S.MAX_PER_COLLECTION:
+                continue
+            priority = bayesian_score(movie) * (1 + _need(cells, counts, bounds))
+            if priority > best_priority:
+                best, best_priority = movie, priority
+        if best is None:
+            break
+        pool.remove(best)
+        take(best, existing=False)
+
+    for movie in pool:
+        cells = pool_cells[movie["id"]]
+        block = _blocking_cell(cells, counts, bounds)
+        cid = movie.get("collection_id")
+        if block:
+            exclude(movie, f"quota atteint ({block})")
+        elif cid and collections[cid] >= S.MAX_PER_COLLECTION:
+            exclude(movie, f"saga limitée à {S.MAX_PER_COLLECTION} films")
+        else:
+            exclude(movie, "surplus : objectif atteint")
+
+    selected.sort(key=lambda m: m["id"])
+    excluded.sort(key=lambda e: (e["reason"], e["id"]))
+    return {"target": target, "selected": selected, "excluded": excluded}
+
+
+def shortfalls(selected: List[Dict[str, Any]], target: int = S.TARGET_SIZE) -> List[str]:
+    """Cases qui n'atteignent pas leur minimum (à signaler dans le rapport)."""
+    bounds = _bounds(target)
+    counts: Dict[str, Counter] = {dim: Counter() for dim in DIMENSIONS}
+    for movie in selected:
+        for dim, cell in movie["cells"].items():
+            counts[dim][cell] += 1
+    problems = []
+    for dim, cells in bounds.items():
+        for cell, (lo, _) in cells.items():
+            if counts[dim][cell] < lo:
+                problems.append(f"{dim}={cell} : {counts[dim][cell]} films pour un minimum de {lo}")
+    return problems
