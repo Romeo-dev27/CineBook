@@ -77,3 +77,6 @@ envs/
 
 
 
+
+# Cache brut de la collecte TMDb (phase 2) : régénérable, non versionné
+data_pipeline/data/catalog_phase2/cache/

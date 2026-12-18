@@ -1,0 +1,1775 @@
+[
+ {
+  "id": 13,
+  "title": "Forrest Gump",
+  "year": 1994,
+  "genres": [
+   "Drama",
+   "Comedy",
+   "Romance"
+  ],
+  "vote_average": 8.461,
+  "vote_count": 30683,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 28,
+  "title": "Apocalypse Now",
+  "year": 1979,
+  "genres": [
+   "Drama",
+   "War"
+  ],
+  "vote_average": 8.258,
+  "vote_count": 9468,
+  "category": "war_historical"
+ },
+ {
+  "id": 38,
+  "title": "Eternal Sunshine of the Spotless Mind",
+  "year": 2004,
+  "genres": [
+   "Drama",
+   "Science Fiction",
+   "Romance"
+  ],
+  "vote_average": 8.1,
+  "vote_count": 16869,
+  "category": "romance_tender"
+ },
+ {
+  "id": 62,
+  "title": "2001: A Space Odyssey",
+  "year": 1968,
+  "genres": [
+   "Mystery",
+   "Science Fiction",
+   "Adventure"
+  ],
+  "vote_average": 8.04,
+  "vote_count": 13054,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 68,
+  "title": "Brazil",
+  "year": 1985,
+  "genres": [
+   "Comedy",
+   "Science Fiction"
+  ],
+  "vote_average": 7.7,
+  "vote_count": 3864,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 76,
+  "title": "Before Sunrise",
+  "year": 1995,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "vote_average": 7.967,
+  "vote_count": 4917,
+  "category": "romance_tender"
+ },
+ {
+  "id": 78,
+  "title": "Blade Runner",
+  "year": 1982,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Science Fiction"
+  ],
+  "vote_average": 7.936,
+  "vote_count": 15526,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 80,
+  "title": "Before Sunset",
+  "year": 2004,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "vote_average": 7.809,
+  "vote_count": 3963,
+  "category": "romance_tender"
+ },
+ {
+  "id": 81,
+  "title": "Warriors of the Wind",
+  "year": 1984,
+  "genres": [
+   "Adventure",
+   "Animation",
+   "Fantasy"
+  ],
+  "vote_average": 7.9,
+  "vote_count": 4241,
+  "category": "animation"
+ },
+ {
+  "id": 98,
+  "title": "Gladiator",
+  "year": 2000,
+  "genres": [
+   "Drama",
+   "Action",
+   "Adventure"
+  ],
+  "vote_average": 8.232,
+  "vote_count": 21688,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 115,
+  "title": "The Big Lebowski",
+  "year": 1998,
+  "genres": [
+   "Crime",
+   "Comedy"
+  ],
+  "vote_average": 7.8,
+  "vote_count": 12673,
+  "category": "comedy_quirky"
+ },
+ {
+  "id": 128,
+  "title": "Princess Mononoke",
+  "year": 1997,
+  "genres": [
+   "Adventure",
+   "Animation",
+   "Fantasy"
+  ],
+  "vote_average": 8.321,
+  "vote_count": 9380,
+  "category": "animation"
+ },
+ {
+  "id": 129,
+  "title": "Spirited Away",
+  "year": 2001,
+  "genres": [
+   "Animation",
+   "Family",
+   "Fantasy"
+  ],
+  "vote_average": 8.536,
+  "vote_count": 19064,
+  "category": "animation"
+ },
+ {
+  "id": 142,
+  "title": "Brokeback Mountain",
+  "year": 2005,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "vote_average": 7.782,
+  "vote_count": 7775,
+  "category": "romance_tender"
+ },
+ {
+  "id": 146,
+  "title": "Crouching Tiger, Hidden Dragon",
+  "year": 2000,
+  "genres": [
+   "Drama",
+   "Action",
+   "Adventure"
+  ],
+  "vote_average": 7.437,
+  "vote_count": 3751,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 147,
+  "title": "The 400 Blows",
+  "year": 1959,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 7.995,
+  "vote_count": 2408,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 149,
+  "title": "Akira",
+  "year": 1988,
+  "genres": [
+   "Action",
+   "Science Fiction",
+   "Animation"
+  ],
+  "vote_average": 7.9,
+  "vote_count": 5071,
+  "category": "animation"
+ },
+ {
+  "id": 153,
+  "title": "Lost in Translation",
+  "year": 2003,
+  "genres": [
+   "Drama",
+   "Comedy",
+   "Romance"
+  ],
+  "vote_average": 7.377,
+  "vote_count": 8374,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 155,
+  "title": "The Dark Knight",
+  "year": 2008,
+  "genres": [
+   "Crime",
+   "Thriller",
+   "Action"
+  ],
+  "vote_average": 8.537,
+  "vote_count": 36993,
+  "category": "thriller_action"
+ },
+ {
+  "id": 194,
+  "title": "Amélie",
+  "year": 2001,
+  "genres": [
+   "Comedy",
+   "Romance"
+  ],
+  "vote_average": 7.92,
+  "vote_count": 12742,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 218,
+  "title": "The Terminator",
+  "year": 1984,
+  "genres": [
+   "Thriller",
+   "Action",
+   "Science Fiction"
+  ],
+  "vote_average": 7.697,
+  "vote_count": 15292,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 238,
+  "title": "The Godfather",
+  "year": 1972,
+  "genres": [
+   "Drama",
+   "Crime"
+  ],
+  "vote_average": 8.7,
+  "vote_count": 23782,
+  "category": "crime_noir"
+ },
+ {
+  "id": 240,
+  "title": "The Godfather Part II",
+  "year": 1974,
+  "genres": [
+   "Drama",
+   "Crime"
+  ],
+  "vote_average": 8.573,
+  "vote_count": 14482,
+  "category": "crime_noir"
+ },
+ {
+  "id": 269,
+  "title": "Breathless",
+  "year": 1960,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Romance"
+  ],
+  "vote_average": 7.5,
+  "vote_count": 2107,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 274,
+  "title": "The Silence of the Lambs",
+  "year": 1991,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Thriller"
+  ],
+  "vote_average": 8.345,
+  "vote_count": 18672,
+  "category": "crime_noir"
+ },
+ {
+  "id": 275,
+  "title": "Fargo",
+  "year": 1996,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Thriller"
+  ],
+  "vote_average": 7.849,
+  "vote_count": 9493,
+  "category": "comedy_quirky"
+ },
+ {
+  "id": 280,
+  "title": "Terminator 2: Judgment Day",
+  "year": 1991,
+  "genres": [
+   "Thriller",
+   "Action",
+   "Science Fiction"
+  ],
+  "vote_average": 8.174,
+  "vote_count": 15038,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 300,
+  "title": "The Science of Sleep",
+  "year": 2006,
+  "genres": [
+   "Drama",
+   "Comedy",
+   "Fantasy"
+  ],
+  "vote_average": 6.968,
+  "vote_count": 876,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 335,
+  "title": "Once Upon a Time in the West",
+  "year": 1968,
+  "genres": [
+   "Drama",
+   "Western"
+  ],
+  "vote_average": 8.261,
+  "vote_count": 5093,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 346,
+  "title": "Seven Samurai",
+  "year": 1954,
+  "genres": [
+   "Drama",
+   "Action"
+  ],
+  "vote_average": 8.451,
+  "vote_count": 4419,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 348,
+  "title": "Alien",
+  "year": 1979,
+  "genres": [
+   "Science Fiction",
+   "Horror"
+  ],
+  "vote_average": 8.175,
+  "vote_count": 16987,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 389,
+  "title": "12 Angry Men",
+  "year": 1957,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 8.575,
+  "vote_count": 10488,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 422,
+  "title": "8½",
+  "year": 1963,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 8.073,
+  "vote_count": 2612,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 423,
+  "title": "The Pianist",
+  "year": 2002,
+  "genres": [
+   "Drama",
+   "War"
+  ],
+  "vote_average": 8.369,
+  "vote_count": 10542,
+  "category": "war_historical"
+ },
+ {
+  "id": 424,
+  "title": "Schindler's List",
+  "year": 1993,
+  "genres": [
+   "Drama",
+   "History",
+   "War"
+  ],
+  "vote_average": 8.569,
+  "vote_count": 18053,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 492,
+  "title": "Being John Malkovich",
+  "year": 1999,
+  "genres": [
+   "Drama",
+   "Comedy",
+   "Fantasy"
+  ],
+  "vote_average": 7.419,
+  "vote_count": 5004,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 500,
+  "title": "Reservoir Dogs",
+  "year": 1992,
+  "genres": [
+   "Crime",
+   "Thriller"
+  ],
+  "vote_average": 8.109,
+  "vote_count": 15925,
+  "category": "crime_noir"
+ },
+ {
+  "id": 548,
+  "title": "Rashomon",
+  "year": 1950,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Mystery"
+  ],
+  "vote_average": 8.027,
+  "vote_count": 2642,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 562,
+  "title": "Die Hard",
+  "year": 1988,
+  "genres": [
+   "Thriller",
+   "Action"
+  ],
+  "vote_average": 7.8,
+  "vote_count": 12751,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 598,
+  "title": "City of God",
+  "year": 2002,
+  "genres": [
+   "Drama",
+   "Crime"
+  ],
+  "vote_average": 8.425,
+  "vote_count": 8534,
+  "category": "crime_noir"
+ },
+ {
+  "id": 600,
+  "title": "Full Metal Jacket",
+  "year": 1987,
+  "genres": [
+   "Drama",
+   "War"
+  ],
+  "vote_average": 8.118,
+  "vote_count": 11853,
+  "category": "war_historical"
+ },
+ {
+  "id": 603,
+  "title": "The Matrix",
+  "year": 1999,
+  "genres": [
+   "Action",
+   "Science Fiction"
+  ],
+  "vote_average": 8.26,
+  "vote_count": 28986,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 637,
+  "title": "Life Is Beautiful",
+  "year": 1997,
+  "genres": [
+   "Drama",
+   "Comedy"
+  ],
+  "vote_average": 8.436,
+  "vote_count": 14322,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 641,
+  "title": "Requiem for a Dream",
+  "year": 2000,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 8.005,
+  "vote_count": 11394,
+  "category": "existential_contemplative"
+ },
+ {
+  "id": 670,
+  "title": "Oldboy",
+  "year": 2003,
+  "genres": [
+   "Thriller",
+   "Mystery"
+  ],
+  "vote_average": 8.235,
+  "vote_count": 10308,
+  "category": "crime_noir"
+ },
+ {
+  "id": 680,
+  "title": "Pulp Fiction",
+  "year": 1994,
+  "genres": [
+   "Crime",
+   "Thriller",
+   "Comedy"
+  ],
+  "vote_average": 8.48,
+  "vote_count": 31105,
+  "category": "crime_noir"
+ },
+ {
+  "id": 694,
+  "title": "The Shining",
+  "year": 1980,
+  "genres": [
+   "Thriller",
+   "Horror"
+  ],
+  "vote_average": 8.2,
+  "vote_count": 19537,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 769,
+  "title": "GoodFellas",
+  "year": 1990,
+  "genres": [
+   "Drama",
+   "Crime"
+  ],
+  "vote_average": 8.45,
+  "vote_count": 14895,
+  "category": "crime_noir"
+ },
+ {
+  "id": 805,
+  "title": "Rosemary's Baby",
+  "year": 1968,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Horror"
+  ],
+  "vote_average": 7.813,
+  "vote_count": 4544,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 807,
+  "title": "Se7en",
+  "year": 1995,
+  "genres": [
+   "Crime",
+   "Thriller",
+   "Mystery"
+  ],
+  "vote_average": 8.4,
+  "vote_count": 23999,
+  "category": "crime_noir"
+ },
+ {
+  "id": 829,
+  "title": "Chinatown",
+  "year": 1974,
+  "genres": [
+   "Crime",
+   "Thriller",
+   "Mystery"
+  ],
+  "vote_average": 7.907,
+  "vote_count": 4453,
+  "category": "crime_noir"
+ },
+ {
+  "id": 843,
+  "title": "In the Mood for Love",
+  "year": 2000,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "vote_average": 8.088,
+  "vote_count": 3415,
+  "category": "romance_tender"
+ },
+ {
+  "id": 857,
+  "title": "Saving Private Ryan",
+  "year": 1998,
+  "genres": [
+   "Drama",
+   "History",
+   "War"
+  ],
+  "vote_average": 8.233,
+  "vote_count": 17934,
+  "category": "war_historical"
+ },
+ {
+  "id": 862,
+  "title": "Toy Story",
+  "year": 1995,
+  "genres": [
+   "Comedy",
+   "Adventure",
+   "Animation",
+   "Family"
+  ],
+  "vote_average": 7.989,
+  "vote_count": 20686,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 947,
+  "title": "Lawrence of Arabia",
+  "year": 1962,
+  "genres": [
+   "Adventure",
+   "History",
+   "War"
+  ],
+  "vote_average": 8.0,
+  "vote_count": 3632,
+  "category": "war_historical"
+ },
+ {
+  "id": 949,
+  "title": "Heat",
+  "year": 1995,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Action"
+  ],
+  "vote_average": 7.943,
+  "vote_count": 8793,
+  "category": "crime_noir"
+ },
+ {
+  "id": 1018,
+  "title": "Mulholland Drive",
+  "year": 2001,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Mystery"
+  ],
+  "vote_average": 7.8,
+  "vote_count": 7362,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 1417,
+  "title": "Pan's Labyrinth",
+  "year": 2006,
+  "genres": [
+   "Drama",
+   "Fantasy",
+   "War"
+  ],
+  "vote_average": 7.77,
+  "vote_count": 11830,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 1422,
+  "title": "The Departed",
+  "year": 2006,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Thriller"
+  ],
+  "vote_average": 8.159,
+  "vote_count": 16789,
+  "category": "crime_noir"
+ },
+ {
+  "id": 1949,
+  "title": "Zodiac",
+  "year": 2007,
+  "genres": [
+   "Crime",
+   "Thriller",
+   "Mystery"
+  ],
+  "vote_average": 7.532,
+  "vote_count": 12014,
+  "category": "thriller_action"
+ },
+ {
+  "id": 2011,
+  "title": "Persepolis",
+  "year": 2007,
+  "genres": [
+   "Drama",
+   "Animation"
+  ],
+  "vote_average": 7.875,
+  "vote_count": 2264,
+  "category": "animation"
+ },
+ {
+  "id": 4935,
+  "title": "Howl's Moving Castle",
+  "year": 2004,
+  "genres": [
+   "Adventure",
+   "Animation",
+   "Fantasy"
+  ],
+  "vote_average": 8.389,
+  "vote_count": 11575,
+  "category": "animation"
+ },
+ {
+  "id": 4960,
+  "title": "Synecdoche, New York",
+  "year": 2008,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 7.515,
+  "vote_count": 1697,
+  "category": "existential_contemplative"
+ },
+ {
+  "id": 6977,
+  "title": "No Country for Old Men",
+  "year": 2007,
+  "genres": [
+   "Crime",
+   "Thriller",
+   "Western"
+  ],
+  "vote_average": 7.95,
+  "vote_count": 13928,
+  "category": "crime_noir"
+ },
+ {
+  "id": 7345,
+  "title": "There Will Be Blood",
+  "year": 2007,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 8.06,
+  "vote_count": 7796,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 8392,
+  "title": "My Neighbor Totoro",
+  "year": 1988,
+  "genres": [
+   "Animation",
+   "Family",
+   "Fantasy"
+  ],
+  "vote_average": 8.07,
+  "vote_count": 9169,
+  "category": "animation"
+ },
+ {
+  "id": 8967,
+  "title": "The Tree of Life",
+  "year": 2011,
+  "genres": [
+   "Drama",
+   "Fantasy"
+  ],
+  "vote_average": 6.711,
+  "vote_count": 3445,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 9428,
+  "title": "The Royal Tenenbaums",
+  "year": 2001,
+  "genres": [
+   "Drama",
+   "Comedy"
+  ],
+  "vote_average": 7.453,
+  "vote_count": 5243,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 9693,
+  "title": "Children of Men",
+  "year": 2006,
+  "genres": [
+   "Thriller",
+   "Action",
+   "Science Fiction"
+  ],
+  "vote_average": 7.6,
+  "vote_count": 8202,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 10315,
+  "title": "Fantastic Mr. Fox",
+  "year": 2009,
+  "genres": [
+   "Comedy",
+   "Adventure",
+   "Animation",
+   "Family"
+  ],
+  "vote_average": 7.828,
+  "vote_count": 6389,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 10494,
+  "title": "Perfect Blue",
+  "year": 1998,
+  "genres": [
+   "Thriller",
+   "Animation"
+  ],
+  "vote_average": 8.3,
+  "vote_count": 3403,
+  "category": "animation"
+ },
+ {
+  "id": 10681,
+  "title": "WALL·E",
+  "year": 2008,
+  "genres": [
+   "Science Fiction",
+   "Animation",
+   "Family"
+  ],
+  "vote_average": 8.127,
+  "vote_count": 21041,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 11216,
+  "title": "Cinema Paradiso",
+  "year": 1988,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "vote_average": 8.4,
+  "vote_count": 5016,
+  "category": "war_historical"
+ },
+ {
+  "id": 11906,
+  "title": "Suspiria",
+  "year": 1977,
+  "genres": [
+   "Mystery",
+   "Horror"
+  ],
+  "vote_average": 7.5,
+  "vote_count": 3289,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 12477,
+  "title": "Grave of the Fireflies",
+  "year": 1988,
+  "genres": [
+   "Drama",
+   "Animation",
+   "War"
+  ],
+  "vote_average": 8.451,
+  "vote_count": 6885,
+  "category": "animation"
+ },
+ {
+  "id": 14160,
+  "title": "Up",
+  "year": 2009,
+  "genres": [
+   "Comedy",
+   "Adventure",
+   "Animation",
+   "Family"
+  ],
+  "vote_average": 7.961,
+  "vote_count": 22278,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 17431,
+  "title": "Moon",
+  "year": 2009,
+  "genres": [
+   "Drama",
+   "Science Fiction"
+  ],
+  "vote_average": 7.564,
+  "vote_count": 6577,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 25237,
+  "title": "Come and See",
+  "year": 1985,
+  "genres": [
+   "Drama",
+   "Horror",
+   "History",
+   "War"
+  ],
+  "vote_average": 8.185,
+  "vote_count": 1995,
+  "category": "war_historical"
+ },
+ {
+  "id": 27205,
+  "title": "Inception",
+  "year": 2010,
+  "genres": [
+   "Crime",
+   "Action",
+   "Science Fiction"
+  ],
+  "vote_average": 8.373,
+  "vote_count": 40459,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 44214,
+  "title": "Black Swan",
+  "year": 2010,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Horror"
+  ],
+  "vote_average": 7.7,
+  "vote_count": 15982,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 46705,
+  "title": "Blue Valentine",
+  "year": 2010,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "vote_average": 6.972,
+  "vote_count": 3650,
+  "category": "romance_tender"
+ },
+ {
+  "id": 60243,
+  "title": "A Separation",
+  "year": 2011,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 7.904,
+  "vote_count": 2047,
+  "category": "existential_contemplative"
+ },
+ {
+  "id": 64690,
+  "title": "Drive",
+  "year": 2011,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Thriller"
+  ],
+  "vote_average": 7.582,
+  "vote_count": 14133,
+  "category": "thriller_action"
+ },
+ {
+  "id": 68718,
+  "title": "Django Unchained",
+  "year": 2012,
+  "genres": [
+   "Drama",
+   "Western"
+  ],
+  "vote_average": 8.2,
+  "vote_count": 28790,
+  "category": "crime_noir"
+ },
+ {
+  "id": 76341,
+  "title": "Mad Max: Fury Road",
+  "year": 2015,
+  "genres": [
+   "Action",
+   "Science Fiction",
+   "Adventure"
+  ],
+  "vote_average": 7.64,
+  "vote_count": 24791,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 83666,
+  "title": "Moonrise Kingdom",
+  "year": 2012,
+  "genres": [
+   "Drama",
+   "Comedy",
+   "Romance"
+  ],
+  "vote_average": 7.7,
+  "vote_count": 6532,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 85350,
+  "title": "Boyhood",
+  "year": 2014,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 7.491,
+  "vote_count": 5678,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 94329,
+  "title": "The Raid",
+  "year": 2012,
+  "genres": [
+   "Crime",
+   "Thriller",
+   "Action"
+  ],
+  "vote_average": 7.41,
+  "vote_count": 4078,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 97370,
+  "title": "Under the Skin",
+  "year": 2014,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Science Fiction"
+  ],
+  "vote_average": 6.1,
+  "vote_count": 3981,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 103663,
+  "title": "The Hunt",
+  "year": 2012,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 8.097,
+  "vote_count": 5034,
+  "category": "existential_contemplative"
+ },
+ {
+  "id": 120467,
+  "title": "The Grand Budapest Hotel",
+  "year": 2014,
+  "genres": [
+   "Drama",
+   "Comedy"
+  ],
+  "vote_average": 8.0,
+  "vote_count": 16623,
+  "category": "dreamlike_surreal"
+ },
+ {
+  "id": 132344,
+  "title": "Before Midnight",
+  "year": 2013,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "vote_average": 7.497,
+  "vote_count": 2824,
+  "category": "romance_tender"
+ },
+ {
+  "id": 146233,
+  "title": "Prisoners",
+  "year": 2013,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Thriller"
+  ],
+  "vote_average": 8.105,
+  "vote_count": 13641,
+  "category": "thriller_action"
+ },
+ {
+  "id": 152601,
+  "title": "Her",
+  "year": 2013,
+  "genres": [
+   "Drama",
+   "Science Fiction",
+   "Romance"
+  ],
+  "vote_average": 7.833,
+  "vote_count": 15741,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 157336,
+  "title": "Interstellar",
+  "year": 2014,
+  "genres": [
+   "Drama",
+   "Science Fiction",
+   "Adventure"
+  ],
+  "vote_average": 8.491,
+  "vote_count": 41526,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 194662,
+  "title": "Birdman or (The Unexpected Virtue of Ignorance)",
+  "year": 2014,
+  "genres": [
+   "Drama",
+   "Comedy"
+  ],
+  "vote_average": 7.4,
+  "vote_count": 13919,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 210577,
+  "title": "Gone Girl",
+  "year": 2014,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Mystery"
+  ],
+  "vote_average": 7.89,
+  "vote_count": 20549,
+  "category": "thriller_action"
+ },
+ {
+  "id": 242582,
+  "title": "Nightcrawler",
+  "year": 2014,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Thriller"
+  ],
+  "vote_average": 7.708,
+  "vote_count": 12166,
+  "category": "thriller_action"
+ },
+ {
+  "id": 244786,
+  "title": "Whiplash",
+  "year": 2014,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Music"
+  ],
+  "vote_average": 8.4,
+  "vote_count": 17248,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 245891,
+  "title": "John Wick",
+  "year": 2014,
+  "genres": [
+   "Thriller",
+   "Action"
+  ],
+  "vote_average": 7.466,
+  "vote_count": 21484,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 264660,
+  "title": "Ex Machina",
+  "year": 2015,
+  "genres": [
+   "Drama",
+   "Science Fiction"
+  ],
+  "vote_average": 7.571,
+  "vote_count": 14704,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 270303,
+  "title": "It Follows",
+  "year": 2015,
+  "genres": [
+   "Mystery",
+   "Horror"
+  ],
+  "vote_average": 6.6,
+  "vote_count": 7208,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 273481,
+  "title": "Sicario",
+  "year": 2015,
+  "genres": [
+   "Crime",
+   "Thriller",
+   "Action"
+  ],
+  "vote_average": 7.4,
+  "vote_count": 9978,
+  "category": "thriller_action"
+ },
+ {
+  "id": 290250,
+  "title": "The Nice Guys",
+  "year": 2016,
+  "genres": [
+   "Crime",
+   "Comedy",
+   "Action"
+  ],
+  "vote_average": 7.139,
+  "vote_count": 9020,
+  "category": "comedy_quirky"
+ },
+ {
+  "id": 300668,
+  "title": "Annihilation",
+  "year": 2018,
+  "genres": [
+   "Science Fiction",
+   "Horror"
+  ],
+  "vote_average": 6.452,
+  "vote_count": 9712,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 310131,
+  "title": "The Witch",
+  "year": 2016,
+  "genres": [
+   "Mystery",
+   "Horror",
+   "Fantasy"
+  ],
+  "vote_average": 7.005,
+  "vote_count": 7952,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 313369,
+  "title": "La La Land",
+  "year": 2016,
+  "genres": [
+   "Drama",
+   "Comedy",
+   "Romance"
+  ],
+  "vote_average": 7.895,
+  "vote_count": 18616,
+  "category": "romance_tender"
+ },
+ {
+  "id": 314365,
+  "title": "Spotlight",
+  "year": 2015,
+  "genres": [
+   "Drama",
+   "History"
+  ],
+  "vote_average": 7.811,
+  "vote_count": 9035,
+  "category": "comedy_quirky"
+ },
+ {
+  "id": 324857,
+  "title": "Spider-Man: Into the Spider-Verse",
+  "year": 2018,
+  "genres": [
+   "Action",
+   "Science Fiction",
+   "Adventure",
+   "Animation"
+  ],
+  "vote_average": 8.4,
+  "vote_count": 18030,
+  "category": "animation"
+ },
+ {
+  "id": 329865,
+  "title": "Arrival",
+  "year": 2016,
+  "genres": [
+   "Drama",
+   "Mystery",
+   "Science Fiction"
+  ],
+  "vote_average": 7.637,
+  "vote_count": 20039,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 334541,
+  "title": "Manchester by the Sea",
+  "year": 2016,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 7.5,
+  "vote_count": 6616,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 335984,
+  "title": "Blade Runner 2049",
+  "year": 2017,
+  "genres": [
+   "Drama",
+   "Science Fiction"
+  ],
+  "vote_average": 7.611,
+  "vote_count": 15862,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 339403,
+  "title": "Baby Driver",
+  "year": 2017,
+  "genres": [
+   "Crime",
+   "Action"
+  ],
+  "vote_average": 7.445,
+  "vote_count": 17322,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 353081,
+  "title": "Mission: Impossible - Fallout",
+  "year": 2018,
+  "genres": [
+   "Action",
+   "Adventure"
+  ],
+  "vote_average": 7.453,
+  "vote_count": 9469,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 354912,
+  "title": "Coco",
+  "year": 2017,
+  "genres": [
+   "Adventure",
+   "Animation",
+   "Family",
+   "Music"
+  ],
+  "vote_average": 8.2,
+  "vote_count": 21564,
+  "category": "animation"
+ },
+ {
+  "id": 361743,
+  "title": "Top Gun: Maverick",
+  "year": 2022,
+  "genres": [
+   "Drama",
+   "Action"
+  ],
+  "vote_average": 8.158,
+  "vote_count": 11734,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 370755,
+  "title": "Paterson",
+  "year": 2016,
+  "genres": [
+   "Drama",
+   "Comedy",
+   "Romance"
+  ],
+  "vote_average": 7.12,
+  "vote_count": 2138,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 374720,
+  "title": "Dunkirk",
+  "year": 2017,
+  "genres": [
+   "Action",
+   "History",
+   "War"
+  ],
+  "vote_average": 7.45,
+  "vote_count": 18108,
+  "category": "war_historical"
+ },
+ {
+  "id": 375262,
+  "title": "The Favourite",
+  "year": 2018,
+  "genres": [
+   "Drama",
+   "Comedy",
+   "History"
+  ],
+  "vote_average": 7.477,
+  "vote_count": 6092,
+  "category": "comedy_quirky"
+ },
+ {
+  "id": 376867,
+  "title": "Moonlight",
+  "year": 2016,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 7.355,
+  "vote_count": 7727,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 381283,
+  "title": "mother!",
+  "year": 2017,
+  "genres": [
+   "Drama",
+   "Horror"
+  ],
+  "vote_average": 6.9,
+  "vote_count": 7299,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 398818,
+  "title": "Call Me by Your Name",
+  "year": 2017,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "vote_average": 8.1,
+  "vote_count": 13000,
+  "category": "romance_tender"
+ },
+ {
+  "id": 419430,
+  "title": "Get Out",
+  "year": 2017,
+  "genres": [
+   "Thriller",
+   "Mystery",
+   "Horror"
+  ],
+  "vote_average": 7.625,
+  "vote_count": 19499,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 428449,
+  "title": "A Ghost Story",
+  "year": 2017,
+  "genres": [
+   "Drama",
+   "Romance",
+   "Fantasy"
+  ],
+  "vote_average": 7.1,
+  "vote_count": 2589,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 438631,
+  "title": "Dune",
+  "year": 2021,
+  "genres": [
+   "Science Fiction",
+   "Adventure"
+  ],
+  "vote_average": 7.785,
+  "vote_count": 15733,
+  "category": "sci_fi_futuristic"
+ },
+ {
+  "id": 447332,
+  "title": "A Quiet Place",
+  "year": 2018,
+  "genres": [
+   "Drama",
+   "Science Fiction",
+   "Horror"
+  ],
+  "vote_average": 7.395,
+  "vote_count": 15833,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 475557,
+  "title": "Joker",
+  "year": 2019,
+  "genres": [
+   "Drama",
+   "Crime",
+   "Thriller"
+  ],
+  "vote_average": 8.1,
+  "vote_count": 28519,
+  "category": "thriller_action"
+ },
+ {
+  "id": 491584,
+  "title": "Burning",
+  "year": 2018,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Mystery"
+  ],
+  "vote_average": 7.382,
+  "vote_count": 1913,
+  "category": "existential_contemplative"
+ },
+ {
+  "id": 492188,
+  "title": "Marriage Story",
+  "year": 2019,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 7.733,
+  "vote_count": 7598,
+  "category": "drama_intimate"
+ },
+ {
+  "id": 493922,
+  "title": "Hereditary",
+  "year": 2018,
+  "genres": [
+   "Thriller",
+   "Mystery",
+   "Horror"
+  ],
+  "vote_average": 7.3,
+  "vote_count": 9001,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 496243,
+  "title": "Parasite",
+  "year": 2019,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Comedy"
+  ],
+  "vote_average": 8.5,
+  "vote_count": 21504,
+  "category": "crime_noir"
+ },
+ {
+  "id": 503919,
+  "title": "The Lighthouse",
+  "year": 2019,
+  "genres": [
+   "Drama",
+   "Thriller",
+   "Fantasy"
+  ],
+  "vote_average": 7.461,
+  "vote_count": 5849,
+  "category": "comedy_quirky"
+ },
+ {
+  "id": 530385,
+  "title": "Midsommar",
+  "year": 2019,
+  "genres": [
+   "Drama",
+   "Mystery",
+   "Horror"
+  ],
+  "vote_average": 7.143,
+  "vote_count": 8526,
+  "category": "horror_disturbing"
+ },
+ {
+  "id": 530915,
+  "title": "1917",
+  "year": 2019,
+  "genres": [
+   "Drama",
+   "History",
+   "War"
+  ],
+  "vote_average": 7.982,
+  "vote_count": 14020,
+  "category": "war_historical"
+ },
+ {
+  "id": 531428,
+  "title": "Portrait of a Lady on Fire",
+  "year": 2019,
+  "genres": [
+   "Drama",
+   "Romance"
+  ],
+  "vote_average": 8.1,
+  "vote_count": 3072,
+  "category": "romance_tender"
+ },
+ {
+  "id": 545611,
+  "title": "Everything Everywhere All at Once",
+  "year": 2022,
+  "genres": [
+   "Action",
+   "Science Fiction",
+   "Adventure"
+  ],
+  "vote_average": 7.716,
+  "vote_count": 8539,
+  "category": "action_kinetic"
+ },
+ {
+  "id": 546554,
+  "title": "Knives Out",
+  "year": 2019,
+  "genres": [
+   "Crime",
+   "Comedy",
+   "Mystery"
+  ],
+  "vote_average": 7.843,
+  "vote_count": 14647,
+  "category": "comedy_quirky"
+ },
+ {
+  "id": 581734,
+  "title": "Nomadland",
+  "year": 2021,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 7.159,
+  "vote_count": 3499,
+  "category": "existential_contemplative"
+ },
+ {
+  "id": 600583,
+  "title": "The Power of the Dog",
+  "year": 2021,
+  "genres": [
+   "Drama",
+   "Western"
+  ],
+  "vote_average": 6.733,
+  "vote_count": 3077,
+  "category": "world_cinema_classic"
+ },
+ {
+  "id": 674324,
+  "title": "The Banshees of Inisherin",
+  "year": 2022,
+  "genres": [
+   "Drama",
+   "Comedy"
+  ],
+  "vote_average": 7.465,
+  "vote_count": 3603,
+  "category": "existential_contemplative"
+ },
+ {
+  "id": 758866,
+  "title": "Drive My Car",
+  "year": 2021,
+  "genres": [
+   "Drama"
+  ],
+  "vote_average": 7.4,
+  "vote_count": 1582,
+  "category": "existential_contemplative"
+ },
+ {
+  "id": 817758,
+  "title": "TÁR",
+  "year": 2022,
+  "genres": [
+   "Drama",
+   "Music"
+  ],
+  "vote_average": 7.1,
+  "vote_count": 1622,
+  "category": "world_cinema_classic"
+ }
+]
