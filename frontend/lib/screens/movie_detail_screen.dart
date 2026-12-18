@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_dialog.dart';
 import '../widgets/recommendation_card.dart';
+import '../widgets/recommendation_grid.dart';
 import '../widgets/streaming_badges.dart';
 
 part 'detail/movie_detail_header.dart';
@@ -208,10 +209,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       height: 420,
       child: ExcludeSemantics(
         child: ShaderMask(
-          shaderCallback: (rect) => const LinearGradient(
+          shaderCallback: (rect) => LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0x66FFFFFF), Color(0x00FFFFFF)],
+            // Plus discret en thème clair pour garder le texte lisible.
+            colors: [
+              Color(
+                Theme.of(context).brightness == Brightness.dark
+                    ? 0x66FFFFFF
+                    : 0x38FFFFFF,
+              ),
+              const Color(0x00FFFFFF),
+            ],
           ).createShader(rect),
           blendMode: BlendMode.dstIn,
           child: Image.network(
@@ -324,19 +333,42 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             style: TextStyle(color: colors.textMuted, fontSize: 12),
           )
         else
-          ...List.generate(_similar.length, (index) {
-            final item = _similar[index];
-            return RecommendationCard(
-              key: ValueKey('detail-similar-${item.id}'),
-              item: item,
-              rank: index + 1,
-              isWatchlisted: widget.authService.isMovieInWatchlist(item.id),
-              onToggleWatchlist: () => _toggleWatchlist(item.id, item.title),
-              onOpenDetails: () => widget.onOpenDetails(item.toMovieBrief()),
-              onToggleSeed: () => widget.onAddToMix(item.toMovieBrief()),
-            );
-          }),
+          _similarCards(),
       ],
+    );
+  }
+
+  /// Films proches : rail horizontal sur mobile (geste naturel), grille sur
+  /// grand écran (la molette de la souris ne défile pas à l'horizontale).
+  Widget _similarCards() {
+    final cards = List.generate(_similar.length, (index) {
+      final item = _similar[index];
+      return RecommendationCard(
+        key: ValueKey('detail-similar-${item.id}'),
+        item: item,
+        rank: index + 1,
+        isWatchlisted: widget.authService.isMovieInWatchlist(item.id),
+        onToggleWatchlist: () => _toggleWatchlist(item.id, item.title),
+        onOpenDetails: () => widget.onOpenDetails(item.toMovieBrief()),
+        onToggleSeed: () => widget.onAddToMix(item.toMovieBrief()),
+      );
+    });
+    if (MediaQuery.sizeOf(context).width >= 700) {
+      return RecommendationGrid(children: cards);
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < cards.length; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              SizedBox(width: 168, child: cards[i]),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

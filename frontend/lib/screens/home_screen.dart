@@ -12,6 +12,7 @@ import '../widgets/poster_pick_tile.dart';
 import '../widgets/reference_card.dart';
 import '../widgets/weight_sliders.dart';
 import '../widgets/recommendation_card.dart';
+import '../widgets/recommendation_grid.dart';
 import '../widgets/auth_dialog.dart';
 import '../widgets/watchlist_drawer.dart';
 import '../widgets/cinematic_backdrop.dart';

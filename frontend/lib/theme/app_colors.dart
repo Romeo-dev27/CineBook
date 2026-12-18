@@ -70,7 +70,7 @@ class CineBookColors extends ThemeExtension<CineBookColors> {
     surface: Color(0xFFFCFAF5),
     surfaceElevated: Color(0xFFE8E3D9),
     border: Color(0xFFD3CCC0),
-    accent: Color(0xFF8E3038),
+    accent: Color(0xFF8A5F14),
     onAccent: Color(0xFFFFFFFF),
     gold: Color(0xFF986A27),
     goldLight: Color(0xFF744C18),

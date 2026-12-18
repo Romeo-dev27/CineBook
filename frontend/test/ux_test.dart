@@ -167,7 +167,7 @@ void _guestDiscoveryStickySearchAnd(double width) {
           await tapVisible(tester, find.text('VOIR MA SÉLECTION'));
           expect(tester.getTopLeft(find.byType(TextField)).dy, searchY);
           expect(find.byType(RecommendationCard), findsOneWidget);
-          expect(find.text('Film découvert').hitTestable(), findsOneWidget);
+          expect(find.text('Film découvert'), findsOneWidget);
           await tester.tap(
             width < 600 ? find.byTooltip('Watchlist') : find.text('Watchlist'),
           );

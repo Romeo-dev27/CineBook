@@ -51,20 +51,22 @@ extension _HomeResults on _HomeScreenState {
         _providerBanner(),
       ],
       const SizedBox(height: 20),
-      ...List.generate(recs.length, (index) {
-        final item = recs[index];
-        final isSeed = _selectedSeeds.any((s) => s.id == item.id);
-        return RecommendationCard(
-          key: ValueKey('recommendation-${item.id}'),
-          item: item,
-          rank: index + 1,
-          isWatchlisted: _authService.isMovieInWatchlist(item.id),
-          onToggleWatchlist: () => _handleToggleWatchlist(item),
-          isSelectedSeed: isSeed,
-          onToggleSeed: () => _toggleSeed(item.toMovieBrief()),
-          onOpenDetails: () => _openMovieDetails(item.toMovieBrief()),
-        );
-      }),
+      RecommendationGrid(
+        children: List.generate(recs.length, (index) {
+          final item = recs[index];
+          final isSeed = _selectedSeeds.any((s) => s.id == item.id);
+          return RecommendationCard(
+            key: ValueKey('recommendation-${item.id}'),
+            item: item,
+            rank: index + 1,
+            isWatchlisted: _authService.isMovieInWatchlist(item.id),
+            onToggleWatchlist: () => _handleToggleWatchlist(item),
+            isSelectedSeed: isSeed,
+            onToggleSeed: () => _toggleSeed(item.toMovieBrief()),
+            onOpenDetails: () => _openMovieDetails(item.toMovieBrief()),
+          );
+        }),
+      ),
     ];
   }
 

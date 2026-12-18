@@ -310,6 +310,9 @@ Future<void> _checkSuggestions(
 
   expect(find.text('Suggestions Watchlist'), findsOneWidget);
   expect(find.byType(RecommendationCard), findsWidgets);
+  // L'explication est repliée : « Pourquoi cette vibe ? » la déroule.
+  expect(find.textContaining('Ambiance proche'), findsNothing);
+  await tapVisible(tester, find.text('POURQUOI CETTE VIBE ?').first);
   expect(find.textContaining('Ambiance proche'), findsWidgets);
   final suggestionRequest = backend.requests.lastWhere(
     (r) => r.url.path.endsWith('/recommend'),

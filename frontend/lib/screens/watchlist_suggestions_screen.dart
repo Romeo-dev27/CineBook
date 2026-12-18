@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/load_error_notice.dart';
 import '../widgets/recommendation_card.dart';
+import '../widgets/recommendation_grid.dart';
 
 class WatchlistSuggestionsScreen extends StatefulWidget {
   final ApiService apiService;
@@ -279,21 +280,22 @@ class _WatchlistSuggestionsScreenState
     if (_recommendations.isEmpty) {
       return _noSuggestions(colors);
     }
-    return ListView.builder(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      itemCount: _recommendations.length,
-      itemBuilder: (context, index) {
-        final item = _recommendations[index];
-        return RecommendationCard(
-          key: ValueKey('watchlist-suggestion-${item.id}'),
-          item: item,
-          rank: index + 1,
-          isWatchlisted: widget.authService.isMovieInWatchlist(item.id),
-          onToggleWatchlist: () => _addToWatchlist(item),
-          onOpenDetails: () => widget.onOpenDetails(item.toMovieBrief()),
-          onToggleSeed: () => widget.onAddToMix(item.toMovieBrief()),
-        );
-      },
+      child: RecommendationGrid(
+        children: List.generate(_recommendations.length, (index) {
+          final item = _recommendations[index];
+          return RecommendationCard(
+            key: ValueKey('watchlist-suggestion-${item.id}'),
+            item: item,
+            rank: index + 1,
+            isWatchlisted: widget.authService.isMovieInWatchlist(item.id),
+            onToggleWatchlist: () => _addToWatchlist(item),
+            onOpenDetails: () => widget.onOpenDetails(item.toMovieBrief()),
+            onToggleSeed: () => widget.onAddToMix(item.toMovieBrief()),
+          );
+        }),
+      ),
     );
   }
 
