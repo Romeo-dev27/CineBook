@@ -2,7 +2,7 @@
 seed_db.py — Jalon 2 : Peuplement de la base de données SQLite
 
 Lit feature_matrix.json et color_features.json pour insérer
-les 142 films avec leurs genres, tags, palettes et vecteurs
+tous les films du catalogue (1 000) avec leurs genres, tags, palettes et vecteurs
 dans la base de données SQLite locale (cinebook.db).
 
 Usage :
@@ -231,12 +231,24 @@ def seed_database():
         db.close()
 
 
+def _catalog_size() -> int:
+    """Nombre de films du catalogue livré avec l'application (0 si le fichier est illisible)."""
+    try:
+        return len(json.loads(MATRIX_FILE.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return 0
+
+
 def seed_if_empty():
-    """Peuple la base uniquement si elle ne contient aucun film.
+    """Peuple la base si elle est vide OU s'il lui manque des films du catalogue livré.
 
     Appelé une fois au démarrage du service (start.sh), avant les workers uvicorn :
     sur Render free, le filesystem est éphémère et la base peut revenir vide après
     une mise en veille ou un redéploiement dont le build n'a pas lancé le seed.
+
+    Une base ancienne (142 films) est complétée jusqu'à 1 000 films : le peuplement
+    ne fait que des ajouts et des mises à jour, il ne supprime jamais de film ni de
+    donnée utilisateur (comptes, favoris, listes de visionnage).
     """
     init_db()
     db = SessionLocal()
@@ -245,8 +257,12 @@ def seed_if_empty():
     finally:
         db.close()
 
+    expected = _catalog_size()
     if count == 0:
         print("🌱 Base vide au démarrage : peuplement automatique...")
+        seed_database()
+    elif count < expected:
+        print(f"🌱 Base incomplète ({count}/{expected} films) : mise à jour du catalogue...")
         seed_database()
     else:
         print(f"🎬 Base déjà peuplée : {count} films, seed ignoré.")

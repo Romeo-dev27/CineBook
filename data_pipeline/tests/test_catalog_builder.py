@@ -441,3 +441,100 @@ def test_tv_specials_listed_in_settings_are_excluded():
     from data_pipeline.catalog_builder.rules import exclusion_reason
     film = {"id": 691179, "title": "Friends: The Reunion", "release_date": "2021-05-27"}
     assert "émission spéciale TV" in exclusion_reason(film)
+
+
+def test_candidate_providers_keep_subscription_only():
+    from data_pipeline.catalog_builder.report import build_watch_providers, subscription_providers
+    p = lambda i, n: {"id": i, "name": n, "logo_path": f"/{i}.png"}
+    kinds = {"flatrate": [p(8, "Netflix"), p(9, "Netflix Standard with Ads"), p(10, "Canal+ Amazon Channel")],
+             "free": [p(1, "Arte")], "ads": [p(5, "Pluto TV")],
+             "rent": [p(2, "Apple TV Store"), p(3, "Orange VOD")], "buy": [p(4, "YouTube")]}
+    assert [x["name"] for x in subscription_providers(kinds)] == ["Netflix", "Canal+"]
+    no_subscription = {"flatrate": [], "free": [p(1, "Arte")], "ads": [p(5, "Pluto TV")],
+                       "rent": [p(2, "Apple TV Store")], "buy": []}
+    assert subscription_providers(no_subscription) == []          # film conservé, simplement sans badge
+    assert build_watch_providers([{"id": 7, "providers": [p(2, "x")]}], {"7": kinds})["7"][0]["name"] == "Netflix"
+
+
+# ── Normalisation des plateformes (décisions du 18/12/2026) ───────────────────────
+
+def _offer(i, n):
+    return {"id": i, "name": n, "logo_path": f"/{i}.png"}
+
+
+def test_apple_tv_plus_and_apple_tv_store_are_distinct():
+    from data_pipeline.catalog_builder.platforms import all_offers, display_providers
+    kinds = {"flatrate": [_offer(350, "Apple TV"), _offer(2243, "Apple TV Amazon Channel")],
+             "rent": [_offer(2, "Apple TV Store")], "buy": [_offer(2, "Apple TV Store")]}
+    badges = display_providers(kinds)
+    assert badges == [{"id": 350, "name": "Apple TV", "logo_path": "/350.png", "access": "abonnement"}]
+    store_only = {"rent": [_offer(2, "Apple TV Store")], "buy": [_offer(2, "Apple TV Store")]}
+    assert display_providers(store_only) == []                           # la boutique n'est jamais un badge
+    offers = all_offers(store_only)
+    assert offers["rent"][0]["name"] == "Apple TV Store" and offers["flatrate"] == []
+
+
+def test_paramount_variants_give_a_single_badge():
+    from data_pipeline.catalog_builder.platforms import display_providers
+    kinds = {"flatrate": [_offer(582, "Paramount+ Amazon Channel"), _offer(531, "Paramount Plus"),
+                          _offer(2303, "Paramount Plus Premium")]}
+    badges = display_providers(kinds)
+    assert [(b["id"], b["name"]) for b in badges] == [(531, "Paramount+")]
+    assert badges[0]["logo_path"] == "/531.png"                          # logo de l'offre de référence
+
+
+def test_canonical_table_merges_only_variants_of_the_same_service():
+    from data_pipeline.catalog_builder.platforms import canonical_name, display_providers
+    assert canonical_name(1796, "Netflix Standard with Ads") == "Netflix"
+    assert canonical_name(2173, "Anime Digital Network Amazon Channel") == canonical_name(415, "Animation Digital Network")
+    assert canonical_name(1737, "INA  madelen Amazon Channel") == "INA madelen"
+    assert canonical_name(685, "Cine+ OCS Amazon Channel ") == "Ciné+ OCS"
+    assert canonical_name(9999, "Sony Pictures Core Amazon Channel") == "Sony Pictures Core"
+    # services différents : jamais fusionnés
+    kinds = {"flatrate": [_offer(381, "Canal+"), _offer(685, "Cine+ OCS Amazon Channel "),
+                          _offer(2785, "JustWatch TV Plus")], "free": [_offer(2786, "JustWatch TV Free")]}
+    assert [b["name"] for b in display_providers(kinds)] == ["Canal+", "Ciné+ OCS", "JustWatch TV Plus", "JustWatch TV Free"]
+
+
+def test_free_offers_are_shown_and_rent_buy_are_not():
+    from data_pipeline.catalog_builder.platforms import display_providers
+    kinds = {"flatrate": [], "free": [_offer(234, "Arte")], "ads": [_offer(300, "Pluto TV")],
+             "rent": [_offer(3, "Orange VOD")], "buy": [_offer(10, "YouTube")]}
+    badges = display_providers(kinds)
+    assert [(b["name"], b["access"]) for b in badges] == [("Arte", "gratuit"), ("Pluto TV", "gratuit avec pub")]
+    rent_buy_only = {"rent": [_offer(3, "Orange VOD")], "buy": [_offer(10, "YouTube")]}
+    assert display_providers(rent_buy_only) == []
+    # un service présent en abonnement et en gratuit n'apparaît qu'une fois (abonnement d'abord)
+    both = {"flatrate": [_offer(1967, "Molotov TV")], "ads": [_offer(1967, "Molotov TV")]}
+    assert [(b["name"], b["access"]) for b in display_providers(both)] == [("Molotov TV", "abonnement")]
+
+
+def test_film_without_any_offer_is_kept_without_error():
+    from data_pipeline.catalog_builder.platforms import all_offers, display_providers, summary
+    from data_pipeline.catalog_builder.report import build_watch_providers
+    assert display_providers({}) == [] and display_providers({k: [] for k in ("flatrate", "rent")}) == []
+    assert build_watch_providers([{"id": 5, "providers": []}], {"5": {}}) == {"5": []}
+    offers = {"5": all_offers({})}
+    assert summary(offers) == ({"flatrate": 0, "free": 0, "ads": 0, "rent": 0, "buy": 0}, 1)
+
+
+def test_all_offers_keeps_every_original_offer_separated_by_kind():
+    from data_pipeline.catalog_builder.platforms import all_offers
+    kinds = {"flatrate": [_offer(8, "Netflix"), _offer(1796, "Netflix Standard with Ads")],
+             "rent": [_offer(2, "Apple TV Store"), _offer(3, "Orange VOD")], "buy": [_offer(10, "YouTube")]}
+    offers = all_offers(kinds)
+    assert offers["flatrate"] == [{"id": 8, "name": "Netflix", "tmdb_ids": [8, 1796], "logo_path": "/8.png"}]
+    kept_ids = {i for entries in offers.values() for e in entries for i in e["tmdb_ids"]}
+    assert kept_ids == {8, 1796, 2, 3, 10}                              # aucune offre perdue
+    assert [e["name"] for e in offers["rent"]] == ["Apple TV Store", "Orange VOD"]
+
+
+def test_validate_rejects_duplicate_badges_and_apple_tv_store():
+    movie = {"id": 1, "title": "A", "release_date": "2000-01-01", "overview": "x" * 50, "poster_path": "/a.jpg",
+             "backdrop_path": "/b.jpg", "vote_average": 7, "vote_count": 2000, "genres": ["Drama"],
+             "original_language": "en", "countries": ["US"], "cells": {"genre": "Drama", "decade": "2000",
+                                                                         "language": "en", "country": "US"}}
+    dup = {"1": [{"id": 531, "name": "Paramount+", "logo_path": None}, {"id": 582, "name": "Paramount+", "logo_path": None}]}
+    store = {"1": [{"id": 2, "name": "Apple TV", "logo_path": None}]}
+    assert any("double" in e for e in validate_outputs([movie], dup, [], [], target=1)["errors"])
+    assert any("Apple TV Store" in e for e in validate_outputs([movie], store, [], [], target=1)["errors"])

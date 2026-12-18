@@ -2,7 +2,7 @@
 test_database.py — Tests d'intégrité de la base de données SQLite (Jalon 2)
 
 Vérifie :
-  1. La présence et l'intégrité des 142 films dans SQLite.
+  1. La présence et l'intégrité des 1 000 films dans SQLite.
   2. La validité des relations Many-to-Many (Genres et AtmosphereTags).
   3. La validité des relations One-to-One (MovieColorPalette et MovieVector).
   4. L'application des contraintes d'intégrité et de cascade (suppression propre).
@@ -31,7 +31,7 @@ def db_session():
 def test_database_counts(db_session):
     """Vérifie le compte exact des films et des entités normalisées."""
     movie_count = db_session.query(Movie).count()
-    assert movie_count == 142, f"Attendu: 142 films, Trouvé: {movie_count}"
+    assert movie_count == 1000, f"Attendu: 1000 films, Trouvé: {movie_count}"
 
     genre_count = db_session.query(Genre).count()
     assert genre_count >= 15, f"Trop peu de genres: {genre_count}"
@@ -139,3 +139,47 @@ def test_cascade_delete_temporary_movie(db_session):
     # Vérifie que la suppression en cascade a nettoyé les tables enfants
     assert db_session.query(MovieColorPalette).filter_by(movie_id=9999999).first() is None
     assert db_session.query(MovieVector).filter_by(movie_id=9999999).first() is None
+
+
+def test_catalog_is_complete_and_consistent(db_session):
+    """Les 1 000 films ont chacun leur palette et leurs vecteurs, sans doublon de titre+année."""
+    from sqlalchemy import func
+
+    assert db_session.query(Movie).filter(Movie.feature_vector == None).count() == 0  # noqa: E711
+    assert db_session.query(Movie).filter(Movie.color_palette == None).count() == 0  # noqa: E711
+    assert db_session.query(Movie).filter(Movie.poster_path == "").count() == 0
+    duplicates = (
+        db_session.query(Movie.title, Movie.year)
+        .group_by(Movie.title, Movie.year)
+        .having(func.count(Movie.id) > 1)
+        .count()
+    )
+    assert duplicates == 0
+
+
+def test_original_142_films_are_kept(db_session):
+    """Les 142 films de l'ancien catalogue gardent leur identifiant (favoris et listes intacts)."""
+    import json
+    from pathlib import Path
+
+    snapshot = Path(__file__).resolve().parents[2] / "data_pipeline" / "data" / "catalog_phase2" / "current_catalog_snapshot.json"
+    data = json.loads(snapshot.read_text(encoding="utf-8"))
+    ids = [m["id"] if isinstance(m, dict) else m for m in (data["movies"] if isinstance(data, dict) and "movies" in data else data)]
+    present = {row[0] for row in db_session.query(Movie.id).filter(Movie.id.in_(ids)).all()}
+    assert len(ids) == 142 and present == set(ids)
+
+
+def test_integrated_platforms_are_clean(db_session):
+    """Chaque film a une entrée de plateformes, sans doublon ni boutique Apple TV Store."""
+    from watch_providers_service import watch_providers_service as service
+    from sqlalchemy import select
+
+    for movie_id in db_session.scalars(select(Movie.id)):
+        providers = service.get_providers_for_movie(movie_id)  # liste vide si aucune plateforme : aucune erreur
+        names = [p["name"] for p in providers]
+        assert len(names) == len(set(names)), f"Plateforme dupliquée pour {movie_id}"
+        assert all(p["id"] != 2 for p in providers), "Apple TV Store ne doit jamais être un badge"
+    apple_ids = service.movie_ids_for_provider("Apple TV")
+    assert apple_ids and all(
+        any(p["name"] == "Apple TV" for p in service.get_providers_for_movie(i)) for i in apple_ids
+    )

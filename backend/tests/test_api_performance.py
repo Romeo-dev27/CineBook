@@ -4,7 +4,7 @@ test_api_performance.py — Non-régression de la phase « performance de l'API 
 Les optimisations (pagination SQL, recherche SQL, recommandations vectorisées, plateformes
 lues en local) ne doivent changer AUCUN résultat. Chaque test compare donc le nouveau code
 à une copie fidèle de l'ancien algorithme (fonctions `_legacy_*`, recopiées telles quelles
-depuis la version précédente) sur la vraie base de test (les 142 films).
+depuis la version précédente) sur la vraie base de test (les 1 000 films).
 """
 
 import json
@@ -141,8 +141,8 @@ def test_recommendations_identical_with_provider_filter(db, provider):
 
 def test_recommendations_identical_with_excluded_ids_and_large_top_n(db):
     ids = _sample_ids(db, step=5)
-    new = recommender_service.recommend(db, reference_ids=[ids[0]], top_n=500, exclude_ids=ids[1:6])
-    old = _legacy_recommend(db, [ids[0]], top_n=500, exclude_ids=ids[1:6])
+    new = recommender_service.recommend(db, reference_ids=[ids[0]], top_n=5000, exclude_ids=ids[1:6])
+    old = _legacy_recommend(db, [ids[0]], top_n=5000, exclude_ids=ids[1:6])
     assert new == old
     assert len(new) == db.query(Movie).count() - 1 - 5
 

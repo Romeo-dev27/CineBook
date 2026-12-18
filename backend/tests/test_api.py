@@ -301,16 +301,27 @@ def test_recommend_filter_by_provider():
     assert isinstance(detail["streaming_providers"], list)
 
 
+def _all_movies(**params):
+    """Parcourt toutes les pages de /api/movies (150 films au maximum par page)."""
+    movies, skip = [], 0
+    while True:
+        page = client.get("/api/movies", params={**params, "limit": 150, "skip": skip}).json()
+        movies.extend(page)
+        if len(page) < 150:
+            return movies
+        skip += 150
+
+
 def test_movie_count_matches_catalogue():
     """Le compteur cliquable doit refléter le catalogue réel et les filtres."""
     response = client.get("/api/movies/count")
     assert response.status_code == 200
     data = response.json()
-    catalogue = client.get("/api/movies?limit=150").json()
+    catalogue = _all_movies()
     assert data["total"] == len(catalogue)
     assert data["filtered"] == len(catalogue)
 
-    filtered = client.get("/api/movies?genre=Science%20Fiction&limit=150").json()
+    filtered = _all_movies(genre="Science Fiction")
     filtered_count = client.get("/api/movies/count?genre=Science%20Fiction").json()
     assert filtered_count["total"] == data["total"]
     assert filtered_count["filtered"] == len(filtered)
@@ -318,15 +329,15 @@ def test_movie_count_matches_catalogue():
 
 def test_movies_sort_and_combined_filters_have_no_duplicates():
     """La bibliothèque doit rester triable et sans doublons même avec plusieurs jointures."""
-    response = client.get("/api/movies?sort=title&limit=150")
-    assert response.status_code == 200
-    movies = response.json()
+    assert client.get("/api/movies?sort=title&limit=150").status_code == 200
+    movies = _all_movies(sort="title")
+    assert len(movies) == client.get("/api/movies/count").json()["total"]
     ids = [m["id"] for m in movies]
     assert len(ids) == len(set(ids))
     titles = [m["title"] for m in movies]
     assert titles == sorted(titles)
 
-    combined = client.get("/api/movies?genre=Drama&tag=melancholic&limit=150").json()
+    combined = _all_movies(genre="Drama", tag="melancholic")
     combined_ids = [m["id"] for m in combined]
     assert len(combined_ids) == len(set(combined_ids))
     count = client.get("/api/movies/count?genre=Drama&tag=melancholic").json()

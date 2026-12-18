@@ -2,7 +2,7 @@
 test_recommender.py — Tests unitaires automatisés pour le moteur CineBook
 
 Vérifie :
-  1. L'intégrité de la matrice vectorielle (142 films, dimensions exactes).
+  1. L'intégrité de la matrice vectorielle (1 000 films, dimensions exactes).
   2. Le calcul mathématique de la similarité cosinus (identité = 1.0, orthogonaux = 0.0).
   3. Le comportement de la recommandation pour un film clé (Blade Runner 2049).
   4. L'impact de la pondération dynamique (slider visuel vs slider ambiance).
@@ -22,7 +22,7 @@ def recommender():
 
 def test_matrix_integrity(recommender):
     """Vérifie que la matrice contient tous les films avec des vecteurs valides."""
-    assert len(recommender.movies) >= 140, "La matrice doit contenir au moins 140 films."
+    assert len(recommender.movies) == 1000, "La matrice doit contenir exactement 1 000 films."
     
     for mid, movie in recommender.movies.items():
         assert "vectors" in movie

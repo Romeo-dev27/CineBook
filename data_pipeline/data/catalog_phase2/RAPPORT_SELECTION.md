@@ -100,8 +100,8 @@ Un film compte ici dans chacun de ses genres ; les quotas, eux, utilisent le seu
 
 ## Plateformes en France
 
-- Règle appliquée : PROVISOIRE pour 1000 films : abonnement, location et achat sont mélangés (types d'offre non conservés lors de la collecte). Lancer « refresh-providers » avant intégration.
-- Films sans aucune plateforme : **97** sur 1000. Ils restent dans le catalogue : l'API renvoie alors une liste vide et l'application n'affiche simplement aucun badge.
+- Règle appliquée : abonnement + gratuit (avec ou sans pub), noms canoniques sans doublon, Apple TV = Apple TV+ uniquement ; location et achat conservés dans watch_offers.candidate.json mais non affichés.
+- Films sans aucune plateforme : **386** sur 1000. Ils restent dans le catalogue : l'API renvoie alors une liste vide et l'application n'affiche simplement aucun badge.
 
 ## Catégories proposées pour les nouveaux films
 

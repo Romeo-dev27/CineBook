@@ -7,7 +7,8 @@ services:
     buildCommand: "bash ./build.sh"
     startCommand: "bash ./start.sh"
     healthCheckPath: /health
-    autoDeploy: true
+    # Déploiements Render uniquement manuels (décision du 18/12/2026) : jamais automatiques.
+    autoDeployTrigger: "off"
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8

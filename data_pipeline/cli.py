@@ -2,7 +2,7 @@
 cli.py — Interface CLI interactive pour tester le moteur CineBook (Jalon 1.3)
 
 Permet de :
-  1. Choisir un film de référence parmi les 142 du dataset.
+  1. Choisir un film de référence parmi les 1 000 du catalogue.
   2. Ajuster interactivement les curseurs de poids :
      - Focus Ambiance (Atmosphere)
      - Focus Esthétique Visuelle (Couleurs)
@@ -54,7 +54,7 @@ def interactive_cli():
 
         ref_movie = recommender.find_movie_by_title(query)
         if not ref_movie:
-            print(f"❌ Film '{query}' introuvable dans le Golden 142. Essayez un autre titre.")
+            print(f"❌ Film '{query}' introuvable dans le catalogue. Essayez un autre titre.")
             continue
 
         print(f"\n✅ Film sélectionné : {ref_movie['title']} ({ref_movie['year']})")

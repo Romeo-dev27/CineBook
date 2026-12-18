@@ -67,7 +67,7 @@ Sur ordinateur, la sélection reste fixe à gauche pendant que les résultats d�
 ## 🚀 Installation et Lancement
 
 Guide « zéro friction » pour cloner et lancer CineBook sur une machine vierge
-(Windows, macOS ou Linux). **Aucune clé API n'est obligatoire** : les 142 films,
+(Windows, macOS ou Linux). **Aucune clé API n'est obligatoire** : les 1 000 films,
 leurs vecteurs de caractéristiques et le cache des plateformes de streaming sont
 livrés dans le dépôt (`data_pipeline/data/`), et la base SQLite se crée et se
 peuple automatiquement au premier démarrage du backend.
