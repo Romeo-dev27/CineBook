@@ -10,7 +10,7 @@ elif [ -f "requirements.txt" ]; then
   pip install -r requirements.txt
 fi
 
-echo "🎬 Peuplement de la base SQLite avec les 142 films..."
+echo "🎬 Peuplement de la base SQLite avec les 1 000 films..."
 if [ -f "seed_db.py" ]; then
   python seed_db.py
 else

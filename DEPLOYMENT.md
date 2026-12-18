@@ -20,7 +20,7 @@ Ce guide détaille la mise en ligne complète du projet CineBook :
 │        VERCEL (Edge CDN)             │       │         RENDER (Web Service)         │
 │  • Frontend Flutter Web              │──────▶│  • FastAPI Python 3.12 Backend       │
 │  • build/web (HTML5 / CanvasKit)     │       │  • Moteur Cosinus Pondéré (NumPy)    │
-│  • Single Page App (SPA Rewrites)    │       │  • Base SQLite locale (142 films)    │
+│  • Single Page App (SPA Rewrites)    │       │  • Base SQLite locale (1 000 films)    │
 │  • Routing & Caching mondial         │       │  • Auth JWT (compatible Supabase)    │
 └──────────────────────────────────────┘       └──────────────────────────────────────┘
 ```
@@ -66,7 +66,7 @@ Les options ci-dessous servent à créer un **nouveau** service.
 5. Clique sur **"Create Web Service"**.
 6. Une fois le déploiement terminé, teste ton API en ouvrant :
    - `https://<ton-service>.onrender.com/health`, qui doit renvoyer
-     `{"status": "healthy", "database": "connected", "indexed_movies": 142}`
+     `{"status": "healthy", "database": "connected", "indexed_movies": 1000}`
      (production : https://cinebook-backend-plpt.onrender.com/health).
 
 La documentation Swagger (`/docs`) est **désactivée en production** et renvoie 404. Elle reste
@@ -101,7 +101,7 @@ dont la limitation des connexions identifie le client.
 ### Limites de l'offre gratuite de Render
 - Le service se met en veille sans trafic et met du temps à se réveiller.
 - Le disque est éphémère : **comptes, watchlists et films importés sont perdus** à chaque
-  redéploiement ou redémarrage. Les 142 films sont recréés automatiquement.
+  redéploiement ou redémarrage. Les 1 000 films sont recréés automatiquement.
 - L'offre gratuite n'a pas de shell. La création d'un administrateur
   (`python backend/promote_admin.py --email admin@example.com --create`) se fait donc en local ;
   l'espace d'administration se démontre en local.
