@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_dialog.dart';
 import '../widgets/recommendation_card.dart';
+import '../widgets/recommendation_grid.dart';
 import '../widgets/streaming_badges.dart';
 
 part 'detail/movie_detail_header.dart';
@@ -165,31 +166,71 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       ),
       body: movie == null
           ? _buildLoadingOrError(colors)
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildHeader(colors, movie),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: TextStyle(color: colors.ruby, fontSize: 12),
-                    ),
-                    TextButton.icon(
-                      onPressed: _loadDetail,
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('Réessayer'),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  _buildActions(colors, movie),
-                  const SizedBox(height: 24),
-                  _buildSimilarSection(colors),
-                ],
-              ),
+          : Stack(
+              children: [
+                if (movie.backdropUrl != null) _backdrop(colors, movie),
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHeader(colors, movie),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _error!,
+                          style: TextStyle(color: colors.ruby, fontSize: 12),
+                        ),
+                        TextButton.icon(
+                          onPressed: _loadDetail,
+                          icon: const Icon(Icons.refresh, size: 16),
+                          label: const Text('Réessayer'),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      _buildActions(colors, movie),
+                      const SizedBox(height: 24),
+                      _buildSimilarSection(colors),
+                    ],
+                  ),
+                ),
+              ],
             ),
+    );
+  }
+
+  /// Fond cinématographique : l'image du film s'estompe vers la couleur de
+  /// la page pour garder le texte lisible.
+  Widget _backdrop(CineBookColors colors, MovieBrief movie) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 420,
+      child: ExcludeSemantics(
+        child: ShaderMask(
+          shaderCallback: (rect) => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            // Plus discret en thème clair pour garder le texte lisible.
+            colors: [
+              Color(
+                Theme.of(context).brightness == Brightness.dark
+                    ? 0x66FFFFFF
+                    : 0x38FFFFFF,
+              ),
+              const Color(0x00FFFFFF),
+            ],
+          ).createShader(rect),
+          blendMode: BlendMode.dstIn,
+          child: Image.network(
+            movie.backdropUrl!,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+      ),
     );
   }
 
@@ -292,19 +333,42 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             style: TextStyle(color: colors.textMuted, fontSize: 12),
           )
         else
-          ...List.generate(_similar.length, (index) {
-            final item = _similar[index];
-            return RecommendationCard(
-              key: ValueKey('detail-similar-${item.id}'),
-              item: item,
-              rank: index + 1,
-              isWatchlisted: widget.authService.isMovieInWatchlist(item.id),
-              onToggleWatchlist: () => _toggleWatchlist(item.id, item.title),
-              onOpenDetails: () => widget.onOpenDetails(item.toMovieBrief()),
-              onToggleSeed: () => widget.onAddToMix(item.toMovieBrief()),
-            );
-          }),
+          _similarCards(),
       ],
+    );
+  }
+
+  /// Films proches : rail horizontal sur mobile (geste naturel), grille sur
+  /// grand écran (la molette de la souris ne défile pas à l'horizontale).
+  Widget _similarCards() {
+    final cards = List.generate(_similar.length, (index) {
+      final item = _similar[index];
+      return RecommendationCard(
+        key: ValueKey('detail-similar-${item.id}'),
+        item: item,
+        rank: index + 1,
+        isWatchlisted: widget.authService.isMovieInWatchlist(item.id),
+        onToggleWatchlist: () => _toggleWatchlist(item.id, item.title),
+        onOpenDetails: () => widget.onOpenDetails(item.toMovieBrief()),
+        onToggleSeed: () => widget.onAddToMix(item.toMovieBrief()),
+      );
+    });
+    if (MediaQuery.sizeOf(context).width >= 700) {
+      return RecommendationGrid(children: cards);
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < cards.length; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              SizedBox(width: 168, child: cards[i]),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

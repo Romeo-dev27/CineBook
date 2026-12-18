@@ -1,60 +1,6 @@
 part of 'recommendation_card.dart';
 
 extension _RecommendationPanels on RecommendationCard {
-  Widget _explanationPanel(
-    CineBookColors colors,
-    Color scoreColor,
-    bool isCompact,
-  ) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        isCompact ? 14 : 18,
-        14,
-        isCompact ? 14 : 18,
-        16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.surfaceElevated.withValues(alpha: 0.35),
-        border: Border(top: BorderSide(color: colors.border)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'POURQUOI CETTE VIBE ?',
-            style: TextStyle(
-              color: scoreColor,
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.3,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            item.explanation.isNotEmpty
-                ? item.explanation
-                : 'Similarité générale calculée sur les vecteurs de caractéristiques.',
-            style: TextStyle(
-              color: colors.textSecondary,
-              fontSize: 12,
-              height: 1.55,
-            ),
-          ),
-          if (item.subScores.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 14,
-              runSpacing: 12,
-              children: item.subScores.entries
-                  .map((entry) => _buildSubScore(colors, entry))
-                  .toList(),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _genres(CineBookColors colors) {
     return Wrap(
       spacing: 6,
@@ -117,65 +63,23 @@ extension _RecommendationPanels on RecommendationCard {
     );
   }
 
-  Widget _headerRow(
-    CineBookColors colors,
-    Color scoreColor,
-    int matchPercentage,
-  ) {
-    return Wrap(
-      spacing: 7,
-      runSpacing: 7,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: scoreColor.withValues(alpha: 0.1),
-            border: Border.all(color: scoreColor.withValues(alpha: 0.4)),
-            borderRadius: BorderRadius.circular(2),
-          ),
-          child: Text(
-            '$matchPercentage% D’AFFINITÉ',
-            style: TextStyle(
-              color: scoreColor,
-              fontSize: 9,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
-            ),
-          ),
+  Widget _affinityBadge(Color scoreColor, int matchPercentage) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.6),
+        border: Border.all(color: scoreColor.withValues(alpha: 0.9)),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        '$matchPercentage% D’AFFINITÉ',
+        style: TextStyle(
+          color: scoreColor,
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.6,
         ),
-        if (item.isDiscoveryGem) _buildDiscoveryBadge(colors),
-        if (onToggleWatchlist != null || onToggleSeed != null)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (onToggleWatchlist != null)
-                _buildActionButton(
-                  colors,
-                  icon: isWatchlisted ? Icons.bookmark : Icons.bookmark_border,
-                  color: isWatchlisted ? colors.accent : colors.textMuted,
-                  tooltip: isWatchlisted
-                      ? 'Retirer de la watchlist'
-                      : 'Ajouter à la watchlist',
-                  onPressed: onToggleWatchlist!,
-                ),
-              if (onToggleWatchlist != null && onToggleSeed != null)
-                const SizedBox(width: 4),
-              if (onToggleSeed != null)
-                _buildActionButton(
-                  colors,
-                  icon: isSelectedSeed
-                      ? Icons.check_circle
-                      : Icons.playlist_add,
-                  color: isSelectedSeed ? colors.accent : colors.textMuted,
-                  tooltip: isSelectedSeed
-                      ? 'Retirer des films sélectionnés'
-                      : 'Ajouter à la sélection de mixage',
-                  onPressed: onToggleSeed!,
-                ),
-            ],
-          ),
-      ],
+      ),
     );
   }
 
@@ -190,9 +94,8 @@ extension _RecommendationPanels on RecommendationCard {
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: colors.surfaceElevated,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: colors.border),
+        color: Colors.black.withValues(alpha: 0.62),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: IconButton(
         icon: Icon(icon, color: color, size: 17),
@@ -236,7 +139,7 @@ extension _RecommendationPanels on RecommendationCard {
     final color = entry.value >= 0.70 ? colors.emerald : colors.accent;
 
     return SizedBox(
-      width: 126,
+      width: 120,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -278,6 +181,87 @@ extension _RecommendationPanels on RecommendationCard {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Explication repliée : « Pourquoi cette vibe ? » + scores détaillés.
+class _VibeExplanation extends StatefulWidget {
+  final RecommendationCard card;
+  final Color color;
+
+  const _VibeExplanation({required this.card, required this.color});
+
+  @override
+  State<_VibeExplanation> createState() => _VibeExplanationState();
+}
+
+class _VibeExplanationState extends State<_VibeExplanation> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.cineColors;
+    final item = widget.card.item;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'POURQUOI CETTE VIBE ?',
+                    style: TextStyle(
+                      color: widget.color,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                ),
+                Icon(
+                  _open ? Icons.expand_less : Icons.expand_more,
+                  size: 18,
+                  color: colors.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_open)
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.explanation.isNotEmpty
+                      ? item.explanation
+                      : 'Similarité générale calculée sur les vecteurs de caractéristiques.',
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+                if (item.subScores.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: item.subScores.entries
+                        .map((e) => widget.card._buildSubScore(colors, e))
+                        .toList(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

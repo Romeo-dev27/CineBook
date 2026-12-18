@@ -44,10 +44,10 @@ class CineBookColors extends ThemeExtension<CineBookColors> {
   });
 
   static const dark = CineBookColors(
-    background: Color(0xFF101214),
-    surface: Color(0xFF17191C),
-    surfaceElevated: Color(0xFF222529),
-    border: Color(0xFF35393D),
+    background: Color(0xFF0C0B0E),
+    surface: Color(0xFF141216),
+    surfaceElevated: Color(0xFF1F1C22),
+    border: Color(0xFF34303A),
     accent: Color(0xFFD8B36D),
     onAccent: Color(0xFF1B1509),
     gold: Color(0xFFD8B36D),
@@ -60,9 +60,9 @@ class CineBookColors extends ThemeExtension<CineBookColors> {
     lime: Color(0xFFADBD8B),
     orange: Color(0xFFD09870),
     textPrimary: Color(0xFFF2EFE8),
-    textSecondary: Color(0xFFB9B7B0),
-    textMuted: Color(0xFF858781),
-    posterPlaceholder: Color(0xFF2B2F33),
+    textSecondary: Color(0xFFC2BEB6),
+    textMuted: Color(0xFF8F8B86),
+    posterPlaceholder: Color(0xFF26232A),
   );
 
   static const light = CineBookColors(
@@ -70,7 +70,7 @@ class CineBookColors extends ThemeExtension<CineBookColors> {
     surface: Color(0xFFFCFAF5),
     surfaceElevated: Color(0xFFE8E3D9),
     border: Color(0xFFD3CCC0),
-    accent: Color(0xFF8E3038),
+    accent: Color(0xFF8A5F14),
     onAccent: Color(0xFFFFFFFF),
     gold: Color(0xFF986A27),
     goldLight: Color(0xFF744C18),

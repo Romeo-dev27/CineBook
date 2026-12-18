@@ -5,6 +5,10 @@ import 'streaming_badges.dart';
 
 part 'recommendation_card_panels.dart';
 
+/// Carte de recommandation « affiche d'abord » : grande affiche avec rang,
+/// pourcentage d'affinité et signet, puis titre, notes, plateformes et un
+/// bouton « Ajouter au mix ». L'explication détaillée (« Pourquoi cette vibe ? »)
+/// reste disponible, repliée sous la carte.
 class RecommendationCard extends StatelessWidget {
   final RecommendationItem item;
   final int rank;
@@ -35,212 +39,217 @@ class RecommendationCard extends StatelessWidget {
       colors.purple,
     ][(rank - 1) % 3];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 420;
-        final posterWidth = isCompact ? 82.0 : 104.0;
-        final posterHeight = posterWidth * 1.5;
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Material(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(4),
-            child: InkWell(
-              onTap: onOpenDetails,
-              borderRadius: BorderRadius.circular(4),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: colors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      height: 2,
-                      color: scoreColor.withValues(
-                        alpha: item.isDiscoveryGem ? 1 : 0.55,
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.all(isCompact ? 14 : 18),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Column(
-                            children: [
-                              _poster(
-                                context,
-                                colors,
-                                posterWidth,
-                                posterHeight,
-                              ),
-                              if (onToggleSeed != null) ...[
-                                const SizedBox(height: 10),
-                                _seedButton(colors, posterWidth),
-                              ],
-                            ],
-                          ),
-                          SizedBox(width: isCompact ? 13 : 18),
-                          _details(
-                            context,
-                            colors,
-                            scoreColor,
-                            matchPercentage,
-                            isCompact,
-                          ),
-                        ],
-                      ),
-                    ),
-                    _explanationPanel(colors, scoreColor, isCompact),
-                  ],
-                ),
+    return Material(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpenDetails,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: colors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _poster(context, colors, scoreColor, matchPercentage),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: _info(colors),
               ),
-            ),
+              const Spacer(),
+              if (onToggleSeed != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  child: _seedButton(colors),
+                ),
+              _VibeExplanation(card: this, color: scoreColor),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
-  Widget _buildPlaceholder(CineBookColors colors, double width, double height) {
-    return Container(
-      width: width,
-      height: height,
-      color: colors.posterPlaceholder,
-      child: Icon(Icons.movie_outlined, color: colors.textMuted, size: 28),
-    );
+  /// Couleur d'affinité pour les badges posés sur l'affiche : palette sombre
+  /// (lisible sur le dégradé noir) quel que soit le thème.
+  Color get _overlayColor {
+    const dark = CineBookColors.dark;
+    return [dark.accent, dark.cyan, dark.purple][(rank - 1) % 3];
   }
 
-  Widget _details(
-    BuildContext context,
-    CineBookColors colors,
-    Color scoreColor,
-    int matchPercentage,
-    bool isCompact,
-  ) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _headerRow(colors, scoreColor, matchPercentage),
-          const SizedBox(height: 12),
-          Text(
-            item.title,
-            style: TextStyle(
-              fontFamily: AppTheme.displayFont,
-              color: colors.textPrimary,
-              fontSize: isCompact ? 21 : 24,
-              height: 1.12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.3,
-            ),
+  Widget _info(CineBookColors colors) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          item.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: AppTheme.displayFont,
+            color: colors.textPrimary,
+            fontSize: 18,
+            height: 1.15,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 9),
-          _metadata(colors),
-          const SizedBox(height: 11),
-          _genres(colors),
-          if (item.streamingProviders.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            StreamingBadges(
-              providers: item.streamingProviders,
-              logoSize: 20,
-              showHeader: true,
-            ),
-          ],
+        ),
+        const SizedBox(height: 6),
+        _metadata(colors),
+        const SizedBox(height: 8),
+        _genres(colors),
+        if (item.streamingProviders.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          StreamingBadges(
+            providers: item.streamingProviders,
+            logoSize: 18,
+            maxBadges: 2,
+            showHeader: false,
+          ),
         ],
-      ),
-    );
-  }
-
-  Widget _seedButton(CineBookColors colors, double posterWidth) {
-    return SizedBox(
-      width: posterWidth,
-      height: 44,
-      child: OutlinedButton(
-        onPressed: onToggleSeed,
-        style: OutlinedButton.styleFrom(
-          padding: EdgeInsets.zero,
-          side: BorderSide(
-            color: isSelectedSeed ? colors.accent : colors.border,
-          ),
-          backgroundColor: isSelectedSeed
-              ? colors.accent.withValues(alpha: 0.1)
-              : colors.surfaceElevated,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              isSelectedSeed ? Icons.check : Icons.add,
-              size: 13,
-              color: isSelectedSeed ? colors.accent : colors.textSecondary,
-            ),
-            const SizedBox(width: 3),
-            Flexible(
-              child: Text(
-                isSelectedSeed ? 'Retirer du mix' : 'Ajouter au mix',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: isSelectedSeed ? colors.accent : colors.textSecondary,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 
   Widget _poster(
     BuildContext context,
     CineBookColors colors,
-    double posterWidth,
-    double posterHeight,
+    Color scoreColor,
+    int matchPercentage,
   ) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: SizedBox(
-        width: posterWidth,
-        height: posterHeight,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (item.posterUrl != null)
-              Image.network(
-                item.posterUrl!,
-                cacheWidth:
-                    (posterWidth * MediaQuery.devicePixelRatioOf(context))
-                        .round(),
-                fit: BoxFit.cover,
-                semanticLabel: 'Affiche de ${item.title}',
-                errorBuilder: (context, error, stackTrace) =>
-                    _buildPlaceholder(colors, posterWidth, posterHeight),
-              )
-            else
-              _buildPlaceholder(colors, posterWidth, posterHeight),
-            Positioned(
-              top: 0,
-              left: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                color: colors.background.withValues(alpha: 0.9),
-                child: Text(
-                  'N° ${rank.toString().padLeft(2, '0')}',
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                  ),
+    return AspectRatio(
+      aspectRatio: 2 / 3,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (item.posterUrl != null)
+            Image.network(
+              item.posterUrl!,
+              fit: BoxFit.cover,
+              cacheWidth: (300 * MediaQuery.devicePixelRatioOf(context))
+                  .round(),
+              semanticLabel: 'Affiche de ${item.title}',
+              errorBuilder: (context, error, stackTrace) =>
+                  _buildPlaceholder(colors),
+            )
+          else
+            _buildPlaceholder(colors),
+          // Dégradé bas : garde le badge d'affinité lisible sur toute affiche.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 90,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.82),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.72),
+                borderRadius: const BorderRadius.only(
+                  bottomRight: Radius.circular(8),
+                ),
+              ),
+              child: Text(
+                'N° ${rank.toString().padLeft(2, '0')}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+          ),
+          if (onToggleWatchlist != null)
+            Positioned(
+              top: 6,
+              right: 6,
+              child: _buildActionButton(
+                colors,
+                icon: isWatchlisted ? Icons.bookmark : Icons.bookmark_border,
+                // Sur l'affiche (toujours sombre), couleurs fixes lisibles
+                // aussi en thème clair.
+                color: isWatchlisted
+                    ? CineBookColors.dark.accent
+                    : Colors.white,
+                tooltip: isWatchlisted
+                    ? 'Retirer de la watchlist'
+                    : 'Ajouter à la watchlist',
+                onPressed: onToggleWatchlist!,
+              ),
+            ),
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 8,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _affinityBadge(_overlayColor, matchPercentage),
+                if (item.isDiscoveryGem)
+                  _buildDiscoveryBadge(CineBookColors.dark),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlaceholder(CineBookColors colors) {
+    return Container(
+      color: colors.posterPlaceholder,
+      child: Icon(Icons.movie_outlined, color: colors.textMuted, size: 32),
+    );
+  }
+
+  Widget _seedButton(CineBookColors colors) {
+    return SizedBox(
+      height: 38,
+      child: OutlinedButton.icon(
+        onPressed: onToggleSeed,
+        icon: Icon(
+          isSelectedSeed ? Icons.check : Icons.add,
+          size: 14,
+          color: isSelectedSeed ? colors.accent : colors.textSecondary,
+        ),
+        label: Text(
+          isSelectedSeed ? 'Retirer du mix' : 'Ajouter au mix',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: isSelectedSeed ? colors.accent : colors.textSecondary,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          side: BorderSide(
+            color: isSelectedSeed ? colors.accent : colors.border,
+          ),
+          backgroundColor: isSelectedSeed
+              ? colors.accent.withValues(alpha: 0.1)
+              : colors.surfaceElevated,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         ),
       ),
     );

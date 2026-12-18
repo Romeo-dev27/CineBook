@@ -20,8 +20,12 @@ class StreamingBadges extends StatelessWidget {
   Widget build(BuildContext context) {
     if (providers.isEmpty) return const SizedBox.shrink();
     final colors = context.cineColors;
-    final displayProviders = providers.take(maxBadges).toList();
-    final remainingCount = providers.length - displayProviders.length;
+    // Une même plateforme peut arriver sous plusieurs identifiants
+    // (ex. Paramount+ direct et via une chaîne) : on n'affiche qu'un badge.
+    final seen = <String>{};
+    final unique = providers.where((p) => seen.add(p.name)).toList();
+    final displayProviders = unique.take(maxBadges).toList();
+    final remainingCount = unique.length - displayProviders.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

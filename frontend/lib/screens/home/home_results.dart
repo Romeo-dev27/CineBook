@@ -1,34 +1,6 @@
 part of '../home_screen.dart';
 
 extension _HomeResults on _HomeScreenState {
-  Widget _buildResultsPanel() {
-    return Container(
-      key: _resultsKey,
-      decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: _colors.border.withValues(alpha: 0.6)),
-        ),
-      ),
-      padding: const EdgeInsets.fromLTRB(32, 4, 32, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildStreamingFilterBar(),
-          const SizedBox(height: 14),
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _resultsPanelController,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: _buildResultsChildren(),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildResultsSection() {
     return Column(
       key: _resultsKey,
@@ -79,20 +51,22 @@ extension _HomeResults on _HomeScreenState {
         _providerBanner(),
       ],
       const SizedBox(height: 20),
-      ...List.generate(recs.length, (index) {
-        final item = recs[index];
-        final isSeed = _selectedSeeds.any((s) => s.id == item.id);
-        return RecommendationCard(
-          key: ValueKey('recommendation-${item.id}'),
-          item: item,
-          rank: index + 1,
-          isWatchlisted: _authService.isMovieInWatchlist(item.id),
-          onToggleWatchlist: () => _handleToggleWatchlist(item),
-          isSelectedSeed: isSeed,
-          onToggleSeed: () => _toggleSeed(item.toMovieBrief()),
-          onOpenDetails: () => _openMovieDetails(item.toMovieBrief()),
-        );
-      }),
+      RecommendationGrid(
+        children: List.generate(recs.length, (index) {
+          final item = recs[index];
+          final isSeed = _selectedSeeds.any((s) => s.id == item.id);
+          return RecommendationCard(
+            key: ValueKey('recommendation-${item.id}'),
+            item: item,
+            rank: index + 1,
+            isWatchlisted: _authService.isMovieInWatchlist(item.id),
+            onToggleWatchlist: () => _handleToggleWatchlist(item),
+            isSelectedSeed: isSeed,
+            onToggleSeed: () => _toggleSeed(item.toMovieBrief()),
+            onOpenDetails: () => _openMovieDetails(item.toMovieBrief()),
+          );
+        }),
+      ),
     ];
   }
 
