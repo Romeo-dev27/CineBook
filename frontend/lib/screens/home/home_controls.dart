@@ -125,21 +125,49 @@ extension _HomeControls on _HomeScreenState {
   /// Rail d'affiches : toucher une affiche l'ajoute ou la retire de la
   /// sélection. Remplace les anciennes puces de titres, illisibles de loin.
   Widget _quickPickRail() {
-    return SizedBox(
-      height: PosterPickTile.height,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _quickPicks.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, index) {
+    const gap = 12.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final count = _quickPicks.length;
+        // Largeur des affiches : on les agrandit pour remplir la ligne sans
+        // vide à droite (bornée), sinon on garde la taille minimale et le
+        // rail défile horizontalement (petits écrans).
+        final fitted = (constraints.maxWidth - gap * (count - 1)) / count;
+        final tileWidth = fitted.clamp(
+          PosterPickTile.minWidth,
+          PosterPickTile.maxWidth,
+        );
+        final contentWidth = tileWidth * count + gap * (count - 1);
+        PosterPickTile tile(int index) {
           final movie = _quickPicks[index];
           return PosterPickTile(
             movie: movie,
+            width: tileWidth,
             selected: _selectedSeeds.any((seed) => seed.id == movie.id),
             onTap: () => _toggleSeed(movie),
           );
-        },
-      ),
+        }
+
+        return SizedBox(
+          height: PosterPickTile.heightFor(tileWidth),
+          child: contentWidth <= constraints.maxWidth + 0.5
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < count; i++) ...[
+                      if (i > 0) const SizedBox(width: gap),
+                      tile(i),
+                    ],
+                  ],
+                )
+              : ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: count,
+                  separatorBuilder: (_, _) => const SizedBox(width: gap),
+                  itemBuilder: (context, index) => tile(index),
+                ),
+        );
+      },
     );
   }
 

@@ -5,10 +5,13 @@ import '../theme/app_theme.dart';
 /// Affiche cliquable servant à choisir un film de départ.
 /// Sélectionnée : cadre doré et coche ; sans image : titre sur fond neutre.
 class PosterPickTile extends StatelessWidget {
-  static const double width = 104;
-  static const double posterHeight = width * 1.5;
-  static const double height = posterHeight + 52;
+  static const double minWidth = 104;
+  static const double maxWidth = 180;
 
+  /// Hauteur totale (affiche + titre sur deux lignes) pour une largeur donnée.
+  static double heightFor(double width) => width * 1.5 + 52;
+
+  final double width;
   final MovieBrief movie;
   final bool selected;
   final VoidCallback onTap;
@@ -18,6 +21,7 @@ class PosterPickTile extends StatelessWidget {
     required this.movie,
     required this.selected,
     required this.onTap,
+    this.width = minWidth,
   });
 
   @override
@@ -38,7 +42,7 @@ class PosterPickTile extends StatelessWidget {
               AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 width: width,
-                height: posterHeight,
+                height: width * 1.5,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
