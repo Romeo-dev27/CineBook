@@ -35,6 +35,43 @@ def _table(dim: str, counts: Dict[str, int], target: int, total: int) -> List[st
     return lines
 
 
+REQUIRED_FIELDS = ("title", "release_date", "overview", "poster_path", "backdrop_path",
+                   "genres", "original_language", "countries")
+
+# Catégorie éditoriale du seed proposée à partir du genre principal (à relire à la main).
+CATEGORY_BY_GENRE = {
+    "Crime": "crime_noir", "Science Fiction": "sci_fi_futuristic", "Drama": "drama_intimate",
+    "Horror": "horror_disturbing", "Animation": "animation", "Action": "action_kinetic",
+    "Adventure": "action_kinetic", "Romance": "romance_tender", "Fantasy": "dreamlike_surreal",
+    "War": "war_historical", "History": "war_historical", "Western": "war_historical",
+    "Thriller": "thriller_action", "Mystery": "thriller_action", "Comedy": "comedy_quirky",
+    "Family": "comedy_quirky", "Music": "drama_intimate", "Documentary": "existential_contemplative",
+}
+
+
+def missing_fields(movie: Dict[str, Any]) -> List[str]:
+    return [f for f in REQUIRED_FIELDS if not movie.get(f)]
+
+
+def build_seed_candidate(current_seed: List[Dict[str, Any]], selected: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Catalogue candidat au format de data_pipeline/movies_seed.json.
+    Les entrées actuelles sont recopiées À L'IDENTIQUE et dans le même ordre ;
+    les nouveaux films suivent (meilleur score d'abord), avec une catégorie proposée
+    automatiquement (category_auto = true) et sans atmosphere_seeds (facultatif).
+    """
+    current_ids = {m["tmdb_id"] for m in current_seed}
+    new = sorted((m for m in selected if m["id"] not in current_ids), key=lambda m: (-m["score"], m["id"]))
+    out = [dict(m) for m in current_seed]
+    for m in new:
+        out.append({
+            "tmdb_id": m["id"], "title": m["title"], "year": int(m["release_date"][:4]),
+            "category": CATEGORY_BY_GENRE.get(m["cells"]["genre"], "drama_intimate"),
+            "category_auto": True, "atmosphere_seeds": [],
+        })
+    return out
+
+
 def selection_report(result: Dict[str, Any]) -> str:
     selected, excluded, target = result["selected"], result["excluded"], result["target"]
     new = [m for m in selected if not m["existing"]]
@@ -52,6 +89,20 @@ def selection_report(result: Dict[str, Any]) -> str:
     problems = shortfalls(selected, target)
     out += ["## Quotas non atteints", ""]
     out += [f"- {p}" for p in problems] if problems else ["Aucun : tous les minimums sont atteints."]
+    out += ["", "## Pays de production (détail)", "",
+            "Premier pays de production de chaque film (code ISO). La case « other » des quotas regroupe tout ce qui n'est pas listé dans settings.py.", "",
+            "| Pays | Films |", "|---|---:|"]
+    first_countries = Counter((m.get("countries") or ["??"])[0] for m in selected)
+    out += [f"| {c} | {n} |" for c, n in first_countries.most_common()]
+    any_countries = Counter(c for m in selected for c in set(m.get("countries") or []))
+    out += ["", f"Pays présents au moins une fois (coproductions incluses) : **{len(any_countries)}**. "
+            f"Algérie (DZ) : {any_countries.get('DZ', 0)} film(s) en coproduction, {first_countries.get('DZ', 0)} en premier pays.", ""]
+    out += ["## Langues d'origine (détail)", "", "| Langue | Films |", "|---|---:|"]
+    out += [f"| {lang} | {n} |" for lang, n in Counter(m.get("original_language") or "??" for m in selected).most_common()]
+    incomplete = [m for m in selected if m["existing"] and missing_fields(m)]
+    out += ["", "## Films actuels aux données incomplètes (conservés, à compléter à la main)", ""]
+    out += ([f"- {m['id']} — {m.get('title')} : {', '.join(missing_fields(m))}" for m in incomplete]
+            or ["Aucun."])
     out += ["", "## Motifs d'exclusion", "", "| Motif | Films |", "|---|---:|"]
     out += [f"| {reason} | {n} |" for reason, n in reasons.most_common()]
     out += ["", "## Nouveaux films retenus", "",

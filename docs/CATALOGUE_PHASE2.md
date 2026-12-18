@@ -1,6 +1,7 @@
 # Phase 2 — Préparer le catalogue de 1 000 films
 
-> État : **l'outil est écrit et testé avec un TMDb simulé. Aucune collecte réelle n'a encore eu lieu.**
+> État (18/12/2026) : **collecte réelle effectuée.** Catalogue candidat de **1 000 films** (142 actuels + 858 nouveaux), validé.
+> Détails : `data_pipeline/data/catalog_phase2/RAPPORT_SELECTION.md` et `RAPPORT_TECHNIQUE.md`. Rien n'est intégré à la production.
 > Le catalogue de production (142 films), Render et Vercel ne sont pas touchés.
 
 ## 1. Pourquoi cette phase ?
@@ -81,15 +82,19 @@ python -m data_pipeline.catalog_builder all             # ≈ 2 600 requêtes, r
 python -m data_pipeline.catalog_builder validate
 ```
 
+Après la collecte : `selection.json`, `movies_seed.candidate.json` (format de `movies_seed.json`), `run_log.json` (requêtes, durée, erreurs) et `RAPPORT_TECHNIQUE.md` sont aussi produits. Un verrou (`cache/collect.lock`) empêche deux collectes simultanées.
+
 ## 8. Prochaines étapes pour arriver à 1 000 films
 
-1. Collecte réelle sur le PC de Romeo (après son accord explicite).
+1. ~~Collecte réelle~~ : faite le 18/12/2026 (2 356 requêtes, ≈ 18 min, 0 erreur).
 2. Relecture de `RAPPORT_SELECTION.md` ; ajustement éventuel des quotas dans `settings.py`, puis `select` (hors ligne, instantané).
 3. **Phase 3 (non faite, à valider)** : import des ~860 nouveaux films dans une base de test (affiches, couleurs, tags d'ambiance, vecteurs), contrôle des performances, puis décision de mise en production.
 
 ## 9. Limites connues
 
-- La collecte réelle n'a pas été exécutée : les quotas sont des hypothèses. Une case trop pauvre sera listée dans « Quotas non atteints ».
+- Résultat réel : Action (genre principal) 38 pour un minimum de 60, Animation 59 pour 60. Action reste présent dans 239 films comme genre secondaire.
+- Cinéma arabe et algérien quasi absent (1 film en arabe, 0 film algérien) : avec le seuil de 300 votes, TMDb ne propose que 5 films en arabe et presque aucun film algérien. Les inclure demande une décision éditoriale (quota dédié ou seuil abaissé pour ces cinématographies).
+- Les catégories des 858 nouveaux films sont proposées automatiquement à partir du genre (`category_auto: true`) et doivent être relues.
 - Une présélection de 1 800 films pour ≈ 858 places laisse ≈ 2 candidats par place, avant filtres de détails ; si trop de films sont écartés, augmenter `SHORTLIST_SIZE` puis relancer `enrich` (seuls les nouveaux films sont demandés).
 - Le genre principal « le plus rare » est un choix de comptage, pas une classification de TMDb.
 - Les tags d'ambiance, couleurs et vecteurs des nouveaux films ne sont pas générés ici (phase 3).

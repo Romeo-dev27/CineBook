@@ -10,11 +10,13 @@ from .selection import DIMENSIONS, _bounds
 
 REQUIRED_FIELDS = ("id", "title", "release_date", "overview", "poster_path", "backdrop_path",
                    "vote_average", "vote_count", "genres", "original_language", "countries", "cells")
-SECRET_PATTERN = re.compile(r"api_key|Bearer\s|eyJ[A-Za-z0-9_-]{20,}|\b[0-9a-f]{32}\b", re.IGNORECASE)
+# « Bearer » seul ne suffit pas (un synopsis peut parler d'un « ring-bearer ») : il faut un jeton derrière.
+SECRET_PATTERN = re.compile(r"(?i:api_key)|Bearer\s+[A-Za-z0-9._-]{20,}|eyJ[A-Za-z0-9_-]{20,}|\b[0-9a-fA-F]{32}\b")
 
 
 def validate_outputs(selected: List[Dict[str, Any]], providers: Dict[str, Any],
-                     locked_ids: List[int], raw_texts: List[str], target: int = S.TARGET_SIZE) -> Dict[str, List[str]]:
+                     locked_ids: List[int], raw_texts: List[str], target: int = S.TARGET_SIZE,
+                     real_key: str = "") -> Dict[str, List[str]]:
     """Retourne {"errors": [...], "warnings": [...]}. Zéro erreur = fichiers utilisables."""
     errors: List[str] = []
     warnings: List[str] = []
@@ -56,6 +58,8 @@ def validate_outputs(selected: List[Dict[str, Any]], providers: Dict[str, Any],
     if sum(1 for v in providers.values() if not v) > len(providers) * 0.5:
         warnings.append("plus de la moitié des films n'ont aucune plateforme en France")
 
+    if real_key and any(real_key in text for text in raw_texts):
+        errors.append("LA CLÉ TMDB EST PRÉSENTE dans un fichier généré : NE PAS le commiter")
     if any(SECRET_PATTERN.search(text) for text in raw_texts):
         errors.append("un fichier généré ressemble à une clé/jeton API : NE PAS le commiter")
 

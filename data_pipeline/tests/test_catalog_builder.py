@@ -338,3 +338,50 @@ def _discover_item(i, genre_id, rng, votes):
 
 def test_shortlist_default_size_matches_plan():
     assert S.SHORTLIST_SIZE == 1800
+
+
+# ── Ajouts : seed candidat, verrou, journal d'exécution ──────────────────────────
+
+def test_retries_and_statuses_are_counted(monkeypatch):
+    monkeypatch.setattr("data_pipeline.catalog_builder.tmdb_client.time.sleep", lambda s: None)
+    answers = iter([FakeResponse(429, headers={"Retry-After": "0"}), FakeResponse(503), FakeResponse(200, {"ok": 1})])
+
+    class Flaky:
+        def get(self, *a, **k):
+            return next(answers)
+
+    client = TmdbClient(FAKE_KEY, session=Flaky(), delay=0)
+    client.get("/x")
+    assert (client.request_count, client.retry_count) == (3, 2)
+    assert client.status_counts == {"429": 1, "503": 1}
+
+
+def test_seed_candidate_keeps_current_entries_verbatim(world):
+    from data_pipeline.catalog_builder.report import build_seed_candidate
+    current = [{"tmdb_id": m["id"], "title": m["title"], "year": 1999, "category": "crime_noir",
+                "atmosphere_seeds": ["dark"]} for m in world[:10]]
+    result = select_catalog({str(m["id"]): m for m in world}, [m["tmdb_id"] for m in current], target=200)
+    seed = build_seed_candidate(current, result["selected"])
+    assert seed[:10] == current                       # recopiés à l'identique, même ordre
+    assert len(seed) == 200 and len({e["tmdb_id"] for e in seed}) == 200
+    assert all(e["category_auto"] and e["atmosphere_seeds"] == [] for e in seed[10:])
+    assert all(set(e) >= {"tmdb_id", "title", "year", "category"} for e in seed)
+
+
+def test_second_collection_is_refused_while_locked(tmp_path, monkeypatch):
+    from data_pipeline.catalog_builder import __main__ as cli
+    monkeypatch.setattr(cli, "LOCK_FILE", tmp_path / "collect.lock")
+    cli._acquire_lock()
+    with pytest.raises(SystemExit):
+        cli._acquire_lock()
+    (tmp_path / "collect.lock").unlink()
+    cli._acquire_lock()                               # libéré → de nouveau possible
+
+
+def test_secret_check_ignores_ring_bearer_but_catches_tokens_and_the_real_key():
+    from data_pipeline.catalog_builder.validate import SECRET_PATTERN
+    assert not SECRET_PATTERN.search("Frodo, the ring-bearer and his fellowship")
+    assert SECRET_PATTERN.search("Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345")
+    assert SECRET_PATTERN.search(FAKE_KEY)
+    outcome = validate_outputs([], {}, [], ["texte contenant zzz-secret-zzz"], target=0, real_key="zzz-secret-zzz")
+    assert any("CLÉ TMDB" in e for e in outcome["errors"])

@@ -1,0 +1,20 @@
+[
+ {
+  "command": "all",
+  "duration_seconds": 267.4,
+  "non_200_statuses": {},
+  "outcome": "interrompu",
+  "requests": 554,
+  "retries": 0,
+  "started_utc": "2026-12-18T13:12:19+00:00"
+ },
+ {
+  "command": "all",
+  "duration_seconds": 789.2,
+  "non_200_statuses": {},
+  "outcome": "terminé",
+  "requests": 1800,
+  "retries": 0,
+  "started_utc": "2026-12-18T13:16:58+00:00"
+ }
+]

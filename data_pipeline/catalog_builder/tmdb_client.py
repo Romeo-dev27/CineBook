@@ -56,6 +56,8 @@ class TmdbClient:
         else:
             self._params["api_key"] = api_key
         self.request_count = 0
+        self.retry_count = 0          # nouvelles tentatives (429, 5xx, réseau)
+        self.status_counts: Dict[str, int] = {}   # codes non-200 rencontrés (ex. {"429": 3})
 
     @classmethod
     def from_environment(cls) -> "TmdbClient":
@@ -73,16 +75,20 @@ class TmdbClient:
                 )
             except Exception as exc:   # erreur réseau quelle qu'elle soit (requests, délai dépassé…)
                 # On n'inclut PAS str(exc) : il peut contenir l'URL complète avec la clé.
+                self.status_counts["réseau"] = self.status_counts.get("réseau", 0) + 1
                 if attempt == MAX_RETRIES:
                     raise TmdbError(f"Réseau indisponible pour {path} ({type(exc).__name__})") from None
+                self.retry_count += 1
                 time.sleep(2 ** attempt)
                 continue
             status = response.status_code
             if status == 200:
                 return response.json()
+            self.status_counts[str(status)] = self.status_counts.get(str(status), 0) + 1
             if status == 429 or status >= 500:
                 if attempt == MAX_RETRIES:
                     raise TmdbError(f"TMDb a répondu {status} pour {path} après {MAX_RETRIES} essais")
+                self.retry_count += 1
                 time.sleep(float(response.headers.get("Retry-After", 2 ** attempt)))
                 continue
             if status == 401:
