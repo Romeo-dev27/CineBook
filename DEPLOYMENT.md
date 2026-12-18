@@ -159,5 +159,6 @@ Ne déployez pas le dossier `build/web` seul avec la CLI Vercel : il ne contient
 - [ ] Ancienne clé TMDb révoquée (elle figure dans l'historique Git) ; la nouvelle, si utilisée,
       définie comme variable `TMDB_API_KEY` sur Render.
 
-Limite connue : les comptes ne sont pas persistants sur l'offre gratuite de Render (SQLite sur
-disque éphémère).
+Limite connue : tant que `DATABASE_URL` ne désigne pas une base PostgreSQL (Neon), les comptes ne
+sont pas persistants sur l'offre gratuite de Render (SQLite sur disque éphémère). Procédure de
+migration : [docs/MIGRATION_POSTGRESQL_NEON.md](./docs/MIGRATION_POSTGRESQL_NEON.md).

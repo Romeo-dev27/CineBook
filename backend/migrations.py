@@ -8,7 +8,7 @@ Tous les comptes existants sans rôle reçoivent automatiquement le rôle 'USER'
 
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Connection, Engine
-from database import Base, engine as default_engine
+from database import Base, engine as default_engine, startup_lock
 from search_utils import normalize_text
 
 
@@ -51,8 +51,10 @@ def _migrate_movies(target_engine: Engine) -> None:
     existing_cols = {col["name"] for col in inspector.get_columns("movies")}
 
     with target_engine.begin() as conn:
+        # Les ALTER TABLE ci-dessous ne concernent que d'anciennes bases SQLite :
+        # une base PostgreSQL est toujours créée directement avec le schéma complet.
         for column, statement in _MOVIE_COLUMN_MIGRATIONS:
-            if column not in existing_cols:
+            if column not in existing_cols and target_engine.dialect.name == "sqlite":
                 _add_column(conn, statement)
         for statement in _INDEX_MIGRATIONS:
             conn.execute(text(statement))
@@ -69,7 +71,15 @@ def _migrate_movies(target_engine: Engine) -> None:
 
 
 def run_safe_migrations(target_engine: Engine = default_engine) -> None:
-    """Exécute la création de tables manquantes et les migrations de colonnes sûres."""
+    """Exécute la création de tables manquantes et les migrations de colonnes sûres.
+
+    Verrou de démarrage : sous PostgreSQL, deux workers ne le font jamais en même temps.
+    """
+    with startup_lock(target_engine):
+        _run_safe_migrations(target_engine)
+
+
+def _run_safe_migrations(target_engine: Engine) -> None:
     # 1. Créer d'abord toutes les tables inexistantes (ex: viewing_history)
     Base.metadata.create_all(bind=target_engine)
 
@@ -84,7 +94,7 @@ def run_safe_migrations(target_engine: Engine = default_engine) -> None:
 
     with target_engine.begin() as conn:
         for column, statement in _USER_COLUMN_MIGRATIONS:
-            if column not in existing_cols:
+            if column not in existing_cols and target_engine.dialect.name == "sqlite":
                 _add_column(conn, statement)
 
         # 3. Normalisation sûre des lignes existantes (jamais d'élévation automatique vers ADMIN)
@@ -94,7 +104,8 @@ def run_safe_migrations(target_engine: Engine = default_engine) -> None:
                 "WHERE role IS NULL OR TRIM(role) = '' OR role NOT IN ('USER', 'ADMIN')"
             )
         )
-        conn.execute(text("UPDATE users SET is_active = 1 WHERE is_active IS NULL"))
+        # Valeur liée (True) et non « 1 » : PostgreSQL refuse d'écrire un entier dans un booléen.
+        conn.execute(text("UPDATE users SET is_active = :active WHERE is_active IS NULL"), {"active": True})
         conn.execute(text("UPDATE users SET token_version = 0 WHERE token_version IS NULL"))
         conn.execute(text("UPDATE users SET preferred_genres = '[]' WHERE preferred_genres IS NULL"))
         conn.execute(text("UPDATE users SET preferred_moods = '[]' WHERE preferred_moods IS NULL"))

@@ -190,7 +190,8 @@ def test_token_of_deleted_account_cannot_open_the_account_reusing_its_id():
     assert res.status_code == 200
 
     new = _register(_email(), _secret())
-    assert new["user"]["id"] == old["user"]["id"]  # condition de l'attaque
+    if SessionLocal.kw["bind"].dialect.name == "sqlite":  # condition de l'attaque ; PostgreSQL ne réattribue jamais un id
+        assert new["user"]["id"] == old["user"]["id"]
     assert client.get("/api/auth/me", headers=_bearer(old["access_token"])).status_code == 401
     assert client.get("/api/auth/me", headers=_bearer(new["access_token"])).status_code == 200
 

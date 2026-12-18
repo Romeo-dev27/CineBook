@@ -5,10 +5,11 @@ Configure :
 - L'instance FastAPI avec métadonnées complètes
 - Le middleware CORS pour autoriser Flutter Web & Mobile
 - L'inclusion des routeurs REST (/api/movies, /api/recommend)
-- Les endpoints de statut et santé (/ et /health)
+- Les endpoints de statut et santé (/, /health sans base, /health/db diagnostic)
 """
 
 import os
+import secrets
 import sys
 from pathlib import Path
 
@@ -17,7 +18,7 @@ _backend_dir = str(Path(__file__).resolve().parent)
 if _backend_dir not in sys.path:
     sys.path.insert(0, _backend_dir)
 
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -149,15 +150,39 @@ def root():
     }
 
 
-@app.get("/health", tags=["Système"], summary="Vérification de l'état du serveur et de la base")
-def health_check(db: Session = Depends(get_db)):
-    # Vérification de la connectivité SQLite
-    db.execute(text("SELECT 1"))
-    movie_count = db.query(Movie).count()
+@app.get("/health", tags=["Système"], summary="Vérification de l'état du serveur (sans toucher à la base)")
+def health_check():
+    # Volontairement SANS requête SQL : Render appelle cette route en continu, et chaque
+    # requête empêcherait la base Neon de s'endormir (100 h de calcul gratuites par mois).
+    # Pour vérifier la base, voir /health/db.
+    return {"status": "healthy", "database": "not_checked"}
 
+
+@app.get("/health/db", tags=["Système"], summary="Diagnostic de la connexion à la base (protégé)")
+def health_database(request: Request, db: Session = Depends(get_db)):
+    """Interroge réellement la base (réveille Neon). Réservé au diagnostic manuel :
+
+    - si HEALTH_DB_TOKEN est défini, l'en-tête X-Health-Token doit le contenir ;
+    - sinon la route n'existe qu'en développement (404 sur Render), pour qu'un inconnu
+      ne puisse pas consommer les heures de calcul gratuites en l'appelant en boucle.
+    """
+    expected = os.getenv("HEALTH_DB_TOKEN", "")
+    if expected:
+        given = request.headers.get("x-health-token", "")
+        if not secrets.compare_digest(given.encode(), expected.encode()):
+            raise HTTPException(status_code=404, detail="Not Found")
+    elif _IS_PRODUCTION:
+        raise HTTPException(status_code=404, detail="Not Found")
+
+    try:
+        db.execute(text("SELECT 1"))
+        movie_count = db.query(Movie).count()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Base de données injoignable")
     return {
         "status": "healthy",
         "database": "connected",
+        "dialect": engine.dialect.name,
         "indexed_movies": movie_count,
     }
 

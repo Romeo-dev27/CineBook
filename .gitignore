@@ -80,3 +80,6 @@ envs/
 
 # Cache brut de la collecte TMDb (phase 2) : régénérable, non versionné
 data_pipeline/data/catalog_phase2/cache/
+
+# Sauvegardes SQLite créées par backend/migrate_data.py
+backups/

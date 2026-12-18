@@ -3,7 +3,8 @@
 #   pip install -r backend/requirements.txt
 # ou via Conda : conda env create -f backend/environment.yaml
 
-sqlalchemy==2.1.5         # ORM moderne 2.0 pour la base SQLite
+sqlalchemy==2.1.5         # ORM moderne 2.0 (SQLite en local, PostgreSQL en production)
+psycopg[binary]==3.3.10   # Pilote PostgreSQL v3 (Neon) ; inutilisé tant que DATABASE_URL reste SQLite
 pydantic==2.14.1          # Schémas de validation des données
 pytest==9.1.1             # Tests unitaires
 
