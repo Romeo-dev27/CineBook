@@ -96,8 +96,10 @@ def select_catalog(enriched: Dict[str, Dict[str, Any]], locked_ids: List[int],
     locked = set(locked_ids)
     for movie_id in sorted(locked):
         movie = enriched.get(str(movie_id))
-        if movie:
+        if movie and not movie.get("not_found"):
             take(movie, existing=True)
+        elif movie:
+            exclude(movie, "film ACTUEL introuvable sur TMDb (404) : à vérifier à la main")
 
     # Candidats : filtres de qualité + doublons (les meilleurs d'abord, donc on garde le meilleur exemplaire).
     pool: List[Dict[str, Any]] = []
@@ -105,6 +107,9 @@ def select_catalog(enriched: Dict[str, Dict[str, Any]], locked_ids: List[int],
     candidates = sorted((m for k, m in enriched.items() if int(k) not in locked),
                         key=lambda m: (-bayesian_score(m), m["id"]))
     for movie in candidates:
+        if movie.get("not_found"):
+            exclude(movie, "introuvable sur TMDb (erreur 404)")
+            continue
         reason = exclusion_reason(movie)
         key = (normalize_title(movie.get("title") or ""), year_of(movie.get("release_date")) or 0)
         if reason is None and key in seen_titles:

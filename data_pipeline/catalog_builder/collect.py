@@ -9,12 +9,13 @@ collect.py — Étapes 1 et 2 : collecte des candidats puis enrichissement.
 Les deux étapes sont reprenables : tout ce qui est déjà en cache n'est pas redemandé.
 """
 
+import math
 from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from . import settings as S
-from .rules import bayesian_score, decade_label, language_bucket, passes_discover_filters, year_of
+from .rules import bayesian_score, decade_label, language_bucket, passes_discover_filters, primary_genre, year_of
 from .storage import read_json, write_json
-from .tmdb_client import TmdbClient
+from .tmdb_client import TmdbClient, TmdbNotFound
 
 DISCOVER_CACHE = S.CACHE_DIR / "discover_raw.json"
 DETAILS_CACHE = S.CACHE_DIR / "details_raw.json"
@@ -91,26 +92,55 @@ def merge_candidates(cache: Dict[str, Any]) -> Dict[int, Dict[str, Any]]:
     return merged
 
 
-def build_shortlist(candidates: Dict[int, Dict[str, Any]], locked_ids: Iterable[int],
-                    cell_cap: int = 45) -> List[int]:
+def _genre_of(item: Dict[str, Any]) -> str:
+    names = [S.GENRE_NAMES[g] for g in item.get("genre_ids", []) if g in S.GENRE_NAMES]
+    return primary_genre(names) or "unknown"
+
+
+def _genre_budgets(size: int) -> Dict[str, int]:
+    """Répartit la présélection entre genres proportionnellement au milieu de leur quota."""
+    mids = {g: (lo + hi) / 2 for g, (lo, hi) in S.GENRE_QUOTAS.items()}
+    total = sum(mids.values())
+    return {g: math.ceil(size * m / total) for g, m in mids.items()}
+
+
+def build_shortlist(candidates: Dict[int, Dict[str, Any]], locked_ids: Iterable[int]) -> List[int]:
     """
     Présélection avant l'appel « détails » (le plus coûteux en requêtes).
-    On garde les meilleurs films de chaque case (décennie × langue) pour ne pas
-    laisser les films anglophones récents occuper toute la présélection.
+
+    Chaque genre reçoit un budget proportionnel à son quota, pour que les genres
+    minoritaires (western, musique…) aient leurs candidats. Dans un genre, on
+    alterne entre les cases décennie × langue (meilleur de chaque case d'abord),
+    pour ne pas remplir le budget avec des films anglophones récents. Les places
+    laissées vides par un genre pauvre sont données aux meilleurs films restants.
     """
     locked = set(locked_ids)
-    cells: Dict[tuple, List[Dict[str, Any]]] = {}
+    by_genre: Dict[str, Dict[tuple, List[Dict[str, Any]]]] = {}
     for movie_id, item in candidates.items():
         if movie_id in locked or not passes_discover_filters(item):
             continue
         cell = (decade_label(year_of(item["release_date"])), language_bucket(item.get("original_language")))
-        cells.setdefault(cell, []).append(item)
+        by_genre.setdefault(_genre_of(item), {}).setdefault(cell, []).append(item)
+
+    budgets = _genre_budgets(S.SHORTLIST_SIZE - len(locked))
     chosen: List[Dict[str, Any]] = []
-    for items in cells.values():
-        items.sort(key=lambda m: (-bayesian_score(m), m["id"]))
-        chosen.extend(items[:cell_cap])
+    leftovers: List[Dict[str, Any]] = []
+    for genre, cells in by_genre.items():
+        for items in cells.values():
+            items.sort(key=lambda m: (-bayesian_score(m), m["id"]))
+        ordered: List[Dict[str, Any]] = []
+        for rank in range(max(len(items) for items in cells.values())):
+            ordered.extend(items[rank] for _, items in sorted(cells.items()) if rank < len(items))
+        budget = budgets.get(genre, 0)
+        chosen.extend(ordered[:budget])
+        leftovers.extend(ordered[budget:])
+
+    room = S.SHORTLIST_SIZE - len(locked) - len(chosen)
+    if room > 0:
+        leftovers.sort(key=lambda m: (-bayesian_score(m), m["id"]))
+        chosen.extend(leftovers[:room])
     chosen.sort(key=lambda m: (-bayesian_score(m), m["id"]))
-    return sorted(locked) + [m["id"] for m in chosen[:S.SHORTLIST_SIZE]]
+    return sorted(locked) + [m["id"] for m in chosen]
 
 
 def _flatten_details(raw: Dict[str, Any]) -> Dict[str, Any]:
@@ -155,8 +185,12 @@ def enrich(client: TmdbClient, movie_ids: Iterable[int], log: Callable[[str], No
     log(f"Détails : {len(todo)} films à télécharger ({len(cache)} déjà en cache).")
     try:
         for index, movie_id in enumerate(todo, start=1):
-            raw = client.get(f"/movie/{movie_id}", {"append_to_response": "watch/providers", "language": "en-US"})
-            cache[str(movie_id)] = _flatten_details(raw)
+            try:
+                raw = client.get(f"/movie/{movie_id}", {"append_to_response": "watch/providers", "language": "en-US"})
+                cache[str(movie_id)] = _flatten_details(raw)
+            except TmdbNotFound:
+                # Film supprimé ou id erroné : on le note (jamais redemandé) et on continue.
+                cache[str(movie_id)] = {"id": movie_id, "not_found": True}
             if index % 25 == 0:
                 write_json(DETAILS_CACHE, cache)
                 log(f"  {index}/{len(todo)} films enrichis")

@@ -269,3 +269,72 @@ def test_validate_detects_problems_and_secrets():
     joined = " ".join(bad["errors"])
     for expected in ("doublon titre/année", "films actuels absents", "watch_providers", "clé/jeton"):
         assert expected in joined
+
+
+# ── Corrections après revue (404, présélection par genre) ───────────────────────
+
+class SessionWith404(FakeSession):
+    """Comme FakeSession, mais certains films répondent 404."""
+
+    def __init__(self, movies, missing):
+        super().__init__(movies)
+        self.missing = set(missing)
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        if url.rsplit("/", 1)[-1].isdigit() and int(url.rsplit("/", 1)[-1]) in self.missing:
+            self.calls.append((url, dict(params or {}), dict(headers or {})))
+            return FakeResponse(404)
+        return super().get(url, params, headers, timeout)
+
+
+def test_404_in_middle_of_enrich_is_noted_and_collection_continues(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(collect_mod, "DETAILS_CACHE", tmp_path / "details.json")
+    session = SessionWith404(world, missing=[1003])
+    client = TmdbClient(FAKE_KEY, session=session, delay=0)
+    details = enrich(client, [1001, 1002, 1003, 1004, 1005], log=lambda m: None)
+    assert details["1003"] == {"id": 1003, "not_found": True}
+    assert details["1004"]["title"] and details["1005"]["title"]       # les films suivants sont bien collectés
+    calls = len(session.calls)
+    enrich(client, [1001, 1002, 1003, 1004, 1005], log=lambda m: None)  # reprise : le 404 n'est PAS redemandé
+    assert len(session.calls) == calls
+
+
+def test_404_is_listed_in_exclusions_and_a_missing_current_film_is_flagged(world):
+    enriched = {str(m["id"]): m for m in world[:300]}
+    enriched["1005"] = {"id": 1005, "not_found": True}
+    enriched["1006"] = {"id": 1006, "not_found": True}
+    result = select_catalog(enriched, [1000, 1006], target=60)
+    reasons = {e["id"]: e["reason"] for e in result["excluded"]}
+    assert "404" in reasons[1005]
+    assert "ACTUEL" in reasons[1006]
+    ids = {m["id"] for m in result["selected"]}
+    assert 1000 in ids and 1005 not in ids and 1006 not in ids
+
+
+def test_shortlist_is_capped_and_keeps_minority_genres(monkeypatch):
+    monkeypatch.setattr(S, "SHORTLIST_SIZE", 200)
+    rng = random.Random(3)
+    genre_ids = {"Western": 37, "Music": 10402}
+    candidates = {}
+    for i in range(1200):                      # 1 200 drames très bien notés
+        candidates[i] = _discover_item(i, 18, rng, votes=9000)
+    for i in range(1200, 1260):                # seulement 60 westerns/musiques, moins bien notés
+        gid = genre_ids["Western"] if i % 2 else genre_ids["Music"]
+        candidates[i] = _discover_item(i, gid, rng, votes=1500)
+    shortlist = build_shortlist(candidates, locked_ids=[0])
+    assert len(shortlist) <= 200 and len(shortlist) == len(set(shortlist)) and shortlist[0] == 0
+    westerns = [i for i in shortlist if i >= 1200 and i % 2]
+    musicals = [i for i in shortlist if i >= 1200 and i % 2 == 0]
+    # Moins bien notés que les 1 200 drames : sans budget par genre, aucun n'aurait été gardé.
+    assert len(westerns) >= 3 and len(musicals) >= 3
+
+
+def _discover_item(i, genre_id, rng, votes):
+    return {"id": i, "title": f"F{i}", "release_date": f"{rng.choice([1955, 1975, 1995, 2015])}-05-05",
+            "poster_path": "/p.jpg", "vote_average": 7.5, "vote_count": votes + i,
+            "original_language": rng.choice(["en", "fr", "ja"]), "genre_ids": [genre_id],
+            "adult": False, "video": False}
+
+
+def test_shortlist_default_size_matches_plan():
+    assert S.SHORTLIST_SIZE == 1800

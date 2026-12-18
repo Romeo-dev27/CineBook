@@ -30,6 +30,10 @@ class TmdbError(Exception):
     """Erreur TMDb. Le message ne contient jamais la clé ni l'URL complète."""
 
 
+class TmdbNotFound(TmdbError):
+    """Film ou ressource introuvable (404) : à noter, mais pas de quoi arrêter la collecte."""
+
+
 def read_api_key() -> str:
     key = os.environ.get("TMDB_API_KEY", "").strip()
     if not key:
@@ -83,5 +87,7 @@ class TmdbClient:
                 continue
             if status == 401:
                 raise TmdbError("TMDb refuse la clé (401). Vérifie TMDB_API_KEY.")
+            if status == 404:
+                raise TmdbNotFound(f"Introuvable sur TMDb (404) : {path}")
             raise TmdbError(f"TMDb a répondu {status} pour {path}")
         raise TmdbError(f"Échec inattendu pour {path}")  # pragma: no cover

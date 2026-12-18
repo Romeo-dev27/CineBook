@@ -82,7 +82,7 @@ BAYES_PRIOR_MEAN = 6.5
 
 # ── Collecte (limites de requêtes) ──────────────────────────────────────────────
 DISCOVER_PAGES_PER_QUERY = 2          # 2 × 20 films par requête discover
-SHORTLIST_SIZE = 2600                 # nombre max de candidats enrichis (détails)
+SHORTLIST_SIZE = 1800                 # nombre max de candidats enrichis (≈ 2,1 × les ~858 films à ajouter)
 REQUEST_DELAY_SECONDS = 0.28          # ≈ 35 requêtes / 10 s (limite TMDb ≈ 40)
 REQUEST_TIMEOUT_SECONDS = 15
 MAX_RETRIES = 4
