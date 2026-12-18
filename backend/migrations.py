@@ -9,6 +9,7 @@ Tous les comptes existants sans rôle reçoivent automatiquement le rôle 'USER'
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Connection, Engine
 from database import Base, engine as default_engine
+from search_utils import normalize_text
 
 
 # SQLite n'ajoute qu'une colonne par instruction ; les instructions sont écrites en
@@ -26,14 +27,53 @@ _USER_COLUMN_MIGRATIONS = (
 )
 
 
+# Nouveautés de la phase « performance API » : titre normalisé pour la recherche SQL,
+# et index pour le tri / les filtres. « IF NOT EXISTS » rend chaque instruction rejouable.
+_MOVIE_COLUMN_MIGRATIONS = (
+    ("title_search", "ALTER TABLE movies ADD COLUMN title_search VARCHAR(255)"),
+)
+_INDEX_MIGRATIONS = (
+    "CREATE INDEX IF NOT EXISTS ix_movies_vote_average ON movies (vote_average)",
+    "CREATE INDEX IF NOT EXISTS ix_movies_vote_count ON movies (vote_count)",
+    "CREATE INDEX IF NOT EXISTS ix_movies_popularity ON movies (popularity)",
+)
+
+
 def _add_column(conn: Connection, statement: str) -> None:
     conn.execute(text(statement))
+
+
+def _migrate_movies(target_engine: Engine) -> None:
+    """Colonne title_search, remplissage des films qui n'en ont pas, index. Rejouable."""
+    inspector = inspect(target_engine)
+    if "movies" not in inspector.get_table_names():
+        return
+    existing_cols = {col["name"] for col in inspector.get_columns("movies")}
+
+    with target_engine.begin() as conn:
+        for column, statement in _MOVIE_COLUMN_MIGRATIONS:
+            if column not in existing_cols:
+                _add_column(conn, statement)
+        for statement in _INDEX_MIGRATIONS:
+            conn.execute(text(statement))
+
+        # Seuls les films sans titre normalisé sont traités : au 2e démarrage, rien à faire.
+        missing = conn.execute(
+            text("SELECT id, title FROM movies WHERE title_search IS NULL")
+        ).all()
+        for movie_id, title in missing:
+            conn.execute(
+                text("UPDATE movies SET title_search = :s WHERE id = :i"),
+                {"s": normalize_text(title), "i": movie_id},
+            )
 
 
 def run_safe_migrations(target_engine: Engine = default_engine) -> None:
     """Exécute la création de tables manquantes et les migrations de colonnes sûres."""
     # 1. Créer d'abord toutes les tables inexistantes (ex: viewing_history)
     Base.metadata.create_all(bind=target_engine)
+
+    _migrate_movies(target_engine)
 
     # 2. Inspecter la table users existante et ajouter les colonnes manquantes
     inspector = inspect(target_engine)

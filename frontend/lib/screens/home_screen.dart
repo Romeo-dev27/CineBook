@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../widgets/movie_search_bar.dart';
 import '../widgets/poster_pick_tile.dart';
 import '../widgets/reference_card.dart';
+import '../widgets/tmdb_attribution.dart';
 import '../widgets/weight_sliders.dart';
 import '../widgets/recommendation_card.dart';
 import '../widgets/recommendation_grid.dart';

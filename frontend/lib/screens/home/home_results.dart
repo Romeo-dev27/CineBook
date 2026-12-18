@@ -67,6 +67,7 @@ extension _HomeResults on _HomeScreenState {
           );
         }),
       ),
+      const TmdbAttribution(),
     ];
   }
 

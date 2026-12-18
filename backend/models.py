@@ -11,10 +11,11 @@ Schéma :
 
 from datetime import datetime, timezone
 from sqlalchemy import (
-    Column, Integer, String, Float, Text, Boolean, ForeignKey, Table, JSON, DateTime, UniqueConstraint
+    Column, Integer, String, Float, Text, Boolean, ForeignKey, Table, JSON, DateTime, UniqueConstraint, event
 )
 from sqlalchemy.orm import relationship
 from database import Base
+from search_utils import normalize_text
 
 
 # ── Rôles ──────────────────────────────────────────────────────────────────────
@@ -72,14 +73,17 @@ class Movie(Base):
 
     id = Column(Integer, primary_key=True, index=True)  # ID TMDb
     title = Column(String(255), nullable=False, index=True)
+    # Titre sans accents ni majuscules, tenu à jour automatiquement (voir plus bas) :
+    # permet une recherche « amelie » -> « Amélie » faite par SQL et non en Python.
+    title_search = Column(String(255), nullable=True)
     original_title = Column(String(255), nullable=True)
     year = Column(Integer, nullable=False, index=True)
     overview = Column(Text, nullable=True)
     poster_path = Column(String(255), nullable=True)
     backdrop_path = Column(String(255), nullable=True)
-    vote_average = Column(Float, default=0.0)
-    vote_count = Column(Integer, default=0)
-    popularity = Column(Float, default=0.0)
+    vote_average = Column(Float, default=0.0, index=True)
+    vote_count = Column(Integer, default=0, index=True)
+    popularity = Column(Float, default=0.0, index=True)
     pacing = Column(Float, default=0.5)  # 0.0 (lent) à 1.0 (rapide)
 
     # Relations
@@ -103,6 +107,12 @@ class Movie(Base):
 
     def __repr__(self) -> str:
         return f"<Movie(id={self.id}, title='{self.title}', year={self.year})>"
+
+
+@event.listens_for(Movie.title, "set")
+def _keep_title_search_in_sync(target, value, oldvalue, initiator):
+    """À chaque changement de titre (import, seed, admin), recalcule le titre normalisé."""
+    target.title_search = normalize_text(value) if value else None
 
 
 class MovieColorPalette(Base):

@@ -2,9 +2,9 @@
 movies.py — Routes de consultation des films, des genres et des tags
 """
 
-import unicodedata
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -17,17 +17,11 @@ from schemas import (
     AtmosphereTagOut,
     WatchProviderOut,
 )
+from search_utils import normalize_text
 from watch_providers_service import watch_providers_service
 from .serializers import movie_to_brief
 
 router = APIRouter(prefix="/api", tags=["Films & Filtres"])
-
-
-def _strip_accents(text: str) -> str:
-    return "".join(
-        c for c in unicodedata.normalize("NFD", text)
-        if unicodedata.category(c) != "Mn"
-    ).lower().strip()
 
 
 @router.get("/genres", response_model=List[GenreOut], summary="Liste de tous les genres")
@@ -42,59 +36,48 @@ def get_atmosphere_tags(db: Session = Depends(get_db)):
     return db.query(AtmosphereTag).order_by(AtmosphereTag.name).all()
 
 
+# « Départage » final par id : deux films à égalité gardent toujours le même ordre,
+# donc une page de résultats ne chevauche jamais la suivante.
 _SORT_COLUMNS = {
     "title": (Movie.title.asc(), Movie.id.asc()),
-    "year": (Movie.year.desc(), Movie.title.asc()),
-    "rating": (Movie.vote_average.desc(), Movie.vote_count.desc()),
+    "year": (Movie.year.desc(), Movie.title.asc(), Movie.id.asc()),
+    "rating": (Movie.vote_average.desc(), Movie.vote_count.desc(), Movie.id.asc()),
     "popularity": (Movie.popularity.desc(), Movie.id.asc()),
-    "discovery": (Movie.vote_count.asc(), Movie.vote_average.desc()),
+    "discovery": (Movie.vote_count.asc(), Movie.vote_average.desc(), Movie.id.asc()),
 }
 
 
-def _filtered_movies(
-    db: Session,
+def _escape_like(text: str) -> str:
+    """Neutralise % et _ pour que la recherche de titre traite la saisie comme du texte."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _filter_conditions(
     query: Optional[str],
     genre: Optional[str],
     tag: Optional[str],
     provider: Optional[str],
-    sort: Optional[str] = None,
-) -> List[Movie]:
-    q = db.query(Movie)
+) -> list:
+    """Conditions SQL (WHERE) communes à la liste et au compteur : les deux restent cohérents."""
+    conditions = []
 
     if genre:
-        q = q.join(Movie.genres).filter(Genre.name.ilike(f"%{genre}%"))
+        conditions.append(Movie.genres.any(Genre.name.ilike(f"%{genre}%")))
 
     if tag:
-        q = q.join(Movie.atmosphere_tags).filter(AtmosphereTag.name.ilike(f"%{tag}%"))
-
-    q = q.distinct()
-
-    if sort:
-        if sort not in _SORT_COLUMNS:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"Tri invalide : {sort}. Options : {', '.join(_SORT_COLUMNS)}.",
-            )
-        q = q.order_by(*_SORT_COLUMNS[sort])
-    else:
-        q = q.order_by(Movie.id)
-
-    movies = q.all()
+        conditions.append(Movie.atmosphere_tags.any(AtmosphereTag.name.ilike(f"%{tag}%")))
 
     if query:
-        norm_query = _strip_accents(query)
-        movies = [m for m in movies if norm_query in _strip_accents(m.title)]
+        normalized = normalize_text(query)
+        if normalized:
+            conditions.append(Movie.title_search.like(f"%{_escape_like(normalized)}%", escape="\\"))
 
-    if provider and provider.strip() and provider.strip().lower() not in ("tous", "all", "tout"):
-        movies = [m for m in movies if watch_providers_service.movie_matches_provider(m.id, provider)]
+    # Plateformes : lues dans les données locales, puis filtrées par SQL (id IN (...)).
+    provider_ids = watch_providers_service.movie_ids_for_provider(provider)
+    if provider_ids is not None:
+        conditions.append(Movie.id.in_(provider_ids))
 
-    unique: List[Movie] = []
-    seen = set()
-    for movie in movies:
-        if movie.id not in seen:
-            seen.add(movie.id)
-            unique.append(movie)
-    return unique
+    return conditions
 
 
 @router.get("/movies", response_model=List[MovieBriefOut], summary="Recherche et liste des films")
@@ -115,11 +98,26 @@ def get_movies(
     - Tag d'atmosphère
     - Plateforme de streaming
     - Tri optionnel pour la bibliothèque
-    """
-    movies = _filtered_movies(db, query, genre, tag, provider, sort)
-    paginated = movies[skip : skip + limit]
 
-    return [movie_to_brief(movie) for movie in paginated]
+    La pagination est faite par la base (LIMIT / OFFSET) : seuls les films de la page
+    demandée sont lus et envoyés, quelle que soit la taille du catalogue.
+    """
+    if sort is not None and sort != "" and sort not in _SORT_COLUMNS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Tri invalide : {sort}. Options : {', '.join(_SORT_COLUMNS)}.",
+        )
+
+    order = _SORT_COLUMNS[sort] if sort else (Movie.id,)
+    movies = (
+        db.query(Movie)
+        .filter(*_filter_conditions(query, genre, tag, provider))
+        .order_by(*order)
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    return [movie_to_brief(movie) for movie in movies]
 
 
 @router.get("/movies/count", response_model=MovieCountOut, summary="Nombre de films du catalogue")
@@ -130,8 +128,9 @@ def get_movie_count(
     provider: Optional[str] = Query(None, description="Filtre par plateforme de streaming"),
     db: Session = Depends(get_db),
 ):
-    total = db.query(Movie).count()
-    filtered = len(_filtered_movies(db, query, genre, tag, provider))
+    """Compte par SQL (COUNT(*)) : aucun film n'est chargé en mémoire."""
+    total = db.query(func.count(Movie.id)).scalar()
+    filtered = db.query(func.count(Movie.id)).filter(*_filter_conditions(query, genre, tag, provider)).scalar()
     return MovieCountOut(total=total, filtered=filtered)
 
 
