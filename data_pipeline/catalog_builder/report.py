@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 
 from . import settings as S
 from .rules import decade_label, primary_genre
+from .platforms import display_providers
 from .selection import DIMENSIONS, _bounds, shortfalls
 
 DIM_TITLES = {"genre": "Genres (genre principal)", "decade": "Décennies",
@@ -24,6 +25,7 @@ PROVIDER_NAME_SUFFIXES = (" Standard with Ads", " with Ads", " Amazon Channel", 
 
 def production_providers(by_kind: Dict[str, List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
     """
+    (Conservée pour comparaison, non utilisée pour le fichier candidat.)
     Même règle que celle qui a produit backend/data/watch_providers.json :
     abonnement (flatrate) d'abord ; sinon gratuit / avec pub ; noms sans suffixe
     (« with Ads », « Amazon Channel »…) et sans doublon ; Apple TV ajouté depuis
@@ -48,18 +50,37 @@ def production_providers(by_kind: Dict[str, List[Dict[str, Any]]]) -> List[Dict[
     return out
 
 
+def subscription_providers(by_kind: Dict[str, List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    """
+    Règle retenue pour la phase 3 (décision de Romeo, 18/12/2026) : UNIQUEMENT les offres
+    par abonnement (flatrate). Gratuit/pub, location et achat sont ignorés. Noms
+    normalisés (sans « with Ads », « Amazon Channel »…) et sans doublon.
+    """
+    out: List[Dict[str, Any]] = []
+    seen = set()
+    for p in by_kind.get("flatrate") or []:
+        name = p["name"]
+        for suffix in PROVIDER_NAME_SUFFIXES:
+            name = name.replace(suffix, "")
+        if name not in seen:
+            seen.add(name)
+            out.append({"id": p["id"], "name": name, "logo_path": p.get("logo_path")})
+    return out
+
+
 def build_watch_providers(selected: List[Dict[str, Any]],
                           by_kind_cache: Optional[Dict[str, Any]] = None) -> Dict[str, List[Dict[str, Any]]]:
     """
     Même format que backend/data/watch_providers.json : id du film → plateformes (région FR).
     Si les offres par type sont connues (providers_by_kind ou cache « refresh-providers »),
-    on applique la règle de production ; sinon on garde l'ancienne liste (provisoire).
+    on applique les règles de platforms.py (abonnement + gratuit, noms canoniques, jamais
+    Apple TV Store) ; sinon on garde l'ancienne liste (provisoire).
     """
     by_kind_cache = by_kind_cache or {}
     result = {}
     for m in sorted(selected, key=lambda m: m["id"]):
         kinds = by_kind_cache.get(str(m["id"])) or m.get("providers_by_kind")
-        result[str(m["id"])] = production_providers(kinds) if kinds is not None else m.get("providers", [])
+        result[str(m["id"])] = display_providers(kinds) if kinds is not None else m.get("providers", [])
     return result
 
 

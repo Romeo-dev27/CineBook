@@ -89,22 +89,32 @@ rien. Il est contrôlé contre les 142 catégories choisies à la main :
   relève du jugement éditorial (catégories d'ambiance comme `dreamlike_surreal`), qu'aucune règle automatique ne
   peut deviner : les nouvelles catégories restent marquées `category_auto: true`.
 
-## 6. Plateformes en France
+## 6. Plateformes en France (phase 3, 18/12/2026)
 
-- **97 films sur 1 000** n'ont aucune plateforme. Ils sont **conservés**.
-- Ce n'est **pas une panne de l'API** : les 1 800 réponses détaillées ont toutes été reçues (code 200, 0 erreur).
-  Pour ces 97 films, TMDb (source JustWatch) ne recense **aucune offre en France**, ni abonnement, ni location,
-  ni achat. On ne peut pas distinguer davantage une absence réelle d'une donnée JustWatch manquante.
-- **Sans effet sur l'application** : le backend renvoie une liste vide (`get_providers_for_movie` → `[]`, testé dans
-  `backend/tests/test_api_performance.py`) ; le widget Flutter `StreamingBadges` n'affiche rien si la liste est vide ;
-  les recommandations n'utilisent pas les plateformes. La production contient déjà 7 films sans plateforme.
-- **Point à corriger avant intégration** : `backend/data/watch_providers.json` a été construit avec une règle précise
-  (abonnement d'abord, sinon gratuit ou avec pub, plus Apple TV). Le fichier candidat, lui, mélange abonnement,
-  location et achat (Orange VOD, YouTube…), car la collecte n'a pas conservé le type d'offre. Il ne doit donc **pas**
-  remplacer le fichier de production tel quel. La règle de production est maintenant codée (`report.production_providers`)
-  et une commande dédiée récupère les offres par type :
-  `python -m data_pipeline.catalog_builder refresh-providers` (≈ 1 000 requêtes, environ 7 min, reprenable).
-  Elle n'a **pas** été lancée (aucune nouvelle collecte autorisée pour cette étape).
+`refresh-providers` a été exécuté le 18/12/2026 à 14:13 UTC : **1 000 requêtes, 0 nouvelle tentative, 0 erreur, 422 s**.
+Offres brutes (cache `cache/providers_raw.json`, non versionné) par type, avant filtrage :
+
+| Type d'offre | Films concernés | Offres |
+|---|---:|---:|
+| abonnement (flatrate) | 599 | 1 615 |
+| location (rent) | 818 | 6 732 |
+| achat (buy) | 822 | 6 746 |
+| avec pub (ads) | 48 | 56 |
+| gratuit (free) | 27 | 28 |
+
+- **Règles d'affichage validées par Romeo le 18/12/2026** (code : `catalog_builder/platforms.py`) :
+  1. badge « Disponible sur » = abonnement **+ gratuit (avec ou sans pub)** ;
+  2. noms canoniques, un seul badge par service (ex. Paramount Plus, Paramount+ Amazon Channel et Paramount Plus
+     Premium → « Paramount+ ») ;
+  3. « Apple TV » = abonnement Apple TV+ uniquement (ids 350, 2243) ; Apple TV Store (id 2) n'est jamais un badge
+     (garde-fou aussi dans `backend/watch_providers_service.py`) ;
+  4. location et achat **conservés** dans `watch_offers.candidate.json` (toutes les offres, séparées par type,
+     avec leurs ids TMDb d'origine), mais non affichés.
+- Résultat (`watch_providers.candidate.json`) : **614 films sur 1 000** ont au moins un badge (599 par abonnement,
+  15 seulement en gratuit) ; **386** n'en ont aucun et sont conservés. 1 194 badges au total.
+- Les 142 films actuels sont recalculés avec exactement la même logique : 103 ont un badge (contre 135 dans
+  `backend/data/watch_providers.json` du 04/11, dont 125 badges « Apple TV » qui étaient en réalité Apple TV Store).
+- `selection.json`, `exclusions.json` et `movies_seed.candidate.json` sont inchangés (contenu identique).
 
 ## 7. Fichiers (ce dossier)
 
@@ -112,7 +122,8 @@ rien. Il est contrôlé contre les 142 catégories choisies à la main :
 |---|---|---|
 | `selection.json` | 1 000 films : id TMDb, titres, date, genres, langue, pays, affiche, fond, synopsis, notes, cases de quota | oui |
 | `movies_seed.candidate.json` | format de `data_pipeline/movies_seed.json` : 142 entrées actuelles à l'identique, puis 858 nouvelles (`category_auto: true`) | oui |
-| `watch_providers.candidate.json` | format de `backend/data/watch_providers.json` (région FR) ; **provisoire**, voir le § 6 | oui |
+| `watch_providers.candidate.json` | badges « Disponible sur » au format de `backend/data/watch_providers.json` (+ champ `access`), voir le § 6 | oui |
+| `watch_offers.candidate.json` | toutes les offres FR par type (abonnement, gratuit, pub, location, achat), noms canoniques | oui |
 | `exclusions.json` | 800 films écartés et leur motif | oui |
 | `RAPPORT_SELECTION.md` | répartitions, présence réelle des genres, pays et langues en détail, plateformes, catégories, nouveaux films | oui |
 | `run_log.json` | journal des exécutions réseau | oui |

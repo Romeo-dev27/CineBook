@@ -22,6 +22,7 @@ from typing import List, Optional
 from . import settings as S
 from .collect import (DETAILS_CACHE, DISCOVER_CACHE, PROVIDERS_CACHE, build_shortlist, collect_candidates,
                       enrich, merge_candidates, refresh_providers)
+from .platforms import all_offers
 from .report import build_seed_candidate, build_watch_providers, current_catalog_audit, selection_report
 from .selection import select_catalog
 from .storage import read_json, write_json
@@ -34,6 +35,7 @@ PROVIDERS_FILE = S.PHASE_DIR / "watch_providers.candidate.json"
 REPORT_FILE = S.PHASE_DIR / "RAPPORT_SELECTION.md"
 AUDIT_FILE = S.PHASE_DIR / "AUDIT_CATALOGUE_ACTUEL.md"
 RUN_LOG_FILE = S.PHASE_DIR / "run_log.json"       # une entrée par exécution réseau (requêtes, durée, erreurs)
+OFFERS_FILE = S.PHASE_DIR / "watch_offers.candidate.json"   # toutes les offres FR, séparées par type
 SEED_CANDIDATE_FILE = S.PHASE_DIR / "movies_seed.candidate.json"   # même format que movies_seed.json
 LOCK_FILE = S.CACHE_DIR / "collect.lock"           # empêche deux collectes simultanées
 
@@ -110,7 +112,8 @@ def cmd_select() -> None:
     providers = build_watch_providers([enriched[str(m["id"])] | {"id": m["id"]} for m in selected], by_kind_cache)
     typed = sum(1 for m in selected if str(m["id"]) in by_kind_cache or "providers_by_kind" in enriched[str(m["id"])])
     if typed == len(selected):
-        rule = "règle de production (abonnement, sinon gratuit/pub, plus Apple TV) pour les 1 000 films."
+        rule = ("abonnement + gratuit (avec ou sans pub), noms canoniques sans doublon, Apple TV = Apple TV+ "
+                "uniquement ; location et achat conservés dans watch_offers.candidate.json mais non affichés.")
     else:
         rule = (f"PROVISOIRE pour {len(selected) - typed} films : abonnement, location et achat sont mélangés "
                 "(types d'offre non conservés lors de la collecte). Lancer « refresh-providers » avant intégration.")
@@ -120,6 +123,9 @@ def cmd_select() -> None:
     write_json(SELECTION_FILE, selected)
     write_json(EXCLUSIONS_FILE, result["excluded"])
     write_json(PROVIDERS_FILE, providers)
+    if by_kind_cache:
+        write_json(OFFERS_FILE, {str(m["id"]): all_offers(by_kind_cache[str(m["id"])])
+                                 for m in selected if str(m["id"]) in by_kind_cache})
     REPORT_FILE.write_text(selection_report(result, providers, rule), encoding="utf-8")
     write_seed_candidate(selected)
     print(f"{len(selected)} films sélectionnés, {len(result['excluded'])} exclus. Rapport : {REPORT_FILE}")
@@ -139,7 +145,7 @@ def cmd_validate() -> bool:
     providers = read_json(PROVIDERS_FILE)
     if selected is None or providers is None:
         raise SystemExit("Fichiers absents : lance d'abord « select ».")
-    files = (SELECTION_FILE, PROVIDERS_FILE, EXCLUSIONS_FILE, REPORT_FILE, SEED_CANDIDATE_FILE, RUN_LOG_FILE)
+    files = (SELECTION_FILE, PROVIDERS_FILE, OFFERS_FILE, EXCLUSIONS_FILE, REPORT_FILE, SEED_CANDIDATE_FILE, RUN_LOG_FILE)
     texts = [p.read_text(encoding="utf-8") for p in files if p.exists()]
     # La vraie clé (si présente dans l'environnement) est cherchée telle quelle, sans jamais être affichée.
     outcome = validate_outputs(selected, providers, _locked_ids(), texts,

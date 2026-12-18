@@ -20,6 +20,10 @@ LOCAL_DATA_DIR = Path(__file__).resolve().parent / "data"
 ROOT_DATA_DIR = ROOT_DIR / "data_pipeline" / "data"
 
 DEFAULT_COUNTRY = "FR"
+# Boutiques de location/achat qui ne sont PAS une disponibilité (décision du 18/12/2026) :
+# « Apple TV » désigne uniquement l'abonnement Apple TV+ ; Apple TV Store (id TMDb 2)
+# n'est jamais affiché comme badge ni retenu par le filtre « Apple TV ».
+STORE_ONLY_PROVIDER_IDS = {2}
 PROVIDER_NAME_SUFFIXES = (
     " Standard with Ads",
     " with Ads",
@@ -74,7 +78,9 @@ class WatchProvidersService:
             if data is None:
                 continue
             for mid_str, providers in data.items():
-                self._cache.setdefault(mid_str, {})[DEFAULT_COUNTRY] = providers
+                self._cache.setdefault(mid_str, {})[DEFAULT_COUNTRY] = [
+                    p for p in providers if p.get("id") not in STORE_ONLY_PROVIDER_IDS
+                ]
             return
 
     def get_providers_for_movie(self, movie_id: int, country: str = DEFAULT_COUNTRY) -> List[Dict[str, Any]]:

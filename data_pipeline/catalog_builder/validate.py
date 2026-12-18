@@ -71,6 +71,11 @@ def validate_outputs(selected: List[Dict[str, Any]], providers: Dict[str, Any],
         for entry in entries:
             if not {"id", "name", "logo_path"} <= set(entry):
                 errors.append(f"watch_providers {movie_id} : entrée mal formée {entry}")
+        names = [e.get("name") for e in entries]
+        if len(names) != len(set(names)):
+            errors.append(f"watch_providers {movie_id} : plateforme en double {names}")
+        if any(e.get("id") == 2 or e.get("name") == "Apple TV Store" for e in entries):
+            errors.append(f"watch_providers {movie_id} : Apple TV Store (location/achat) affiché comme disponibilité")
     if sum(1 for v in providers.values() if not v) > len(providers) * 0.5:
         warnings.append("plus de la moitié des films n'ont aucune plateforme en France")
 
