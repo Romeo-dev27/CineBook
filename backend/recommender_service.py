@@ -4,15 +4,24 @@ recommender_service.py — Service de calcul des recommandations connecté à la
 Charge les vecteurs précalculés depuis la table movie_vectors,
 exécute le calcul de Similarité Cosinus Pondérée et applique le modificateur
 de découverte.
+
+Le calcul est « vectorisé » : tous les films candidats sont comparés au profil de référence
+en une seule opération numpy (un tableau par type de vecteur), au lieu d'une boucle Python
+film par film. Ce calcul rapide sert à présélectionner les meilleurs candidats ; leurs scores
+définitifs sont ensuite recalculés avec les fonctions d'origine de scoring.py, car numpy peut
+différer d'un millionième de milliardième sur une somme, ce qui suffirait à changer un « 75 % »
+affiché en « 74 % ». Résultat : strictement les mêmes scores, textes et classement qu'avant
+(voir tests/test_api_performance.py). Seuls les films renvoyés (top_n) sont chargés en entier.
 """
 
 from typing import Any, Dict, List, Optional
 
 import numpy as np
+from sqlalchemy import select
 from sqlalchemy.orm import Query, Session
 
 import scoring
-from models import Movie
+from models import Movie, MovieVector
 from scoring import InvalidRecommendationWeightsError
 from watch_providers_service import watch_providers_service
 
@@ -51,10 +60,45 @@ def _centroid(movies: List[Movie]) -> Dict[str, Any]:
     return mean
 
 
-def _matches_provider(movie_id: int, provider: Optional[str]) -> bool:
+def _matches_provider_legacy(movie_id: int, provider: Optional[str]) -> bool:
+    """Ancien filtre film par film : conservé pour comparer, dans les tests, avec le filtre par ensemble."""
     if not provider or not provider.strip() or provider.strip().lower() in _NO_PROVIDER_FILTER:
         return True
     return watch_providers_service.movie_matches_provider(movie_id, provider)
+
+
+def _cosine_to_reference(matrix: np.ndarray, reference: np.ndarray) -> np.ndarray:
+    """Similarité cosinus de chaque ligne de `matrix` avec `reference` (0.0 si un vecteur est nul)."""
+    reference_norm = np.linalg.norm(reference)
+    norms = np.linalg.norm(matrix, axis=1)
+    sims = np.zeros(len(matrix))
+    if reference_norm == 0:
+        return sims
+    valid = norms != 0
+    sims[valid] = (matrix[valid] @ reference) / (norms[valid] * reference_norm)
+    return sims
+
+
+def _load_candidate_rows(db: Session, excluded: set, provider_ids: Optional[set]) -> list:
+    """Vecteurs de tous les films candidats, en une requête légère (pas d'objets Movie complets)."""
+    statement = (
+        select(
+            MovieVector.movie_id,
+            MovieVector.genre_vec,
+            MovieVector.atmosphere_vec,
+            MovieVector.visual_vec,
+            MovieVector.era_scalar,
+            MovieVector.pacing_scalar,
+            Movie.vote_count,
+        )
+        .join(Movie, Movie.id == MovieVector.movie_id)
+        .where(~MovieVector.movie_id.in_(excluded))
+        .order_by(MovieVector.movie_id)  # ordre stable : départage les égalités de score
+    )
+    rows = db.execute(statement).all()
+    if provider_ids is not None:
+        rows = [row for row in rows if row.movie_id in provider_ids]
+    return rows
 
 
 def _explain(sub_scores, references: List[Movie], candidate_tags: List[str]) -> str:
@@ -72,7 +116,7 @@ def _explain(sub_scores, references: List[Movie], candidate_tags: List[str]) -> 
     return explanation or "Proximité calculée sur l’ambiance, le style visuel et le rythme."
 
 
-def _result(candidate: Movie, sims, base: float, factor: float, explanation: str) -> Dict[str, Any]:
+def _result(candidate: Movie, sims: Dict[str, float], base: float, factor: float, explanation: str) -> Dict[str, Any]:
     return {
         "id": candidate.id,
         "title": candidate.title,
@@ -119,23 +163,67 @@ class DatabaseRecommenderService:
         centroid = _centroid(references)
         merged, total = scoring.merged_weights(weights)
         excluded = set(targets) | set(exclude_ids or [])
-        candidates = _movies_with_vectors(db).filter(~Movie.id.in_(excluded)).all()
+
+        provider_ids = None
+        if provider and provider.strip().lower() not in _NO_PROVIDER_FILTER:
+            provider_ids = watch_providers_service.movie_ids_for_provider(provider)
+
+        rows = _load_candidate_rows(db, excluded, provider_ids)
+        if not rows:
+            return []
+
+        # Un tableau (films x dimensions) par type de vecteur, comparé d'un coup au profil moyen.
+        sims = {
+            "genre": _cosine_to_reference(np.array([r.genre_vec for r in rows], dtype=float), np.array(centroid["genre"])),
+            "atmosphere": _cosine_to_reference(np.array([r.atmosphere_vec for r in rows], dtype=float), np.array(centroid["atmosphere"])),
+            "visual": _cosine_to_reference(np.array([r.visual_vec for r in rows], dtype=float), np.array(centroid["visual"])),
+            "era": np.maximum(0.0, 1.0 - np.abs(centroid["era"] - np.array([r.era_scalar for r in rows], dtype=float))),
+            "pacing": np.maximum(0.0, 1.0 - np.abs(centroid["pacing"] - np.array([r.pacing_scalar for r in rows], dtype=float))),
+        }
+
+        # Moyenne pondérée : mêmes termes, dans le même ordre que scoring.weighted_similarity.
+        base = 0
+        for part in ("genre", "atmosphere", "visual", "era", "pacing"):
+            base = base + merged[part] * sims[part]
+        base = base / total
+
+        factors = [scoring.discovery_factor(r.vote_count, discovery_slider) for r in rows]
+        approx = [min(1.0, b * f) for b, f in zip(base.tolist(), factors)]
+
+        # Présélection : les films dont le score approché est proche de celui du top_n.
+        # La marge (0,001) est des millions de fois plus grande que l'écart d'arrondi de numpy
+        # (de l'ordre de 1e-16) : aucun film du vrai top_n ne peut être écarté.
+        ranked = sorted(approx, reverse=True)
+        cutoff = ranked[top_n - 1] - 0.001 if 0 < top_n <= len(ranked) else None
+        shortlist = [i for i, value in enumerate(approx) if cutoff is None or value >= cutoff]
+
+        # Calcul final EXACT, avec les fonctions d'origine de scoring.py, sur la présélection
+        # seulement : les scores, explications et l'ordre rendus sont ceux de l'ancienne boucle.
+        scored = []
+        for i in shortlist:
+            row = rows[i]
+            profile = {"genre": row.genre_vec, "atmosphere": row.atmosphere_vec, "visual": row.visual_vec,
+                       "era": row.era_scalar, "pacing": row.pacing_scalar}
+            sims = scoring.similarities(centroid, profile)
+            exact_base = scoring.weighted_similarity(sims, merged, total)
+            exact_score = round(min(1.0, exact_base * factors[i]), 4)
+            scored.append((exact_score, i, sims, exact_base))
+
+        # tri décroissant ; à égalité, l'ordre (id croissant) est conservé (tri stable)
+        scored.sort(key=lambda item: item[0], reverse=True)
+        scored = scored[:top_n]
+
+        loaded = {m.id: m for m in db.query(Movie).filter(Movie.id.in_([rows[i].movie_id for _, i, _, _ in scored])).all()}
 
         results = []
-        for candidate in candidates:
-            if not candidate.feature_vector or not _matches_provider(candidate.id, provider):
-                continue
-            sims = scoring.similarities(centroid, _profile(candidate))
-            base = scoring.weighted_similarity(sims, merged, total)
-            factor = scoring.discovery_factor(candidate.vote_count, discovery_slider)
+        for _, i, sims, exact_base in scored:
+            candidate = loaded[rows[i].movie_id]
             tags = [t.name for t in candidate.atmosphere_tags]
             explanation = _explain(scoring.labelled_scores(sims), references, tags)
-            if factor > 1.05 and discovery_slider > 0.2:
+            if factors[i] > 1.05 and discovery_slider > 0.2:
                 explanation += " • Pépite méconnue mise en avant"
-            results.append(_result(candidate, sims, base, factor, explanation))
-
-        results.sort(key=lambda item: item["score"], reverse=True)
-        return results[:top_n]
+            results.append(_result(candidate, sims, exact_base, factors[i], explanation))
+        return results
 
 
 recommender_service = DatabaseRecommenderService()

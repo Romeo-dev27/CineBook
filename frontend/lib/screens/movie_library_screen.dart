@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/library_movie_card.dart';
+import '../widgets/tmdb_attribution.dart';
 
 part 'library/library_filters.dart';
 
@@ -292,7 +293,11 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
               },
             ),
           ),
-        SliverToBoxAdapter(child: Column(children: _buildPagination(colors))),
+        SliverToBoxAdapter(
+          child: Column(
+            children: [..._buildPagination(colors), const TmdbAttribution()],
+          ),
+        ),
       ],
     );
   }

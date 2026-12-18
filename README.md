@@ -104,9 +104,9 @@ copy .env.example .env
 cp .env.example .env
 ```
 
-- `TMDB_API_KEY` : **optionnelle** — rafraîchissement live des plateformes de
-  streaming (clé gratuite sur https://www.themoviedb.org/settings/api).
-  Sans elle, le cache local fourni dans le dépôt est utilisé. Elle n'est
+- `TMDB_API_KEY` : **optionnelle** (clé gratuite sur https://www.themoviedb.org/settings/api).
+  L'API ne contacte jamais TMDB quand un utilisateur consulte les films : les plateformes
+  de streaming sont lues dans le fichier local fourni dans le dépôt. La clé n'est
   nécessaire que pour importer un film depuis l'espace admin ou pour relancer
   `python -m data_pipeline.fetch_movies`.
 - `JWT_SECRET` : **optionnel en local** (une clé temporaire est générée s'il est absent),
@@ -188,7 +188,7 @@ flutter test
 `flutter analyze` ne doit signaler aucun problème. Les tests Flutter ne sont pas lancés par
 GitHub Actions.
 
-Derniers résultats vérifiés en local : **101 tests backend** et **139 tests Flutter** réussis.
+Derniers résultats vérifiés en local : **143 tests backend** et **140 tests Flutter** réussis.
 
 ---
 
@@ -198,3 +198,11 @@ Derniers résultats vérifiés en local : **101 tests backend** et **139 tests F
 - **Sélection multiple (Multi-seed Vibe Builder) :** Combine plusieurs films pour moyenner et mixer leurs ambiances esthétiques.
 - **Extraction de palettes visuelles :** Analyse des couleurs dominantes pour identifier des œuvres aux harmonies similaires.
 - **Documentation API interactive :** Accessible en local via Swagger UI (`/docs`), désactivée en production.
+
+---
+
+## 🎞️ Crédits et attribution
+
+Les données des films (titres, résumés, affiches, visuels, plateformes de streaming) proviennent de
+[TMDB](https://www.themoviedb.org/). **Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.**
+La même mention est affichée dans l'application, en bas de la page des recommandations et de la bibliothèque.
