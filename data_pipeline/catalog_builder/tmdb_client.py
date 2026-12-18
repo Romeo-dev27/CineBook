@@ -15,11 +15,15 @@ import os
 import time
 from typing import Any, Dict, Optional
 
-import requests
-
 from .settings import MAX_RETRIES, REQUEST_DELAY_SECONDS, REQUEST_TIMEOUT_SECONDS
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
+
+
+def _default_session() -> Any:
+    """`requests` n'est importé qu'ici : les tests et le CI n'en ont pas besoin."""
+    import requests
+    return requests.Session()
 
 
 class TmdbError(Exception):
@@ -38,7 +42,7 @@ def read_api_key() -> str:
 
 class TmdbClient:
     def __init__(self, api_key: str, session: Optional[Any] = None, delay: float = REQUEST_DELAY_SECONDS):
-        self._session = session or requests.Session()
+        self._session = session or _default_session()
         self._delay = delay
         self._headers = {"Accept": "application/json", "User-Agent": "cinebook-catalog-builder/1.0"}
         self._params: Dict[str, Any] = {}
@@ -63,7 +67,7 @@ class TmdbClient:
                     f"{TMDB_BASE_URL}{path}", params=query, headers=self._headers,
                     timeout=REQUEST_TIMEOUT_SECONDS,
                 )
-            except requests.RequestException as exc:
+            except Exception as exc:   # erreur réseau quelle qu'elle soit (requests, délai dépassé…)
                 # On n'inclut PAS str(exc) : il peut contenir l'URL complète avec la clé.
                 if attempt == MAX_RETRIES:
                     raise TmdbError(f"Réseau indisponible pour {path} ({type(exc).__name__})") from None

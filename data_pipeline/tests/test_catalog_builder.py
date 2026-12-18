@@ -112,8 +112,7 @@ def test_v3_key_sent_as_param_and_v4_token_as_header():
 def test_errors_never_contain_the_key():
     class Broken:
         def get(self, *a, **k):
-            import requests
-            raise requests.ConnectionError(f"https://x/3/y?api_key={FAKE_KEY}")
+            raise ConnectionError(f"https://x/3/y?api_key={FAKE_KEY}")
 
     with pytest.raises(TmdbError) as exc:
         TmdbClient(FAKE_KEY, session=Broken(), delay=0).get("/movie/1")
