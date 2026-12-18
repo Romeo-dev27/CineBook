@@ -1,5 +1,5 @@
 """
-recommender_service.py — Service de calcul des recommandations connecté à la base SQLite
+recommender_service.py — Service de calcul des recommandations connecté à la base de données (SQLite ou PostgreSQL)
 
 Charge les vecteurs précalculés depuis la table movie_vectors,
 exécute le calcul de Similarité Cosinus Pondérée et applique le modificateur
@@ -138,7 +138,7 @@ def _result(candidate: Movie, sims: Dict[str, float], base: float, factor: float
 
 
 class DatabaseRecommenderService:
-    """Service de recommandation opérant directement sur la base de données SQLite."""
+    """Service de recommandation opérant directement sur la base de données configurée (SQLite ou PostgreSQL)."""
 
     compute_discovery_factor = staticmethod(scoring.discovery_factor)
 
