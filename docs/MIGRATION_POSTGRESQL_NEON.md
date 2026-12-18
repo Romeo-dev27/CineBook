@@ -42,22 +42,35 @@ suffit, et les comptes se recréent par l'inscription.
 Dans Render → service → Environment : ajouter `DATABASE_URL` = adresse **pooled**, puis redéployer
 manuellement. Facultatif : `HEALTH_DB_TOKEN` (valeur aléatoire) pour utiliser `/health/db`.
 
-Contrôles : `/health` répond sans toucher à la base ; `/health/db` (en-tête `X-Health-Token`) montre
-`"database": "connected"` et 1 000 films ; inscription, connexion, favori, redémarrage manuel du service,
+Contrôles : `/health` répond sans toucher à la base (`"database": "not_checked"`) ; `/health/db` (en-tête
+`X-Health-Token`, jeton défini par `HEALTH_DB_TOKEN`) montre `"database": "connected"` et 1 000 films ; inscription, connexion, favori, redémarrage manuel du service,
 reconnexion.
 
 ## 4. Retour arrière
 
-- **Rien de nouveau créé depuis la bascule** : supprimer `DATABASE_URL` sur Render et redéployer (retour à SQLite).
-- **Des comptes ont été créés depuis** : les exporter avant de revenir en arrière :
-  ```bash
-  export DATABASE_URL='postgresql://...direct...'
-  python backend/migrate_data.py export --output cinebook_retour.db
-  ```
-  Le fichier est une base SQLite complète (catalogue + toutes les données utilisateur, anciennes et nouvelles),
-  vérifiée ligne par ligne. Il ne remplace jamais un fichier existant. Pour l'utiliser en local : le copier
-  en `cinebook.db` à la racine et retirer `DATABASE_URL`.
-- La sauvegarde `backups/…` reste l'état exact de la base avant migration.
+⚠️ **Le disque d'un service Render Free est éphémère.** Il repart vide à chaque redémarrage ou
+redéploiement, et les fichiers `*.db` ne sont pas dans Git. **Supprimer `DATABASE_URL` ne suffit donc
+pas** : l'application redémarre sur une SQLite neuve, avec les 1 000 films reconstruits par le seed mais
+**sans aucun des comptes** qui étaient dans PostgreSQL, et elle les perd de nouveau au redémarrage suivant.
+Ce n'est pas un retour arrière, seulement un retour à la situation d'origine, sans les données.
+
+Procédure complète, dans cet ordre :
+
+1. **Exporter PostgreSQL d'abord** (tant que `DATABASE_URL` est encore active) :
+   ```bash
+   export DATABASE_URL='postgresql://...adresse DIRECTE...'
+   python backend/migrate_data.py export --output cinebook_retour.db
+   ```
+   Le fichier est une base SQLite complète (catalogue + données utilisateur anciennes et nouvelles), vérifiée
+   ligne par ligne. Il ne remplace jamais un fichier existant.
+2. **Mettre ce fichier à l'abri sur un stockage persistant** (ton PC, un disque externe, un stockage cloud
+   à toi). Ne le laisse pas sur Render : il disparaîtrait. Garde aussi la sauvegarde `backups/…` faite avant
+   la migration. Ne rien supprimer côté Neon tant que ces fichiers ne sont pas contrôlés.
+3. **Seulement ensuite**, reconfigurer l'application : retirer `DATABASE_URL` sur Render et redéployer à la
+   main. Elle repart sur une SQLite vide de comptes (catalogue reconstruit par le seed).
+4. Pour retrouver les comptes **en local**, copier `cinebook_retour.db` en `cinebook.db` à la racine du dépôt
+   et ne pas définir `DATABASE_URL`. Pour les retrouver **en production**, il faudrait un stockage persistant
+   pour SQLite, que l'offre gratuite de Render n'offre pas : la solution durable reste PostgreSQL.
 
 ## 5. À savoir sur Neon Free
 

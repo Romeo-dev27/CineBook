@@ -66,8 +66,17 @@ Les options ci-dessous servent à créer un **nouveau** service.
 5. Clique sur **"Create Web Service"**.
 6. Une fois le déploiement terminé, teste ton API en ouvrant :
    - `https://<ton-service>.onrender.com/health`, qui doit renvoyer
-     `{"status": "healthy", "database": "connected", "indexed_movies": 1000}`
+     `{"status": "healthy", "database": "not_checked"}`
      (production : https://cinebook-backend-plpt.onrender.com/health).
+     Cette route **ne fait aucune requête SQL** : elle prouve seulement que le serveur répond. C'est
+     voulu, car Render l'appelle en continu et chaque requête garderait une base Neon éveillée
+     (offre gratuite limitée à 100 h de calcul par mois). Le frontend ne lit que `status`.
+   - `https://<ton-service>.onrender.com/health/db` : diagnostic qui interroge **réellement** la base
+     (`{"status": "healthy", "database": "connected", "dialect": "...", "indexed_movies": 1000}`).
+     Il est protégé : définis la variable `HEALTH_DB_TOKEN` sur Render (valeur aléatoire longue) et
+     envoie-la dans l'en-tête `X-Health-Token`. Sans `HEALTH_DB_TOKEN`, la route renvoie 404 en
+     production ; avec un jeton absent ou faux, elle renvoie aussi 404. Réponse 503 si la base est
+     injoignable. À utiliser à la main, jamais comme « Health Check Path » de Render.
 
 La documentation Swagger (`/docs`) est **désactivée en production** et renvoie 404. Elle reste
 disponible en local.
