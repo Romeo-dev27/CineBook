@@ -1,6 +1,7 @@
 """validate.py — Contrôles de cohérence des fichiers générés (aucun appel réseau)."""
 
 import re
+from datetime import date
 from collections import Counter
 from typing import Any, Dict, List
 
@@ -40,6 +41,21 @@ def validate_outputs(selected: List[Dict[str, Any]], providers: Dict[str, Any],
         absent = [f for f in REQUIRED_FIELDS if not movie.get(f)]
         if absent and not movie.get("existing"):
             errors.append(f"film {movie.get('id')} : champs manquants {absent}")
+
+    today = date.today().isoformat()
+    for movie in selected:
+        mid = movie.get("id")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", movie.get("release_date") or "") or movie["release_date"] > today:
+            errors.append(f"film {mid} : date de sortie invalide ou future")
+        if not re.fullmatch(r"[a-z]{2}", movie.get("original_language") or ""):
+            errors.append(f"film {mid} : code langue invalide")
+        if any(not re.fullmatch(r"[A-Z]{2}", c) for c in movie.get("countries") or []):
+            errors.append(f"film {mid} : code pays invalide")
+        for field in ("poster_path", "backdrop_path"):
+            if movie.get(field) and not re.fullmatch(r"/[A-Za-z0-9_-]+\.(jpg|png)", movie[field]):
+                errors.append(f"film {mid} : chemin d'image {field} inattendu")
+        if not isinstance(movie.get("genres"), list) or not all(isinstance(g, str) for g in movie["genres"]):
+            errors.append(f"film {mid} : genres mal formés")
 
     counts = {dim: Counter(m["cells"][dim] for m in selected) for dim in DIMENSIONS}
     for dim, cells in _bounds(target).items():

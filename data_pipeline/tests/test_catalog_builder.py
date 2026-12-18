@@ -385,3 +385,59 @@ def test_secret_check_ignores_ring_bearer_but_catches_tokens_and_the_real_key():
     assert SECRET_PATTERN.search(FAKE_KEY)
     outcome = validate_outputs([], {}, [], ["texte contenant zzz-secret-zzz"], target=0, real_key="zzz-secret-zzz")
     assert any("CLÉ TMDB" in e for e in outcome["errors"])
+
+
+# ── Finalisation : plateformes, catégories, réparation des quotas ─────────────────
+
+def test_production_rule_for_providers():
+    from data_pipeline.catalog_builder.report import build_watch_providers, production_providers
+    p = lambda i, n: {"id": i, "name": n, "logo_path": f"/{i}.png"}
+    kinds = {"flatrate": [p(8, "Netflix"), p(9, "Netflix Standard with Ads")], "free": [], "ads": [],
+             "rent": [p(3, "Orange VOD"), p(2, "Apple TV Store")], "buy": [p(10, "YouTube")]}
+    assert [x["name"] for x in production_providers(kinds)] == ["Netflix", "Apple TV"]   # location/achat ignorés sauf Apple TV
+    only_rent = {"flatrate": [], "free": [], "ads": [], "rent": [p(3, "Orange VOD")], "buy": []}
+    assert production_providers(only_rent) == []                                            # louer n'est pas « disponible »
+    assert [x["name"] for x in production_providers({"ads": [p(5, "Pluto TV")]})] == ["Pluto TV"]
+    # cache par type prioritaire ; sinon ancien format conservé tel quel (provisoire)
+    movies = [{"id": 1, "providers": [p(3, "Orange VOD")]}, {"id": 2, "providers": []}]
+    out = build_watch_providers(movies, {"1": only_rent})
+    assert out == {"1": [], "2": []}
+
+
+def test_category_suggestion_follows_current_catalogue_conventions():
+    from data_pipeline.catalog_builder.report import suggest_category
+    film = lambda genres, primary: {"genres": genres, "cells": {"genre": primary}}
+    assert suggest_category(film(["Family", "Animation", "Comedy"], "Family")) == "animation"
+    assert suggest_category(film(["Drama", "Western"], "Western")) == "world_cinema_classic"
+    assert suggest_category(film(["Crime", "Drama"], "Crime")) == "crime_noir"
+
+
+def test_quota_repair_never_trades_a_better_film_for_a_worse_one(world):
+    enriched = {str(m["id"]): m for m in world[:600]}
+    result = select_catalog(enriched, [], target=300)
+    by_id = {str(m["id"]): m for m in world}
+    for swap in result["swaps"]:
+        assert bayesian_score(by_id[str(swap["added"])]) >= bayesian_score(by_id[str(swap["removed"])])
+    assert len({m["id"] for m in result["selected"]}) == len(result["selected"])
+
+
+def test_refresh_providers_is_resumable(tmp_path, monkeypatch):
+    monkeypatch.setattr(collect_mod, "PROVIDERS_CACHE", tmp_path / "providers.json")
+    calls = []
+
+    class Client:
+        def get(self, path, params=None):
+            calls.append(path)
+            return {"id": 1, "results": {"FR": {"flatrate": [{"provider_id": 8, "provider_name": "Netflix"}]}}}
+
+    collect_mod.refresh_providers(Client(), [1, 2], log=lambda s: None)
+    collect_mod.refresh_providers(Client(), [1, 2, 3], log=lambda s: None)
+    assert calls == ["/movie/1/watch/providers", "/movie/2/watch/providers", "/movie/3/watch/providers"]
+    cache = json.loads((tmp_path / "providers.json").read_text(encoding="utf-8"))
+    assert cache["1"]["flatrate"][0]["name"] == "Netflix" and cache["1"]["rent"] == []
+
+
+def test_tv_specials_listed_in_settings_are_excluded():
+    from data_pipeline.catalog_builder.rules import exclusion_reason
+    film = {"id": 691179, "title": "Friends: The Reunion", "release_date": "2021-05-27"}
+    assert "émission spéciale TV" in exclusion_reason(film)

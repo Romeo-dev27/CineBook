@@ -19,6 +19,8 @@ from .tmdb_client import TmdbClient, TmdbNotFound
 
 DISCOVER_CACHE = S.CACHE_DIR / "discover_raw.json"
 DETAILS_CACHE = S.CACHE_DIR / "details_raw.json"
+PROVIDERS_CACHE = S.CACHE_DIR / "providers_raw.json"   # offres FR par type (abonnement, location…)
+PROVIDER_KINDS = ("flatrate", "free", "ads", "rent", "buy")
 
 DECADES = [(1920, 1949), (1950, 1959), (1960, 1969), (1970, 1979), (1980, 1989),
            (1990, 1999), (2000, 2009), (2010, 2019), (2020, 2029)]
@@ -154,6 +156,8 @@ def _flatten_details(raw: Dict[str, Any]) -> Dict[str, Any]:
                 seen.add(p["provider_id"])
                 providers.append({"id": p["provider_id"], "name": p["provider_name"],
                                   "logo_path": p.get("logo_path")})
+    by_kind = {kind: [{"id": p["provider_id"], "name": p["provider_name"], "logo_path": p.get("logo_path")}
+                      for p in fr.get(kind, []) or []] for kind in PROVIDER_KINDS}
     collection = raw.get("belongs_to_collection") or {}
     return {
         "id": raw["id"],
@@ -174,7 +178,8 @@ def _flatten_details(raw: Dict[str, Any]) -> Dict[str, Any]:
         "imdb_id": raw.get("imdb_id"),
         "adult": bool(raw.get("adult")),
         "status": raw.get("status"),
-        "providers": providers,
+        "providers": providers,              # ancien format : abonnement + location + achat mélangés
+        "providers_by_kind": by_kind,        # nouveau : offres séparées par type
     }
 
 
@@ -196,4 +201,28 @@ def enrich(client: TmdbClient, movie_ids: Iterable[int], log: Callable[[str], No
                 log(f"  {index}/{len(todo)} films enrichis")
     finally:
         write_json(DETAILS_CACHE, cache)     # sauvegarde aussi en cas d'erreur réseau
+    return cache
+
+
+def refresh_providers(client: TmdbClient, movie_ids: Iterable[int], log: Callable[[str], None] = print) -> Dict[str, Any]:
+    """
+    Télécharge uniquement les plateformes (offres FR par type) des films demandés.
+    Sert à corriger les films enrichis avant que les types d'offre ne soient conservés.
+    Reprenable : les films déjà en cache ne sont pas redemandés.
+    """
+    cache: Dict[str, Any] = read_json(PROVIDERS_CACHE, {})
+    todo = [i for i in movie_ids if str(i) not in cache]
+    log(f"Plateformes : {len(todo)} films à interroger ({len(cache)} déjà en cache).")
+    try:
+        for index, movie_id in enumerate(todo, start=1):
+            try:
+                raw = client.get(f"/movie/{movie_id}/watch/providers")
+                cache[str(movie_id)] = _flatten_details({"id": movie_id, "watch/providers": raw})["providers_by_kind"]
+            except TmdbNotFound:
+                cache[str(movie_id)] = {kind: [] for kind in PROVIDER_KINDS}
+            if index % 50 == 0:
+                write_json(PROVIDERS_CACHE, cache)
+                log(f"  {index}/{len(todo)}")
+    finally:
+        write_json(PROVIDERS_CACHE, cache)
     return cache

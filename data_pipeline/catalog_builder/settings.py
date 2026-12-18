@@ -34,16 +34,28 @@ GENRE_RARITY_ORDER = [
     "Crime", "Thriller", "Action", "Comedy", "Drama",
 ]
 EXCLUDED_GENRES = {"TV Movie"}   # téléfilms : hors identité cinéma de CineBook
+# Émissions spéciales TV que TMDb classe en « Documentary » sans le genre « TV Movie »
+# (repérées à la relecture du 18/12/2026). id TMDb → motif affiché dans exclusions.json.
+EXCLUDED_IDS: Dict[int, str] = {
+    691179: "émission spéciale TV (Friends: The Reunion), pas un film de cinéma",
+    899082: "émission spéciale TV (Harry Potter 20th Anniversary), pas un film de cinéma",
+}
 
 # ── Quotas : (part minimale, part maximale) du catalogue final ──────────────────
 GENRE_QUOTAS: Dict[str, Tuple[float, float]] = {
     "Drama": (0.14, 0.20), "Comedy": (0.08, 0.13), "Thriller": (0.07, 0.11),
-    "Action": (0.06, 0.10), "Crime": (0.04, 0.07), "Science Fiction": (0.06, 0.09),
+    "Action": (0.03, 0.10), "Crime": (0.04, 0.07), "Science Fiction": (0.06, 0.09),
     "Horror": (0.05, 0.08), "Animation": (0.06, 0.09), "Romance": (0.04, 0.07),
     "Adventure": (0.03, 0.06), "Fantasy": (0.03, 0.05), "Mystery": (0.02, 0.04),
     "War": (0.02, 0.04), "History": (0.015, 0.03), "Western": (0.015, 0.03),
     "Music": (0.015, 0.03), "Family": (0.01, 0.03), "Documentary": (0.01, 0.025),
 }
+
+# Note Action (voir GENRE_QUOTAS, 18/12/2026, après la collecte réelle) : avec la règle du « genre le plus
+# rare », un film n'est compté « Action » que si ses autres genres sont Comédie et/ou Drame
+# (un film Action + SF compte en SF). Toute la collecte n'a fourni que 38 films de ce type
+# pour un minimum initial de 60 (6 %), alors que 239 films du catalogue ont le genre Action.
+# Le minimum est donc ramené à 3 % : c'est le quota qui était mal calibré, pas le catalogue.
 
 DECADE_QUOTAS: Dict[str, Tuple[float, float]] = {
     "<1950": (0.02, 0.05), "1950": (0.04, 0.07), "1960": (0.05, 0.08),

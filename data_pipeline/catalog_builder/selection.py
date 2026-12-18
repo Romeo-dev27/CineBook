@@ -64,6 +64,68 @@ def _need(cells: Dict[str, str], counts: Dict[str, Counter],
     return total
 
 
+def _repair_minimums(selected: List[Dict[str, Any]], pool: List[Dict[str, Any]],
+                     pool_cells: Dict[int, Dict[str, str]], counts: Dict[str, Counter],
+                     bounds: Dict[str, Dict[str, Tuple[int, int]]], collections: Counter) -> List[Dict[str, Any]]:
+    """
+    Étape de réparation, après la sélection gloutonne : quand une case reste sous son
+    minimum alors qu'un bon candidat existe, on échange ce candidat contre le NOUVEAU
+    film le moins bien noté dont le retrait ne crée aucun autre manque, et seulement si
+    ce film retiré n'est pas mieux noté que le candidat (pas de perte de qualité). Les films
+    actuels ne sont jamais retirés. Chaque échange est noté dans le rapport.
+    """
+    swaps: List[Dict[str, Any]] = []
+    for dim, cells in bounds.items():
+        for cell, (lo, _) in cells.items():
+            while counts[dim][cell] < lo:
+                done = False
+                for cand in [m for m in pool if pool_cells[m["id"]][dim] == cell]:   # pool trié : meilleurs d'abord
+                    cid = cand.get("collection_id")
+                    if cid and collections[cid] >= S.MAX_PER_COLLECTION:
+                        continue
+                    c_cells = pool_cells[cand["id"]]
+                    removable = sorted((m for m in selected if not m["existing"]), key=lambda m: (m["score"], m["id"]))
+                    for out in removable:
+                        o_cells = out["cells"]
+                        if o_cells[dim] == cell or out["score"] > round(bayesian_score(cand), 3):
+                            continue      # jamais un film mieux noté remplacé par un moins bon
+                        # après l'échange : aucune case au-dessus de son max, aucune nouvelle case sous son min
+                        ok = True
+                        for d, c in c_cells.items():
+                            if counts[d][c] + 1 - (1 if o_cells[d] == c else 0) > bounds[d].get(c, (0, 0))[1]:
+                                ok = False
+                        for d, c in o_cells.items():
+                            if c != c_cells[d] and counts[d][c] - 1 < bounds[d].get(c, (0, 0))[0]:
+                                ok = False
+                        if not ok:
+                            continue
+                        selected.remove(out)
+                        for d, c in o_cells.items():
+                            counts[d][c] -= 1
+                        if out.get("collection_id"):
+                            collections[out["collection_id"]] -= 1
+                        pool.remove(cand)
+                        for d, c in c_cells.items():
+                            counts[d][c] += 1
+                        if cid:
+                            collections[cid] += 1
+                        selected.append({**cand, "cells": c_cells, "existing": False,
+                                         "score": round(bayesian_score(cand), 3)})
+                        restored = {k: v for k, v in out.items() if k not in ("cells", "existing", "score")}
+                        pool.append(restored)
+                        pool_cells[restored["id"]] = o_cells
+                        swaps.append({"added": cand["id"], "added_title": cand.get("title"),
+                                      "removed": out["id"], "removed_title": out.get("title"),
+                                      "reason": f"{dim}={cell} sous son minimum"})
+                        done = True
+                        break
+                    if done:
+                        break
+                if not done:
+                    break        # aucun échange possible : le manque sera signalé dans le rapport
+    return swaps
+
+
 def select_catalog(enriched: Dict[str, Dict[str, Any]], locked_ids: List[int],
                    target: int = S.TARGET_SIZE) -> Dict[str, Any]:
     """
@@ -141,11 +203,16 @@ def select_catalog(enriched: Dict[str, Dict[str, Any]], locked_ids: List[int],
         pool.remove(best)
         take(best, existing=False)
 
+    swaps = _repair_minimums(selected, pool, pool_cells, counts, bounds, collections)
+
+    swapped_out = {s["removed"]: s for s in swaps}
     for movie in pool:
         cells = pool_cells[movie["id"]]
         block = _blocking_cell(cells, counts, bounds)
         cid = movie.get("collection_id")
-        if block:
+        if movie["id"] in swapped_out:
+            exclude(movie, f"remplacé pour combler un quota ({swapped_out[movie['id']]['reason']})")
+        elif block:
             exclude(movie, f"quota atteint ({block})")
         elif cid and collections[cid] >= S.MAX_PER_COLLECTION:
             exclude(movie, f"saga limitée à {S.MAX_PER_COLLECTION} films")
@@ -154,7 +221,7 @@ def select_catalog(enriched: Dict[str, Dict[str, Any]], locked_ids: List[int],
 
     selected.sort(key=lambda m: m["id"])
     excluded.sort(key=lambda e: (e["reason"], e["id"]))
-    return {"target": target, "selected": selected, "excluded": excluded}
+    return {"target": target, "selected": selected, "excluded": excluded, "swaps": swaps}
 
 
 def shortfalls(selected: List[Dict[str, Any]], target: int = S.TARGET_SIZE) -> List[str]:

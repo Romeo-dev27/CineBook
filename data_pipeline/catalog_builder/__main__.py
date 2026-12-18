@@ -4,6 +4,7 @@ Interface en ligne de commande.
   python -m data_pipeline.catalog_builder audit-current   (hors ligne, sans clé)
   python -m data_pipeline.catalog_builder collect          (réseau, clé requise)
   python -m data_pipeline.catalog_builder enrich           (réseau, clé requise)
+  python -m data_pipeline.catalog_builder refresh-providers (réseau, ≈ 1 000 requêtes : plateformes par type d'offre)
   python -m data_pipeline.catalog_builder select           (hors ligne)
   python -m data_pipeline.catalog_builder validate         (hors ligne)
   python -m data_pipeline.catalog_builder all              (collect + enrich + select + validate)
@@ -19,8 +20,8 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from . import settings as S
-from .collect import (DETAILS_CACHE, DISCOVER_CACHE, build_shortlist, collect_candidates,
-                      enrich, merge_candidates)
+from .collect import (DETAILS_CACHE, DISCOVER_CACHE, PROVIDERS_CACHE, build_shortlist, collect_candidates,
+                      enrich, merge_candidates, refresh_providers)
 from .report import build_seed_candidate, build_watch_providers, current_catalog_audit, selection_report
 from .selection import select_catalog
 from .storage import read_json, write_json
@@ -105,12 +106,21 @@ def cmd_select() -> None:
         raise SystemExit("Aucun détail en cache : lance d'abord « enrich ».")
     result = select_catalog(enriched, _locked_ids())
     selected = result["selected"]
+    by_kind_cache = read_json(PROVIDERS_CACHE, {})
+    providers = build_watch_providers([enriched[str(m["id"])] | {"id": m["id"]} for m in selected], by_kind_cache)
+    typed = sum(1 for m in selected if str(m["id"]) in by_kind_cache or "providers_by_kind" in enriched[str(m["id"])])
+    if typed == len(selected):
+        rule = "règle de production (abonnement, sinon gratuit/pub, plus Apple TV) pour les 1 000 films."
+    else:
+        rule = (f"PROVISOIRE pour {len(selected) - typed} films : abonnement, location et achat sont mélangés "
+                "(types d'offre non conservés lors de la collecte). Lancer « refresh-providers » avant intégration.")
     for movie in selected:                 # les plateformes vont dans leur propre fichier
         movie.pop("providers", None)
+        movie.pop("providers_by_kind", None)
     write_json(SELECTION_FILE, selected)
     write_json(EXCLUSIONS_FILE, result["excluded"])
-    write_json(PROVIDERS_FILE, build_watch_providers([enriched[str(m["id"])] | {"id": m["id"]} for m in selected]))
-    REPORT_FILE.write_text(selection_report(result), encoding="utf-8")
+    write_json(PROVIDERS_FILE, providers)
+    REPORT_FILE.write_text(selection_report(result, providers, rule), encoding="utf-8")
     write_seed_candidate(selected)
     print(f"{len(selected)} films sélectionnés, {len(result['excluded'])} exclus. Rapport : {REPORT_FILE}")
 
@@ -156,7 +166,8 @@ def cmd_validate() -> bool:
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="catalog_builder", description=__doc__.split("\n")[1])
-    parser.add_argument("command", choices=["audit-current", "collect", "enrich", "select", "validate", "all"])
+    parser.add_argument("command", choices=["audit-current", "collect", "enrich", "refresh-providers",
+                                            "select", "validate", "all"])
     command = parser.parse_args(argv).command
     for stream in (sys.stdout, sys.stderr):   # console Windows (cp1252) : ne jamais planter sur « → » ou « é »
         if hasattr(stream, "reconfigure"):
@@ -178,6 +189,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                     cmd_collect(client)
                 if command in ("enrich", "all"):
                     cmd_enrich(client)
+                if command == "refresh-providers":
+                    selected = read_json(SELECTION_FILE)
+                    if not selected:
+                        raise SystemExit("selection.json absent : lance d'abord « select ».")
+                    refresh_providers(client, [m["id"] for m in selected])
                 outcome = "terminé"
             except TmdbError as exc:
                 outcome = f"erreur : {exc}"

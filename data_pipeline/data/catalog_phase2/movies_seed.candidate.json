@@ -1779,7 +1779,7 @@
     "tmdb_id": 429,
     "title": "The Good, the Bad and the Ugly",
     "year": 1966,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -1867,7 +1867,7 @@
     "tmdb_id": 8587,
     "title": "The Lion King",
     "year": 1994,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -1947,7 +1947,7 @@
     "tmdb_id": 1007757,
     "title": "Swapped",
     "year": 2026,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -1963,7 +1963,7 @@
     "tmdb_id": 1311031,
     "title": "Demon Slayer: Kimetsu no Yaiba Infinity Castle",
     "year": 2025,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -1995,7 +1995,7 @@
     "tmdb_id": 1184918,
     "title": "The Wild Robot",
     "year": 2024,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2027,7 +2027,7 @@
     "tmdb_id": 315162,
     "title": "Puss in Boots: The Last Wish",
     "year": 2022,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2115,7 +2115,7 @@
     "tmdb_id": 508442,
     "title": "Soul",
     "year": 2020,
-    "category": "drama_intimate",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2147,7 +2147,7 @@
     "tmdb_id": 635302,
     "title": "Demon Slayer -Kimetsu no Yaiba- The Movie: Mugen Train",
     "year": 2020,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2171,7 +2171,7 @@
     "tmdb_id": 508965,
     "title": "Klaus",
     "year": 2019,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2403,7 +2403,7 @@
     "tmdb_id": 150540,
     "title": "Inside Out",
     "year": 2015,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2515,7 +2515,7 @@
     "tmdb_id": 14836,
     "title": "Coraline",
     "year": 2009,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2571,7 +2571,7 @@
     "tmdb_id": 585,
     "title": "Monsters, Inc.",
     "year": 2001,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2579,7 +2579,7 @@
     "tmdb_id": 2062,
     "title": "Ratatouille",
     "year": 2007,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2603,7 +2603,7 @@
     "tmdb_id": 10191,
     "title": "How to Train Your Dragon",
     "year": 2010,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2611,7 +2611,7 @@
     "tmdb_id": 10674,
     "title": "Mulan",
     "year": 1998,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2619,7 +2619,7 @@
     "tmdb_id": 10386,
     "title": "The Iron Giant",
     "year": 1999,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2667,7 +2667,7 @@
     "tmdb_id": 12,
     "title": "Finding Nemo",
     "year": 2003,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2795,7 +2795,7 @@
     "tmdb_id": 9479,
     "title": "The Nightmare Before Christmas",
     "year": 1993,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2811,7 +2811,7 @@
     "tmdb_id": 938,
     "title": "For a Few Dollars More",
     "year": 1965,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2827,7 +2827,15 @@
     "tmdb_id": 10515,
     "title": "Castle in the Sky",
     "year": 1986,
-    "category": "comedy_quirky",
+    "category": "animation",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 808,
+    "title": "Shrek",
+    "year": 2001,
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2883,7 +2891,7 @@
     "tmdb_id": 1218925,
     "title": "Chainsaw Man - The Movie: Reze Arc",
     "year": 2025,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2915,7 +2923,7 @@
     "tmdb_id": 273248,
     "title": "The Hateful Eight",
     "year": 2015,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2931,7 +2939,7 @@
     "tmdb_id": 823219,
     "title": "Flow",
     "year": 2024,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2939,7 +2947,7 @@
     "tmdb_id": 33,
     "title": "Unforgiven",
     "year": 1992,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -2947,7 +2955,7 @@
     "tmdb_id": 18491,
     "title": "Neon Genesis Evangelion: The End of Evangelion",
     "year": 1997,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3043,7 +3051,7 @@
     "tmdb_id": 555604,
     "title": "Guillermo del Toro's Pinocchio",
     "year": 2022,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3227,7 +3235,7 @@
     "tmdb_id": 10020,
     "title": "Beauty and the Beast",
     "year": 1991,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3251,7 +3259,7 @@
     "tmdb_id": 803796,
     "title": "KPop Demon Hunters",
     "year": 2025,
-    "category": "drama_intimate",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3275,7 +3283,7 @@
     "tmdb_id": 581,
     "title": "Dances with Wolves",
     "year": 1990,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3299,7 +3307,7 @@
     "tmdb_id": 16859,
     "title": "Kiki's Delivery Service",
     "year": 1989,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3371,7 +3379,7 @@
     "tmdb_id": 568160,
     "title": "Weathering with You",
     "year": 2019,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3387,7 +3395,7 @@
     "tmdb_id": 438695,
     "title": "Sing 2",
     "year": 2021,
-    "category": "drama_intimate",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3395,7 +3403,7 @@
     "tmdb_id": 391,
     "title": "A Fistful of Dollars",
     "year": 1964,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3499,7 +3507,7 @@
     "tmdb_id": 149871,
     "title": "The Tale of The Princess Kaguya",
     "year": 2013,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3531,7 +3539,7 @@
     "tmdb_id": 812,
     "title": "Aladdin",
     "year": 1992,
-    "category": "comedy_quirky",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3580,14 +3588,6 @@
     "title": "Rain Man",
     "year": 1988,
     "category": "drama_intimate",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 863,
-    "title": "Toy Story 2",
-    "year": 1999,
-    "category": "comedy_quirky",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3651,7 +3651,7 @@
     "tmdb_id": 810693,
     "title": "Jujutsu Kaisen 0",
     "year": 2021,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3739,7 +3739,7 @@
     "tmdb_id": 11621,
     "title": "Porco Rosso",
     "year": 1992,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3835,7 +3835,7 @@
     "tmdb_id": 9023,
     "title": "Spirit: Stallion of the Cimarron",
     "year": 2002,
-    "category": "war_historical",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3891,7 +3891,7 @@
     "tmdb_id": 3933,
     "title": "Corpse Bride",
     "year": 2005,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3907,7 +3907,7 @@
     "tmdb_id": 149870,
     "title": "The Wind Rises",
     "year": 2013,
-    "category": "war_historical",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -3955,7 +3955,7 @@
     "tmdb_id": 281957,
     "title": "The Revenant",
     "year": 2015,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -4339,7 +4339,7 @@
     "tmdb_id": 592350,
     "title": "My Hero Academia: Heroes Rising",
     "year": 2019,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -4379,7 +4379,7 @@
     "tmdb_id": 916224,
     "title": "Suzume",
     "year": 2022,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -4435,7 +4435,7 @@
     "tmdb_id": 14069,
     "title": "The Girl Who Leapt Through Time",
     "year": 2006,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -4531,7 +4531,7 @@
     "tmdb_id": 856,
     "title": "Who Framed Roger Rabbit",
     "year": 1988,
-    "category": "dreamlike_surreal",
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -4923,7 +4923,7 @@
     "tmdb_id": 3090,
     "title": "The Treasure of the Sierra Madre",
     "year": 1948,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -5267,7 +5267,7 @@
     "tmdb_id": 642,
     "title": "Butch Cassidy and the Sundance Kid",
     "year": 1969,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -5299,14 +5299,6 @@
     "tmdb_id": 718930,
     "title": "Bullet Train",
     "year": 2022,
-    "category": "thriller_action",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 638,
-    "title": "Lost Highway",
-    "year": 1997,
     "category": "thriller_action",
     "category_auto": true,
     "atmosphere_seeds": []
@@ -5459,7 +5451,7 @@
     "tmdb_id": 11969,
     "title": "Tombstone",
     "year": 1993,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -5508,6 +5500,14 @@
     "title": "Kramer vs. Kramer",
     "year": 1979,
     "category": "drama_intimate",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 192,
+    "title": "The Name of the Rose",
+    "year": 1986,
+    "category": "thriller_action",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -5579,7 +5579,7 @@
     "tmdb_id": 11697,
     "title": "The Man Who Shot Liberty Valance",
     "year": 1962,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -5604,14 +5604,6 @@
     "title": "What Ever Happened to Baby Jane?",
     "year": 1962,
     "category": "horror_disturbing",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 691179,
-    "title": "Friends: The Reunion",
-    "year": 2021,
-    "category": "existential_contemplative",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -5688,14 +5680,6 @@
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 1280,
-    "title": "3-Iron",
-    "year": 2004,
-    "category": "romance_tender",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
     "tmdb_id": 158999,
     "title": "Blackfish",
     "year": 2013,
@@ -5747,7 +5731,7 @@
     "tmdb_id": 301,
     "title": "Rio Bravo",
     "year": 1959,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -5779,7 +5763,15 @@
     "tmdb_id": 3114,
     "title": "The Searchers",
     "year": 1956,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 682110,
+    "title": "My Octopus Teacher",
+    "year": 2020,
+    "category": "existential_contemplative",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -5796,6 +5788,14 @@
     "title": "Ask Me If I'm Happy",
     "year": 2000,
     "category": "comedy_quirky",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 74643,
+    "title": "The Artist",
+    "year": 2011,
+    "category": "romance_tender",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -5819,7 +5819,7 @@
     "tmdb_id": 288,
     "title": "High Noon",
     "year": 1952,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6027,7 +6027,7 @@
     "tmdb_id": 52629,
     "title": "El Infierno",
     "year": 2010,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6083,7 +6083,7 @@
     "tmdb_id": 966,
     "title": "The Magnificent Seven",
     "year": 1960,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6112,6 +6112,14 @@
     "atmosphere_seeds": []
   },
   {
+    "tmdb_id": 154,
+    "title": "Star Trek II: The Wrath of Khan",
+    "year": 1982,
+    "category": "sci_fi_futuristic",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
     "tmdb_id": 1367,
     "title": "Rocky II",
     "year": 1979,
@@ -6131,7 +6139,7 @@
     "tmdb_id": 336,
     "title": "Duck, You Sucker",
     "year": 1971,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6304,6 +6312,14 @@
     "atmosphere_seeds": []
   },
   {
+    "tmdb_id": 656690,
+    "title": "The Social Dilemma",
+    "year": 2020,
+    "category": "existential_contemplative",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
     "tmdb_id": 11712,
     "title": "Sanjuro",
     "year": 1962,
@@ -6347,7 +6363,7 @@
     "tmdb_id": 995,
     "title": "Stagecoach",
     "year": 1939,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6403,7 +6419,7 @@
     "tmdb_id": 446159,
     "title": "Bacurau",
     "year": 2019,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6451,7 +6467,7 @@
     "tmdb_id": 9394,
     "title": "They Call Me Trinity",
     "year": 1970,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6608,18 +6624,18 @@
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 200085,
-    "title": "The Flu",
-    "year": 2013,
-    "category": "sci_fi_futuristic",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
     "tmdb_id": 620683,
     "title": "My Mom Is a Character 3",
     "year": 2019,
     "category": "comedy_quirky",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 5176,
+    "title": "3:10 to Yuma",
+    "year": 2007,
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6715,7 +6731,7 @@
     "tmdb_id": 10747,
     "title": "The Outlaw Josey Wales",
     "year": 1976,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6816,26 +6832,10 @@
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 229,
-    "title": "Bride of Frankenstein",
-    "year": 1935,
-    "category": "horror_disturbing",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
     "tmdb_id": 499,
     "title": "Cléo from 5 to 7",
     "year": 1962,
     "category": "drama_intimate",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 11549,
-    "title": "Invasion of the Body Snatchers",
-    "year": 1956,
-    "category": "horror_disturbing",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -6900,14 +6900,6 @@
     "title": "Day for Night",
     "year": 1973,
     "category": "comedy_quirky",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 11072,
-    "title": "Blazing Saddles",
-    "year": 1974,
-    "category": "war_historical",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -7028,6 +7020,14 @@
     "title": "Thesis",
     "year": 1996,
     "category": "horror_disturbing",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 9550,
+    "title": "House of Flying Daggers",
+    "year": 2004,
+    "category": "action_kinetic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -7195,7 +7195,7 @@
     "tmdb_id": 11829,
     "title": "Trinity Is Still My Name",
     "year": 1971,
-    "category": "war_historical",
+    "category": "world_cinema_classic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -7464,14 +7464,6 @@
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 11830,
-    "title": "Tampopo",
-    "year": 1985,
-    "category": "comedy_quirky",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
     "tmdb_id": 14645,
     "title": "Santa Claus Is a Stinker",
     "year": 1982,
@@ -7584,6 +7576,14 @@
     "atmosphere_seeds": []
   },
   {
+    "tmdb_id": 1232493,
+    "title": "No Other Land",
+    "year": 2024,
+    "category": "existential_contemplative",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
     "tmdb_id": 265169,
     "title": "Winter Sleep",
     "year": 2014,
@@ -7648,6 +7648,14 @@
     "atmosphere_seeds": []
   },
   {
+    "tmdb_id": 37769,
+    "title": "The Second Tragic Fantozzi",
+    "year": 1976,
+    "category": "comedy_quirky",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
     "tmdb_id": 586810,
     "title": "Mars Express",
     "year": 2023,
@@ -7660,6 +7668,14 @@
     "title": "Fist of Fury",
     "year": 1972,
     "category": "thriller_action",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 56231,
+    "title": "The Working Class Goes to Heaven",
+    "year": 1971,
+    "category": "drama_intimate",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -8016,6 +8032,14 @@
     "atmosphere_seeds": []
   },
   {
+    "tmdb_id": 21519,
+    "title": "Project A",
+    "year": 1983,
+    "category": "action_kinetic",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
     "tmdb_id": 2798,
     "title": "Oscar",
     "year": 1967,
@@ -8048,6 +8072,14 @@
     "atmosphere_seeds": []
   },
   {
+    "tmdb_id": 570661,
+    "title": "The Collini Case",
+    "year": 2019,
+    "category": "thriller_action",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
     "tmdb_id": 44012,
     "title": "Jeanne Dielman, 23, quai du Commerce, 1080 Bruxelles",
     "year": 1976,
@@ -8068,6 +8100,14 @@
     "title": "Le Gendarme de Saint-Tropez",
     "year": 1964,
     "category": "comedy_quirky",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 1672,
+    "title": "The Professional",
+    "year": 1981,
+    "category": "action_kinetic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -8104,6 +8144,14 @@
     "atmosphere_seeds": []
   },
   {
+    "tmdb_id": 484482,
+    "title": "Sink or Swim",
+    "year": 2018,
+    "category": "comedy_quirky",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
     "tmdb_id": 11502,
     "title": "Knife in the Water",
     "year": 1962,
@@ -8120,10 +8168,26 @@
     "atmosphere_seeds": []
   },
   {
+    "tmdb_id": 418472,
+    "title": "The Wild Pear Tree",
+    "year": 2018,
+    "category": "drama_intimate",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
     "tmdb_id": 504056,
     "title": "Big Brother",
     "year": 2018,
     "category": "action_kinetic",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 129112,
+    "title": "Wadjda",
+    "year": 2012,
+    "category": "drama_intimate",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -8140,6 +8204,14 @@
     "title": "Bhaag Milkha Bhaag",
     "year": 2013,
     "category": "drama_intimate",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 379019,
+    "title": "My Blind Date with Life",
+    "year": 2017,
+    "category": "comedy_quirky",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -8216,18 +8288,18 @@
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 11689,
-    "title": "Crime Busters",
-    "year": 1977,
-    "category": "action_kinetic",
+    "tmdb_id": 579741,
+    "title": "Words Bubble Up Like Soda Pop",
+    "year": 2021,
+    "category": "animation",
     "category_auto": true,
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 254201,
-    "title": "The Absent One",
-    "year": 2014,
-    "category": "thriller_action",
+    "tmdb_id": 11689,
+    "title": "Crime Busters",
+    "year": 1977,
+    "category": "action_kinetic",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -8344,14 +8416,6 @@
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 25676,
-    "title": "Rob-B-Hood",
-    "year": 2006,
-    "category": "action_kinetic",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
     "tmdb_id": 12627,
     "title": "La Belle Noiseuse",
     "year": 1991,
@@ -8364,14 +8428,6 @@
     "title": "The Swimming Pool",
     "year": 1969,
     "category": "thriller_action",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 8816,
-    "title": "My Life as a Dog",
-    "year": 1985,
-    "category": "comedy_quirky",
     "category_auto": true,
     "atmosphere_seeds": []
   },
@@ -8440,14 +8496,6 @@
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 35854,
-    "title": "Flash Point",
-    "year": 2007,
-    "category": "action_kinetic",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
     "tmdb_id": 513347,
     "title": "Flavors of Youth",
     "year": 2018,
@@ -8459,6 +8507,14 @@
     "tmdb_id": 872906,
     "title": "Jawan",
     "year": 2023,
+    "category": "thriller_action",
+    "category_auto": true,
+    "atmosphere_seeds": []
+  },
+  {
+    "tmdb_id": 33196,
+    "title": "Tidal Wave",
+    "year": 2009,
     "category": "thriller_action",
     "category_auto": true,
     "atmosphere_seeds": []
@@ -8496,14 +8552,6 @@
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 1160956,
-    "title": "Panda Plan",
-    "year": 2024,
-    "category": "action_kinetic",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
     "tmdb_id": 55292,
     "title": "Shaolin",
     "year": 2011,
@@ -8512,58 +8560,10 @@
     "atmosphere_seeds": []
   },
   {
-    "tmdb_id": 11340,
-    "title": "Banana Joe",
-    "year": 1982,
-    "category": "action_kinetic",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 8047,
-    "title": "Matador",
-    "year": 1986,
-    "category": "thriller_action",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
     "tmdb_id": 389868,
     "title": "Seoul Station",
     "year": 2016,
     "category": "animation",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 11614,
-    "title": "Bomber",
-    "year": 1982,
-    "category": "action_kinetic",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 746333,
-    "title": "Superwho?",
-    "year": 2022,
-    "category": "action_kinetic",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 15449,
-    "title": "Don't Die Too Hard!",
-    "year": 2001,
-    "category": "action_kinetic",
-    "category_auto": true,
-    "atmosphere_seeds": []
-  },
-  {
-    "tmdb_id": 729720,
-    "title": "The Last Mercenary",
-    "year": 2021,
-    "category": "action_kinetic",
     "category_auto": true,
     "atmosphere_seeds": []
   }

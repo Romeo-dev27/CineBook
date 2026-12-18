@@ -7,16 +7,16 @@
 
 | genre | Films | Part | Min | Max | État |
 |---|---:|---:|---:|---:|---|
-| Drama | 148 | 14.8% | 140 | 200 | OK |
-| Comedy | 90 | 9.0% | 80 | 130 | OK |
+| Drama | 151 | 15.1% | 140 | 200 | OK |
+| Comedy | 91 | 9.1% | 80 | 130 | OK |
 | Thriller | 70 | 7.0% | 70 | 110 | OK |
-| Action | 38 | 3.8% | 60 | 100 | sous le minimum |
+| Action | 30 | 3.0% | 30 | 100 | OK |
 | Crime | 70 | 7.0% | 40 | 70 | OK |
 | Science Fiction | 90 | 9.0% | 60 | 90 | OK |
-| Horror | 68 | 6.8% | 50 | 80 | OK |
-| Animation | 59 | 5.9% | 60 | 90 | sous le minimum |
+| Horror | 66 | 6.6% | 50 | 80 | OK |
+| Animation | 60 | 6.0% | 60 | 90 | OK |
 | Romance | 70 | 7.0% | 40 | 70 | OK |
-| Adventure | 36 | 3.6% | 30 | 60 | OK |
+| Adventure | 39 | 3.9% | 30 | 60 | OK |
 | Fantasy | 50 | 5.0% | 30 | 50 | OK |
 | Mystery | 40 | 4.0% | 20 | 40 | OK |
 | War | 40 | 4.0% | 20 | 40 | OK |
@@ -24,18 +24,18 @@
 | Western | 28 | 2.8% | 15 | 30 | OK |
 | Music | 30 | 3.0% | 15 | 30 | OK |
 | Family | 30 | 3.0% | 10 | 30 | OK |
-| Documentary | 13 | 1.3% | 10 | 25 | OK |
+| Documentary | 15 | 1.5% | 10 | 25 | OK |
 
 | decade | Films | Part | Min | Max | État |
 |---|---:|---:|---:|---:|---|
-| <1950 | 32 | 3.2% | 20 | 50 | OK |
-| 1950 | 49 | 4.9% | 40 | 70 | OK |
+| <1950 | 31 | 3.1% | 20 | 50 | OK |
+| 1950 | 48 | 4.8% | 40 | 70 | OK |
 | 1960 | 61 | 6.1% | 50 | 80 | OK |
-| 1970 | 78 | 7.8% | 70 | 100 | OK |
-| 1980 | 86 | 8.6% | 80 | 110 | OK |
-| 1990 | 129 | 12.9% | 110 | 140 | OK |
+| 1970 | 79 | 7.9% | 70 | 100 | OK |
+| 1980 | 85 | 8.5% | 80 | 110 | OK |
+| 1990 | 127 | 12.7% | 110 | 140 | OK |
 | 2000 | 180 | 18.0% | 140 | 180 | OK |
-| 2010 | 255 | 25.5% | 200 | 260 | OK |
+| 2010 | 259 | 25.9% | 200 | 260 | OK |
 | 2020 | 130 | 13.0% | 80 | 130 | OK |
 
 | language | Films | Part | Min | Max | État |
@@ -43,32 +43,83 @@
 | en | 550 | 55.0% | 380 | 550 | OK |
 | fr | 82 | 8.2% | 80 | 140 | OK |
 | ja | 90 | 9.0% | 50 | 90 | OK |
-| ko | 31 | 3.1% | 30 | 60 | OK |
-| es | 42 | 4.2% | 40 | 70 | OK |
+| ko | 30 | 3.0% | 30 | 60 | OK |
+| es | 41 | 4.1% | 40 | 70 | OK |
 | it | 60 | 6.0% | 30 | 60 | OK |
-| de | 24 | 2.4% | 20 | 50 | OK |
+| de | 26 | 2.6% | 20 | 50 | OK |
 | hi | 20 | 2.0% | 20 | 40 | OK |
-| zh | 31 | 3.1% | 20 | 50 | OK |
-| other | 70 | 7.0% | 60 | 140 | OK |
+| zh | 30 | 3.0% | 20 | 50 | OK |
+| other | 71 | 7.1% | 60 | 140 | OK |
 
 | country | Films | Part | Min | Max | État |
 |---|---:|---:|---:|---:|---|
-| US | 405 | 40.5% | 300 | 420 | OK |
+| US | 404 | 40.4% | 300 | 420 | OK |
 | GB | 85 | 8.5% | 60 | 100 | OK |
 | FR | 98 | 9.8% | 80 | 140 | OK |
 | JP | 90 | 9.0% | 50 | 90 | OK |
-| KR | 32 | 3.2% | 30 | 60 | OK |
-| IT | 50 | 5.0% | 30 | 60 | OK |
-| DE | 38 | 3.8% | 20 | 50 | OK |
-| ES | 23 | 2.3% | 20 | 50 | OK |
+| KR | 31 | 3.1% | 30 | 60 | OK |
+| IT | 51 | 5.1% | 30 | 60 | OK |
+| DE | 40 | 4.0% | 20 | 50 | OK |
+| ES | 22 | 2.2% | 20 | 50 | OK |
 | IN | 24 | 2.4% | 20 | 40 | OK |
 | CA | 11 | 1.1% | 10 | 30 | OK |
 | other | 144 | 14.4% | 80 | 180 | OK |
 
 ## Quotas non atteints
 
-- genre=Action : 38 films pour un minimum de 60
-- genre=Animation : 59 films pour un minimum de 60
+Aucun : tous les minimums sont atteints.
+
+## Présence réelle des genres (tous les genres TMDb du film)
+
+Un film compte ici dans chacun de ses genres ; les quotas, eux, utilisent le seul genre principal.
+
+| Genre | Films | Genre principal |
+|---|---:|---:|
+| Drama | 600 | 151 |
+| Action | 235 | 30 |
+| Comedy | 227 | 91 |
+| Thriller | 219 | 70 |
+| Adventure | 149 | 39 |
+| Science Fiction | 139 | 90 |
+| Crime | 115 | 70 |
+| Romance | 114 | 70 |
+| Animation | 110 | 60 |
+| Mystery | 77 | 40 |
+| Horror | 75 | 66 |
+| Fantasy | 69 | 50 |
+| History | 50 | 30 |
+| War | 40 | 40 |
+| Family | 36 | 30 |
+| Music | 30 | 30 |
+| Western | 28 | 28 |
+| Documentary | 16 | 15 |
+
+## Échanges de réparation des quotas
+
+- ajouté 390734 « Kingsglaive: Final Fantasy XV » à la place de 8047 « Matador » (genre=Animation sous son minimum)
+
+## Plateformes en France
+
+- Règle appliquée : PROVISOIRE pour 1000 films : abonnement, location et achat sont mélangés (types d'offre non conservés lors de la collecte). Lancer « refresh-providers » avant intégration.
+- Films sans aucune plateforme : **97** sur 1000. Ils restent dans le catalogue : l'API renvoie alors une liste vide et l'application n'affiche simplement aucun badge.
+
+## Catégories proposées pour les nouveaux films
+
+| Catégorie | Films |
+|---|---:|
+| drama_intimate | 160 |
+| thriller_action | 98 |
+| animation | 95 |
+| comedy_quirky | 90 |
+| sci_fi_futuristic | 71 |
+| action_kinetic | 65 |
+| war_historical | 56 |
+| romance_tender | 54 |
+| horror_disturbing | 54 |
+| crime_noir | 50 |
+| dreamlike_surreal | 27 |
+| world_cinema_classic | 23 |
+| existential_contemplative | 15 |
 
 ## Pays de production (détail)
 
@@ -76,25 +127,25 @@ Premier pays de production de chaque film (code ISO). La case « other » des qu
 
 | Pays | Films |
 |---|---:|
-| US | 405 |
+| US | 404 |
 | FR | 98 |
 | JP | 90 |
 | GB | 85 |
-| IT | 50 |
-| DE | 38 |
-| KR | 32 |
+| IT | 51 |
+| DE | 40 |
+| KR | 31 |
 | IN | 24 |
-| ES | 23 |
+| ES | 22 |
 | HK | 21 |
 | BR | 18 |
-| CN | 13 |
-| SE | 12 |
+| CN | 12 |
 | MX | 11 |
 | CA | 11 |
+| SE | 11 |
 | BE | 9 |
 | SU | 8 |
-| DK | 7 |
 | NZ | 6 |
+| DK | 6 |
 | AU | 6 |
 | AR | 5 |
 | IR | 5 |
@@ -102,17 +153,19 @@ Premier pays de production de chaque film (code ISO). La case « other » des qu
 | AT | 4 |
 | IE | 3 |
 | PL | 2 |
+| NO | 2 |
 | XC | 1 |
 | TW | 1 |
 | ID | 1 |
 | GR | 1 |
 | RU | 1 |
-| NO | 1 |
+| BA | 1 |
 | MK | 1 |
+| ZA | 1 |
 | LV | 1 |
 | TH | 1 |
 
-Pays présents au moins une fois (coproductions incluses) : **46**. Algérie (DZ) : 0 film(s) en coproduction, 0 en premier pays.
+Pays présents au moins une fois (coproductions incluses) : **50**. Algérie (DZ) : 0 film(s) en coproduction, 0 en premier pays.
 
 ## Langues d'origine (détail)
 
@@ -122,24 +175,24 @@ Pays présents au moins une fois (coproductions incluses) : **46**. Algérie (DZ
 | ja | 90 |
 | fr | 82 |
 | it | 60 |
-| es | 42 |
-| ko | 31 |
-| de | 24 |
+| es | 41 |
+| ko | 30 |
+| de | 26 |
 | hi | 20 |
 | zh | 16 |
 | pt | 15 |
-| cn | 15 |
-| sv | 14 |
+| cn | 14 |
+| sv | 13 |
 | ru | 12 |
-| da | 7 |
+| da | 6 |
 | fa | 5 |
-| tr | 4 |
+| tr | 5 |
 | pl | 3 |
+| ar | 3 |
 | bn | 2 |
 | te | 2 |
 | th | 2 |
 | id | 1 |
-| ar | 1 |
 | lv | 1 |
 | no | 1 |
 
@@ -151,10 +204,12 @@ Aucun.
 
 | Motif | Films |
 |---|---:|
-| quota atteint | 698 |
-| surplus : objectif atteint | 95 |
+| quota atteint | 700 |
+| surplus : objectif atteint | 90 |
 | téléfilm | 4 |
 | durée inférieure à 60 min | 2 |
+| émission spéciale TV | 2 |
+| remplacé pour combler un quota | 1 |
 | synopsis absent ou trop court | 1 |
 
 ## Nouveaux films retenus
@@ -302,6 +357,7 @@ Aucun.
 | 938 | For a Few Dollars More | 1965 | Western | it | DE | 7.739 |
 | 5156 | Bicycle Thieves | 1948 | Drama | it | IT | 7.727 |
 | 10515 | Castle in the Sky | 1986 | Family | ja | JP | 7.723 |
+| 808 | Shrek | 2001 | Family | en | US | 7.72 |
 | 19 | Metropolis | 1927 | Science Fiction | de | DE | 7.716 |
 | 107 | Snatch | 2000 | Crime | en | GB | 7.716 |
 | 213 | North by Northwest | 1959 | Adventure | en | US | 7.712 |
@@ -396,7 +452,6 @@ Aucun.
 | 40096 | A Dog's Will | 2000 | Fantasy | other | other | 7.564 |
 | 283995 | Guardians of the Galaxy Vol. 2 | 2017 | Science Fiction | en | US | 7.562 |
 | 380 | Rain Man | 1988 | Drama | en | US | 7.56 |
-| 863 | Toy Story 2 | 1999 | Family | en | US | 7.559 |
 | 3034 | Young Frankenstein | 1974 | Comedy | en | US | 7.559 |
 | 522402 | Finch | 2021 | Science Fiction | en | US | 7.558 |
 | 11104 | Chungking Express | 1994 | Romance | zh | other | 7.557 |
@@ -611,7 +666,6 @@ Aucun.
 | 15472 | The Girl with the Dragon Tattoo | 2009 | Mystery | other | other | 7.304 |
 | 488623 | Forgotten | 2017 | Mystery | ko | KR | 7.304 |
 | 718930 | Bullet Train | 2022 | Thriller | en | US | 7.304 |
-| 638 | Lost Highway | 1997 | Mystery | en | FR | 7.3 |
 | 10867 | Malena | 2000 | Drama | it | IT | 7.3 |
 | 858024 | Hamnet | 2025 | Romance | en | GB | 7.299 |
 | 558 | Spider-Man 2 | 2004 | Science Fiction | en | US | 7.298 |
@@ -637,6 +691,7 @@ Aucun.
 | 7735 | The Wave | 2008 | Thriller | de | DE | 7.281 |
 | 13183 | Watchmen | 2009 | Science Fiction | en | US | 7.279 |
 | 12102 | Kramer vs. Kramer | 1979 | Drama | en | US | 7.277 |
+| 192 | The Name of the Rose | 1986 | Mystery | en | FR | 7.276 |
 | 193756 | Lone Survivor | 2013 | War | en | US | 7.275 |
 | 377 | A Nightmare on Elm Street | 1984 | Horror | en | US | 7.274 |
 | 179144 | The Great Beauty | 2013 | Drama | it | FR | 7.274 |
@@ -649,7 +704,6 @@ Aucun.
 | 360814 | Dangal | 2016 | Family | hi | IN | 7.269 |
 | 1396 | Mirror | 1975 | History | other | other | 7.268 |
 | 10242 | What Ever Happened to Baby Jane? | 1962 | Horror | en | US | 7.268 |
-| 691179 | Friends: The Reunion | 2021 | Documentary | en | US | 7.268 |
 | 621 | Grease | 1978 | Romance | en | US | 7.263 |
 | 537116 | tick, tick... BOOM! | 2021 | Music | en | US | 7.262 |
 | 81481 | Silenced | 2011 | Drama | ko | KR | 7.261 |
@@ -659,7 +713,6 @@ Aucun.
 | 2502 | The Bourne Supremacy | 2004 | Thriller | en | US | 7.253 |
 | 5548 | RoboCop | 1987 | Science Fiction | en | US | 7.252 |
 | 20126 | Deep Red | 1975 | Horror | it | IT | 7.25 |
-| 1280 | 3-Iron | 2004 | Romance | ko | KR | 7.249 |
 | 158999 | Blackfish | 2013 | Documentary | en | US | 7.249 |
 | 293310 | Citizenfour | 2014 | Documentary | en | DE | 7.246 |
 | 108 | Three Colors: Blue | 1993 | Drama | fr | FR | 7.244 |
@@ -671,8 +724,10 @@ Aucun.
 | 113 | Spring, Summer, Fall, Winter... and Spring | 2003 | Drama | ko | KR | 7.235 |
 | 338 | Good Bye, Lenin! | 2003 | Comedy | de | DE | 7.235 |
 | 3114 | The Searchers | 1956 | Western | en | US | 7.234 |
+| 682110 | My Octopus Teacher | 2020 | Documentary | en | other | 7.233 |
 | 8810 | Mad Max 2 | 1981 | Science Fiction | en | other | 7.232 |
 | 50531 | Ask Me If I'm Happy | 2000 | Comedy | it | IT | 7.231 |
+| 74643 | The Artist | 2011 | Romance | fr | other | 7.23 |
 | 3083 | Mr. Smith Goes to Washington | 1939 | Comedy | en | US | 7.229 |
 | 861 | Total Recall | 1990 | Science Fiction | en | US | 7.228 |
 | 288 | High Noon | 1952 | Western | en | US | 7.226 |
@@ -712,6 +767,7 @@ Aucun.
 | 310569 | The Second Mother | 2015 | Drama | other | other | 7.174 |
 | 545609 | Extraction | 2020 | Thriller | en | US | 7.174 |
 | 615777 | Babylon | 2022 | Comedy | en | US | 7.171 |
+| 154 | Star Trek II: The Wrath of Khan | 1982 | Science Fiction | en | US | 7.17 |
 | 1367 | Rocky II | 1979 | Drama | en | US | 7.167 |
 | 297222 | PK | 2014 | Science Fiction | hi | IN | 7.167 |
 | 336 | Duck, You Sucker | 1971 | Western | it | IT | 7.166 |
@@ -736,6 +792,7 @@ Aucun.
 | 12761 | Autumn Sonata | 1978 | Drama | other | DE | 7.131 |
 | 293670 | The Wailing | 2016 | Horror | ko | KR | 7.131 |
 | 16672 | Woman in the Dunes | 1964 | Thriller | ja | JP | 7.128 |
+| 656690 | The Social Dilemma | 2020 | Documentary | en | US | 7.128 |
 | 11712 | Sanjuro | 1962 | Action | ja | JP | 7.127 |
 | 1678 | Godzilla | 1954 | Horror | ja | JP | 7.125 |
 | 175 | The Big Blue | 1988 | Romance | fr | FR | 7.124 |
@@ -774,8 +831,8 @@ Aucun.
 | 1637 | Speed | 1994 | Thriller | en | US | 7.082 |
 | 519010 | Pain and Glory | 2019 | Drama | es | ES | 7.078 |
 | 513434 | One Cut of the Dead | 2017 | Horror | ja | JP | 7.076 |
-| 200085 | The Flu | 2013 | Science Fiction | ko | KR | 7.074 |
 | 620683 | My Mom Is a Character 3 | 2019 | Comedy | other | other | 7.07 |
+| 5176 | 3:10 to Yuma | 2007 | Western | en | US | 7.068 |
 | 9764 | Dersu Uzala | 1975 | Adventure | other | JP | 7.066 |
 | 10234 | Funny Games | 1997 | Horror | de | other | 7.065 |
 | 15097 | Fear City: A Family-Style Comedy | 1994 | Comedy | fr | FR | 7.063 |
@@ -800,9 +857,7 @@ Aucun.
 | 10669 | Deliverance | 1972 | Adventure | en | US | 7.039 |
 | 256040 | Bāhubali: The Beginning | 2015 | Action | other | IN | 7.037 |
 | 112198 | What's in a Name | 2012 | Comedy | fr | FR | 7.036 |
-| 229 | Bride of Frankenstein | 1935 | Horror | en | US | 7.035 |
 | 499 | Cléo from 5 to 7 | 1962 | Drama | fr | FR | 7.035 |
-| 11549 | Invasion of the Body Snatchers | 1956 | Horror | en | US | 7.035 |
 | 30020 | Taste of Cherry | 1997 | Drama | other | other | 7.03 |
 | 838209 | Exhuma | 2024 | Horror | ko | KR | 7.029 |
 | 575 | The Experiment | 2001 | Thriller | de | DE | 7.026 |
@@ -811,7 +866,6 @@ Aucun.
 | 1103621 | How to Make Millions Before Grandma Dies | 2024 | Drama | other | other | 7.02 |
 | 261 | Cat on a Hot Tin Roof | 1958 | Drama | en | US | 7.018 |
 | 1675 | Day for Night | 1973 | Comedy | fr | FR | 7.018 |
-| 11072 | Blazing Saddles | 1974 | Western | en | US | 7.016 |
 | 803700 | The Eight Mountains | 2022 | Drama | it | other | 7.016 |
 | 3780 | Red Beard | 1965 | Drama | ja | JP | 7.014 |
 | 9589 | Christiane F. | 1981 | Drama | de | DE | 7.014 |
@@ -827,6 +881,7 @@ Aucun.
 | 72113 | Carnage | 2011 | Comedy | en | FR | 7.006 |
 | 1394 | Nostalgia | 1983 | Romance | other | IT | 7.004 |
 | 9299 | Thesis | 1996 | Horror | es | ES | 7.004 |
+| 9550 | House of Flying Daggers | 2004 | Adventure | zh | other | 7.004 |
 | 31417 | Eyes Without a Face | 1960 | Horror | fr | FR | 7.003 |
 | 1626 | Vivre Sa Vie | 1962 | Drama | fr | FR | 7.001 |
 | 36955 | True Lies | 1994 | Thriller | en | US | 7.0 |
@@ -881,7 +936,6 @@ Aucun.
 | 8440 | Carandiru | 2003 | Drama | other | other | 6.928 |
 | 9322 | Nikita | 1990 | Thriller | fr | FR | 6.927 |
 | 338189 | It's Only the End of the World | 2016 | Drama | fr | CA | 6.927 |
-| 11830 | Tampopo | 1985 | Comedy | ja | JP | 6.925 |
 | 14645 | Santa Claus Is a Stinker | 1982 | Comedy | fr | FR | 6.925 |
 | 12491 | Accattone | 1961 | Drama | it | IT | 6.924 |
 | 71883 | Redline | 2009 | Animation | ja | JP | 6.924 |
@@ -896,6 +950,7 @@ Aucun.
 | 1573 | Die Hard 2 | 1990 | Thriller | en | US | 6.913 |
 | 4481 | Manon of the Spring | 1986 | Drama | fr | FR | 6.91 |
 | 11660 | Following | 1999 | Thriller | en | GB | 6.91 |
+| 1232493 | No Other Land | 2024 | Documentary | other | other | 6.908 |
 | 265169 | Winter Sleep | 2014 | Drama | other | other | 6.906 |
 | 393519 | Raw | 2017 | Horror | fr | other | 6.906 |
 | 596054 | Heroic Losers | 2019 | Thriller | es | other | 6.904 |
@@ -904,8 +959,10 @@ Aucun.
 | 34433 | Dragon Ball Z: Broly - The Legendary Super Saiyan | 1993 | Animation | ja | JP | 6.897 |
 | 17809 | Fist of Legend | 1994 | Action | zh | other | 6.896 |
 | 42733 | Love Meetings | 1965 | Documentary | it | IT | 6.895 |
+| 37769 | The Second Tragic Fantozzi | 1976 | Comedy | it | IT | 6.894 |
 | 586810 | Mars Express | 2023 | Animation | fr | FR | 6.888 |
 | 11713 | Fist of Fury | 1972 | Thriller | zh | other | 6.887 |
+| 56231 | The Working Class Goes to Heaven | 1971 | Drama | it | IT | 6.877 |
 | 896 | The World of Apu | 1959 | Drama | other | IN | 6.876 |
 | 48034 | Little White Lies | 2010 | Comedy | fr | FR | 6.871 |
 | 209274 | Ida | 2013 | Drama | other | other | 6.871 |
@@ -950,22 +1007,29 @@ Aucun.
 | 1062807 | SPY x FAMILY CODE: White | 2023 | Animation | ja | JP | 6.811 |
 | 11854 | Kuch Kuch Hota Hai | 1998 | Music | hi | IN | 6.809 |
 | 16907 | Naruto the Movie: Ninja Clash in the Land of Snow | 2004 | Animation | ja | JP | 6.802 |
+| 21519 | Project A | 1983 | Adventure | zh | other | 6.799 |
 | 2798 | Oscar | 1967 | Comedy | fr | FR | 6.79 |
 | 626872 | Emergency Declaration | 2022 | Thriller | ko | KR | 6.789 |
 | 20878 | Kidnapping, Caucasian Style | 1967 | Comedy | other | other | 6.783 |
 | 303857 | Dragon Ball Z: Resurrection 'F' | 2015 | Animation | ja | JP | 6.778 |
+| 570661 | The Collini Case | 2019 | Thriller | de | DE | 6.777 |
 | 44012 | Jeanne Dielman, 23, quai du Commerce, 1080 Bruxelles | 1976 | Drama | fr | other | 6.772 |
 | 19123 | La Chèvre | 1981 | Adventure | fr | FR | 6.771 |
 | 4727 | Le Gendarme de Saint-Tropez | 1964 | Comedy | fr | FR | 6.77 |
+| 1672 | The Professional | 1981 | Adventure | fr | FR | 6.769 |
 | 12481 | The Big Boss | 1971 | Action | zh | other | 6.767 |
 | 15774 | Swades | 2004 | Drama | hi | IN | 6.767 |
 | 32761 | The Seventh Continent | 1989 | Drama | de | other | 6.765 |
 | 9606 | Metropolis | 2001 | Animation | ja | JP | 6.763 |
+| 484482 | Sink or Swim | 2018 | Comedy | fr | FR | 6.761 |
 | 11502 | Knife in the Water | 1962 | Thriller | other | other | 6.757 |
 | 43003 | F for Fake | 1973 | Documentary | fr | FR | 6.757 |
+| 418472 | The Wild Pear Tree | 2018 | Drama | other | other | 6.757 |
 | 504056 | Big Brother | 2018 | Action | zh | other | 6.755 |
+| 129112 | Wadjda | 2012 | Drama | other | DE | 6.75 |
 | 5558 | The Phantom of Liberty | 1974 | Comedy | fr | FR | 6.744 |
 | 206324 | Bhaag Milkha Bhaag | 2013 | Drama | hi | IN | 6.734 |
+| 379019 | My Blind Date with Life | 2017 | Comedy | de | DE | 6.734 |
 | 19625 | Munna Bhai M.B.B.S. | 2003 | Comedy | hi | IN | 6.728 |
 | 1802 | La Cérémonie | 1995 | Thriller | fr | FR | 6.727 |
 | 11537 | Snake in the Eagle's Shadow | 1978 | Action | zh | other | 6.727 |
@@ -975,8 +1039,8 @@ Aucun.
 | 126963 | Dragon Ball Z: Battle of Gods | 2013 | Animation | ja | JP | 6.725 |
 | 745881 | The Medium | 2021 | Horror | other | KR | 6.725 |
 | 44018 | Vagabond | 1985 | Drama | fr | FR | 6.724 |
+| 579741 | Words Bubble Up Like Soda Pop | 2021 | Animation | ja | JP | 6.72 |
 | 11689 | Crime Busters | 1977 | Action | it | IT | 6.719 |
-| 254201 | The Absent One | 2014 | Thriller | other | other | 6.719 |
 | 14163 | Chak De! India | 2007 | Drama | hi | IN | 6.718 |
 | 11848 | Animal Farm | 1954 | Animation | en | GB | 6.716 |
 | 62395 | The Miracle of Marcelino | 1955 | Drama | es | IT | 6.712 |
@@ -991,10 +1055,8 @@ Aucun.
 | 363579 | The Age of Shadows | 2016 | Thriller | ko | KR | 6.698 |
 | 437109 | The Villainess | 2017 | Thriller | ko | KR | 6.693 |
 | 931102 | Ride On | 2023 | Action | zh | other | 6.692 |
-| 25676 | Rob-B-Hood | 2006 | Action | zh | other | 6.69 |
 | 12627 | La Belle Noiseuse | 1991 | Drama | fr | FR | 6.682 |
 | 4946 | The Swimming Pool | 1969 | Thriller | fr | FR | 6.679 |
-| 8816 | My Life as a Dog | 1985 | Comedy | other | other | 6.678 |
 | 12613 | Street Fighter II: The Animated Movie | 1994 | Animation | ja | JP | 6.672 |
 | 21521 | Project A: Part II | 1987 | Action | zh | other | 6.665 |
 | 40751 | Ashes of Time | 1994 | Action | zh | other | 6.664 |
@@ -1003,21 +1065,14 @@ Aucun.
 | 19703 | A Wednesday! | 2008 | Thriller | hi | IN | 6.657 |
 | 12259 | Sholay | 1975 | Action | hi | IN | 6.655 |
 | 1102776 | AKA | 2023 | Action | fr | FR | 6.648 |
-| 35854 | Flash Point | 2007 | Action | zh | other | 6.641 |
 | 513347 | Flavors of Youth | 2018 | Animation | zh | other | 6.641 |
 | 872906 | Jawan | 2023 | Thriller | hi | IN | 6.637 |
+| 33196 | Tidal Wave | 2009 | Thriller | ko | KR | 6.636 |
 | 390734 | Kingsglaive: Final Fantasy XV | 2016 | Animation | ja | US | 6.613 |
 | 17501 | Don | 2006 | Thriller | hi | IN | 6.608 |
 | 11144 | They Called Him Bulldozer | 1978 | Action | it | DE | 6.607 |
 | 2110 | Wasabi | 2001 | Action | fr | FR | 6.602 |
-| 1160956 | Panda Plan | 2024 | Action | zh | other | 6.598 |
 | 55292 | Shaolin | 2011 | Action | zh | other | 6.597 |
-| 11340 | Banana Joe | 1982 | Action | it | DE | 6.569 |
-| 8047 | Matador | 1986 | Thriller | es | ES | 6.551 |
 | 389868 | Seoul Station | 2016 | Animation | ko | KR | 6.5 |
-| 11614 | Bomber | 1982 | Action | it | IT | 6.494 |
-| 746333 | Superwho? | 2022 | Action | fr | other | 6.437 |
-| 15449 | Don't Die Too Hard! | 2001 | Action | fr | FR | 6.423 |
-| 729720 | The Last Mercenary | 2021 | Action | fr | FR | 6.418 |
 
 La liste complète des exclusions avec leur motif est dans `exclusions.json`.

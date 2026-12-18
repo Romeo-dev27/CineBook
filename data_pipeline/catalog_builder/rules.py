@@ -77,6 +77,8 @@ def passes_discover_filters(item: Dict[str, Any]) -> bool:
 def exclusion_reason(movie: Dict[str, Any], today: Optional[date] = None) -> Optional[str]:
     """Raison d'exclusion d'un film enrichi, ou None s'il est acceptable."""
     today = today or date.today()
+    if movie.get("id") in S.EXCLUDED_IDS:
+        return S.EXCLUDED_IDS[movie["id"]]
     year = year_of(movie.get("release_date"))
     if year is None:
         return "date de sortie absente ou invalide"
