@@ -41,13 +41,70 @@ extension _HomeAppBar on _HomeScreenState {
     );
   }
 
+  /// Navigation principale sur mobile et tablette : trois destinations
+  /// toujours visibles, avec libellé, au lieu d'icônes isolées en haut.
+  Widget _bottomNav() {
+    return NavigationBar(
+      backgroundColor: _colors.surface,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: _colors.accent.withValues(alpha: 0.18),
+      height: 64,
+      selectedIndex: 0,
+      onDestinationSelected: (index) {
+        FocusScope.of(context).unfocus();
+        if (index == 0) {
+          _pageController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
+        } else if (index == 1) {
+          _openLibrary();
+        } else {
+          _scaffoldKey.currentState?.openEndDrawer();
+        }
+      },
+      destinations: [
+        const NavigationDestination(
+          icon: Icon(Icons.explore_outlined),
+          selectedIcon: Icon(Icons.explore),
+          label: 'Découvrir',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.video_library_outlined),
+          selectedIcon: Icon(Icons.video_library),
+          label: 'Bibliothèque',
+        ),
+        NavigationDestination(
+          icon: Badge(
+            isLabelVisible:
+                _authService.isAuthenticated &&
+                _authService.watchlist.isNotEmpty,
+            label: Text('${_authService.watchlist.length}'),
+            child: const Icon(Icons.bookmarks_outlined),
+          ),
+          selectedIcon: const Icon(Icons.bookmarks),
+          label: 'Watchlist',
+          tooltip: _authService.isAuthenticated
+              ? 'Watchlist (${_authService.watchlist.length})'
+              : 'Watchlist',
+        ),
+      ],
+    );
+  }
+
   List<Widget> _appBarActions(bool isCompact) {
+    final isDesktop = !isCompact && MediaQuery.sizeOf(context).width >= 960;
     return [
-      IconButton(
-        tooltip: 'Bibliothèque',
-        icon: const Icon(Icons.video_library_outlined, size: 20),
-        onPressed: _openLibrary,
-      ),
+      if (isDesktop)
+        TextButton.icon(
+          onPressed: _openLibrary,
+          icon: const Icon(Icons.video_library_outlined, size: 18),
+          label: const Text('Bibliothèque'),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+          ),
+        ),
       IconButton(
         tooltip: widget.themeController.themeMode == ThemeMode.dark
             ? 'Passer au thème clair'
@@ -60,24 +117,7 @@ extension _HomeAppBar on _HomeScreenState {
         ),
         onPressed: widget.themeController.toggle,
       ),
-      if (isCompact)
-        IconButton(
-          tooltip: _authService.isAuthenticated
-              ? 'Watchlist (${_authService.watchlist.length})'
-              : 'Watchlist',
-          icon: Badge(
-            isLabelVisible:
-                _authService.isAuthenticated &&
-                _authService.watchlist.isNotEmpty,
-            label: Text('${_authService.watchlist.length}'),
-            child: const Icon(Icons.bookmarks_outlined, size: 21),
-          ),
-          onPressed: () {
-            FocusScope.of(context).unfocus();
-            _scaffoldKey.currentState?.openEndDrawer();
-          },
-        )
-      else
+      if (isDesktop)
         TextButton.icon(
           onPressed: () {
             FocusScope.of(context).unfocus();

@@ -165,31 +165,63 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       ),
       body: movie == null
           ? _buildLoadingOrError(colors)
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildHeader(colors, movie),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: TextStyle(color: colors.ruby, fontSize: 12),
-                    ),
-                    TextButton.icon(
-                      onPressed: _loadDetail,
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('Réessayer'),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  _buildActions(colors, movie),
-                  const SizedBox(height: 24),
-                  _buildSimilarSection(colors),
-                ],
-              ),
+          : Stack(
+              children: [
+                if (movie.backdropUrl != null) _backdrop(colors, movie),
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHeader(colors, movie),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _error!,
+                          style: TextStyle(color: colors.ruby, fontSize: 12),
+                        ),
+                        TextButton.icon(
+                          onPressed: _loadDetail,
+                          icon: const Icon(Icons.refresh, size: 16),
+                          label: const Text('Réessayer'),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      _buildActions(colors, movie),
+                      const SizedBox(height: 24),
+                      _buildSimilarSection(colors),
+                    ],
+                  ),
+                ),
+              ],
             ),
+    );
+  }
+
+  /// Fond cinématographique : l'image du film s'estompe vers la couleur de
+  /// la page pour garder le texte lisible.
+  Widget _backdrop(CineBookColors colors, MovieBrief movie) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 420,
+      child: ExcludeSemantics(
+        child: ShaderMask(
+          shaderCallback: (rect) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x66FFFFFF), Color(0x00FFFFFF)],
+          ).createShader(rect),
+          blendMode: BlendMode.dstIn,
+          child: Image.network(
+            movie.backdropUrl!,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+      ),
     );
   }
 

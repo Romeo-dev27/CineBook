@@ -8,6 +8,7 @@ import '../services/auth_service.dart';
 import '../services/backend_wake_up.dart';
 import '../theme/app_theme.dart';
 import '../widgets/movie_search_bar.dart';
+import '../widgets/poster_pick_tile.dart';
 import '../widgets/reference_card.dart';
 import '../widgets/weight_sliders.dart';
 import '../widgets/recommendation_card.dart';
@@ -55,7 +56,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final ApiService _apiService = ApiService();
   final AuthService _authService = AuthService();
   final ScrollController _pageController = ScrollController();
-  final ScrollController _resultsPanelController = ScrollController();
   final GlobalKey _resultsKey = GlobalKey();
   int _recommendationRequest = 0;
   int _browseRequest = 0;
@@ -105,7 +105,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _authService.removeListener(_onAuthChanged);
     _authService.dispose();
     _pageController.dispose();
-    _resultsPanelController.dispose();
     super.dispose();
   }
 
@@ -149,6 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onOpenAdmin: _authService.isAdmin ? _openAdminDashboard : null,
       ),
       appBar: _appBar(isDesktop, isCompact),
+      bottomNavigationBar: isDesktop ? null : _bottomNav(),
       body: CinematicBackdrop(
         child: SafeArea(
           child: Column(
@@ -170,6 +170,10 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         children: [
           _buildHero(isDesktop: true),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+            child: _buildPickerSection(),
+          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -177,23 +181,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: 440,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
-                  child: _buildControlsSection(),
+                  child: _buildSelectionSection(),
                 ),
               ),
               Expanded(
-                child: (_response?.recommendations.isNotEmpty ?? false)
-                    ? SizedBox(height: 640, child: _buildResultsPanel())
-                    : Container(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            left: BorderSide(
-                              color: _colors.border.withValues(alpha: 0.6),
-                            ),
-                          ),
-                        ),
-                        padding: const EdgeInsets.fromLTRB(32, 4, 32, 40),
-                        child: _buildResultsSection(),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(
+                        color: _colors.border.withValues(alpha: 0.6),
                       ),
+                    ),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(32, 4, 32, 40),
+                  child: _buildResultsSection(),
+                ),
               ),
             ],
           ),

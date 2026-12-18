@@ -63,7 +63,7 @@ void _reveilDuServeurReveilApres() {
         for (final path in ['/movies', '/movies/count', '/genres']) {
           expect(count(log, path), 2, reason: path);
         }
-        expect(find.widgetWithText(ActionChip, 'Film 1'), findsOneWidget);
+        expect(find.widgetWithText(PosterPickTile, 'Film 1'), findsOneWidget);
         expect(find.textContaining('2 FILMS'), findsOneWidget);
         expect(find.text('Suggestions par genre'), findsOneWidget);
         final checks = count(log, '/health');
@@ -108,7 +108,7 @@ void _reveilDuServeurIndisponibleApres() {
         for (final path in ['/movies', '/movies/count', '/genres']) {
           expect(count(log, path), 2, reason: path);
         }
-        expect(find.widgetWithText(ActionChip, 'Film 1'), findsOneWidget);
+        expect(find.widgetWithText(PosterPickTile, 'Film 1'), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );

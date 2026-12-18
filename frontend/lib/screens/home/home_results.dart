@@ -1,34 +1,6 @@
 part of '../home_screen.dart';
 
 extension _HomeResults on _HomeScreenState {
-  Widget _buildResultsPanel() {
-    return Container(
-      key: _resultsKey,
-      decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: _colors.border.withValues(alpha: 0.6)),
-        ),
-      ),
-      padding: const EdgeInsets.fromLTRB(32, 4, 32, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildStreamingFilterBar(),
-          const SizedBox(height: 14),
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _resultsPanelController,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: _buildResultsChildren(),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildResultsSection() {
     return Column(
       key: _resultsKey,

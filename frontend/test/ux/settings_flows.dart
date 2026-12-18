@@ -32,7 +32,10 @@ Future<void> _buildAMix(
   List<http.Request> requests,
 ) async {
   await openWithFirstFilm(tester);
-  await tapVisible(tester, find.widgetWithText(ActionChip, 'Deuxième film'));
+  await tapVisible(
+    tester,
+    find.widgetWithText(PosterPickTile, 'Deuxième film'),
+  );
   expect(find.text('MIX DE 2 FILMS'), findsOneWidget);
   final payload = _lastRecommendation(requests);
   expect(payload['movie_ids'], [1, 2]);
@@ -86,7 +89,7 @@ Future<void> _changeGenreThenClear(
     requests.any((r) => r.url.queryParameters['genre'] == 'Drama'),
     isTrue,
   );
-  expect(find.widgetWithText(ActionChip, 'Deuxième film'), findsNothing);
+  expect(find.widgetWithText(PosterPickTile, 'Deuxième film'), findsNothing);
   expect(find.text('MIX DE 2 FILMS'), findsOneWidget);
   await tapVisible(tester, find.text('Tout effacer'));
   expect(find.byType(ReferenceCard), findsNothing);

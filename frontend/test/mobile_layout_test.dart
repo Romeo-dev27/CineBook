@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:cinebook_frontend/widgets/poster_pick_tile.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -367,7 +368,7 @@ void _messagesDeLaccueilTests() {
       final report = FlutterError.onError;
       if (size.width == 320) _tolerateOverflows(report);
       await openHome(tester, size);
-      await tapVisible(tester, find.widgetWithText(ActionChip, 'Film 1'));
+      await tapVisible(tester, find.widgetWithText(PosterPickTile, 'Film 1'));
       expect(find.byType(SnackBar), findsOneWidget);
       expect(find.textContaining('ajouté au mix'), findsOneWidget);
       expect(find.text('Voir'), findsOneWidget);
@@ -382,7 +383,7 @@ void _messagesDeLaccueilTests() {
     backend,
   ) async {
     await openHome(tester, const Size(390, 844));
-    await tapVisible(tester, find.widgetWithText(ActionChip, 'Film 1'));
+    await tapVisible(tester, find.widgetWithText(PosterPickTile, 'Film 1'));
     await wait(tester, 4);
 
     final bookmark = find.byTooltip('Ajouter à la watchlist');

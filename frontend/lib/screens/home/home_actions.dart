@@ -54,9 +54,6 @@ extension _HomeActions on _HomeScreenState {
         curve: Curves.easeOutCubic,
       );
     }
-    if (_resultsPanelController.hasClients) {
-      _resultsPanelController.jumpTo(0);
-    }
   }
 
   void _toggleSeed(MovieBrief movie) {

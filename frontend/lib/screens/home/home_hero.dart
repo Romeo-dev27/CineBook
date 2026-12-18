@@ -22,7 +22,7 @@ extension _HomeHero on _HomeScreenState {
       ),
       child: Container(
         width: double.infinity,
-        constraints: const BoxConstraints(minHeight: 300),
+        constraints: const BoxConstraints(minHeight: 220),
         decoration: BoxDecoration(
           color: _colors.surface,
           border: Border.all(color: _colors.border),
@@ -92,9 +92,9 @@ extension _HomeHero on _HomeScreenState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _heroEyebrow(isGuest, eyebrowColor, secondary),
-          SizedBox(height: isDesktop ? 42 : 30),
+          SizedBox(height: isDesktop ? 26 : 22),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+            constraints: const BoxConstraints(maxWidth: 860),
             child: Text(
               isGuest
                   ? 'Quel film regarder ce soir ?'
@@ -102,7 +102,7 @@ extension _HomeHero on _HomeScreenState {
               style: TextStyle(
                 fontFamily: AppTheme.displayFont,
                 color: foreground,
-                fontSize: isDesktop ? 58 : 38,
+                fontSize: isDesktop ? 54 : 38,
                 fontWeight: FontWeight.w600,
                 height: 1.02,
                 letterSpacing: -1.2,
@@ -164,15 +164,6 @@ extension _HomeHero on _HomeScreenState {
             ),
           ),
         ),
-        Text(
-          'SÉANCE 001',
-          style: TextStyle(
-            color: secondary,
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.6,
-          ),
-        ),
       ],
     );
   }
@@ -217,8 +208,6 @@ extension _HomeHero on _HomeScreenState {
             ),
           ),
         ),
-        for (final word in const ['AMBIANCE', 'RYTHME', 'DÉCOUVERTE'])
-          _heroKeyword(word, secondary),
         if (featured != null)
           Text(
             'À L’AFFICHE · ${featured.title.toUpperCase()}',
@@ -234,14 +223,4 @@ extension _HomeHero on _HomeScreenState {
       ],
     );
   }
-
-  Widget _heroKeyword(String word, Color color) => Text(
-    word,
-    style: TextStyle(
-      color: color,
-      fontSize: 9,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 1.5,
-    ),
-  );
 }

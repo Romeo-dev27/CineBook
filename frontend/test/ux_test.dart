@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:cinebook_frontend/widgets/poster_pick_tile.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -102,7 +103,7 @@ Future<void> openSettingsAndZeroWeights(WidgetTester tester) async {
 Future<void> openWithFirstFilm(WidgetTester tester) async {
   await tester.pumpWidget(const CineBookApp());
   await frames(tester);
-  await tapVisible(tester, find.widgetWithText(ActionChip, 'Premier film'));
+  await tapVisible(tester, find.widgetWithText(PosterPickTile, 'Premier film'));
 }
 
 void main() {
@@ -156,7 +157,7 @@ void _guestDiscoveryStickySearchAnd(double width) {
           final searchY = tester.getTopLeft(find.byType(TextField)).dy;
           await tapVisible(
             tester,
-            find.widgetWithText(ActionChip, 'Premier film'),
+            find.widgetWithText(PosterPickTile, 'Premier film'),
           );
           expect(find.byType(AuthDialog), findsNothing);
           expect(

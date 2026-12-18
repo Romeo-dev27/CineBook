@@ -1,7 +1,20 @@
 part of '../home_screen.dart';
 
 extension _HomeControls on _HomeScreenState {
+  /// Mobile : choix puis sélection dans une seule colonne.
   Widget _buildControlsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildPickerSection(),
+        const SizedBox(height: 18),
+        _buildSelectionSection(),
+      ],
+    );
+  }
+
+  /// Étape 1 : choisir un film de départ (recherche, genre, rail d'affiches).
+  Widget _buildPickerSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -16,7 +29,14 @@ extension _HomeControls on _HomeScreenState {
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 16),
-        if (_genres.isNotEmpty) _genreDropdown(),
+        if (_genres.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: _genreDropdown(),
+            ),
+          ),
         if (_isLoadingQuickPicks || (_browseError != null && _wakeUp != null))
           const Padding(
             padding: EdgeInsets.all(16),
@@ -43,13 +63,21 @@ extension _HomeControls on _HomeScreenState {
         if (!_isLoadingQuickPicks && _quickPicks.isNotEmpty) ...[
           const SizedBox(height: 14),
           Text(
-            'SÉLECTION RAPIDE',
+            'PROPOSITIONS · TOUCHE UNE AFFICHE',
             style: Theme.of(context).textTheme.labelSmall,
           ),
-          const SizedBox(height: 8),
-          _quickPickChips(),
+          const SizedBox(height: 10),
+          _quickPickRail(),
         ],
-        const SizedBox(height: 18),
+      ],
+    );
+  }
+
+  /// Étape 2 : film(s) de référence, bouton de lancement et réglages.
+  Widget _buildSelectionSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         if (_selectedSeeds.length == 1) ...[
           ReferenceCard(
             movie: _selectedSeeds.first,
@@ -64,7 +92,7 @@ extension _HomeControls on _HomeScreenState {
         _buildStepHeading(
           number: '02',
           eyebrow: 'TA SÉLECTION',
-          title: 'Découvre les films proposés',
+          title: 'Lance ta séance',
         ),
         const SizedBox(height: 10),
         _selectionStatus(),
@@ -94,31 +122,24 @@ extension _HomeControls on _HomeScreenState {
     );
   }
 
-  Widget _quickPickChips() {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: _quickPicks.map((movie) {
-        final isSelected = _selectedSeeds.any((seed) => seed.id == movie.id);
-        return ActionChip(
-          avatar: Icon(
-            isSelected ? Icons.check : Icons.add,
-            size: 13,
-            color: isSelected ? _colors.onAccent : _colors.textMuted,
-          ),
-          label: Text(movie.title),
-          backgroundColor: isSelected
-              ? _colors.accent
-              : _colors.surfaceElevated,
-          side: BorderSide(color: isSelected ? _colors.accent : _colors.border),
-          labelStyle: TextStyle(
-            color: isSelected ? _colors.onAccent : _colors.textSecondary,
-            fontSize: 10,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-          ),
-          onPressed: () => _toggleSeed(movie),
-        );
-      }).toList(),
+  /// Rail d'affiches : toucher une affiche l'ajoute ou la retire de la
+  /// sélection. Remplace les anciennes puces de titres, illisibles de loin.
+  Widget _quickPickRail() {
+    return SizedBox(
+      height: PosterPickTile.height,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _quickPicks.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final movie = _quickPicks[index];
+          return PosterPickTile(
+            movie: movie,
+            selected: _selectedSeeds.any((seed) => seed.id == movie.id),
+            onTap: () => _toggleSeed(movie),
+          );
+        },
+      ),
     );
   }
 
@@ -243,12 +264,15 @@ extension _HomeControls on _HomeScreenState {
         Container(
           width: 34,
           height: 34,
-          color: _colors.accent,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: _colors.accent, width: 1.5),
+          ),
           alignment: Alignment.center,
           child: Text(
             number,
             style: TextStyle(
-              color: _colors.onAccent,
+              color: _colors.accent,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.6,

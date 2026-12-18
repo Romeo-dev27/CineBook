@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:cinebook_frontend/widgets/poster_pick_tile.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -106,7 +107,13 @@ Future<void> _openLibrary(WidgetTester tester, _LibraryBackend backend) async {
   await tester.tap(find.text('3 FILMS · BIBLIOTHÈQUE'));
   await frames(tester);
 
-  expect(find.text('Bibliothèque'), findsOneWidget);
+  expect(
+    find.descendant(
+      of: find.byType(MovieLibraryScreen),
+      matching: find.text('Bibliothèque'),
+    ),
+    findsOneWidget,
+  );
   expect(find.byType(LibraryMovieCard), findsNWidgets(3));
 }
 
@@ -287,7 +294,7 @@ Future<void> _saveFirstRecommendation(
   WidgetTester tester,
   _WatchlistBackend backend,
 ) async {
-  await tapVisible(tester, find.widgetWithText(ActionChip, 'Alpha'));
+  await tapVisible(tester, find.widgetWithText(PosterPickTile, 'Alpha'));
   await tapVisible(tester, find.text('VOIR MA SÉLECTION'));
   await tapVisible(tester, find.byTooltip('Ajouter à la watchlist').first);
   await frames(tester);

@@ -28,14 +28,14 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),
       child: SizedBox(
-        width: isDesktop ? 220 : 150,
-        height: (isDesktop ? 220 : 150) * 1.5,
+        width: isDesktop ? 260 : 170,
+        height: (isDesktop ? 260 : 170) * 1.5,
         child: movie.posterUrl != null
             ? Image.network(
                 movie.posterUrl!,
                 fit: BoxFit.cover,
                 cacheWidth:
-                    ((isDesktop ? 220 : 150) *
+                    ((isDesktop ? 260 : 170) *
                             MediaQuery.devicePixelRatioOf(context))
                         .round(),
                 semanticLabel: 'Affiche de ${movie.title}',
@@ -84,7 +84,7 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
             ...movie.genres.map((genre) => _buildChip(colors, genre)),
             ...movie.atmosphereTags
                 .take(6)
-                .map((tag) => _buildChip(colors, '#$tag')),
+                .map((tag) => _buildChip(colors, tag)),
           ],
         ),
         if (movie.streamingProviders.isNotEmpty) ...[
@@ -108,7 +108,11 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
         ],
         const SizedBox(height: 14),
         Text(
-          'Cadence : ${(movie.pacing * 100).toInt()}%',
+          'Rythme : ${movie.pacing < 0.34
+              ? 'contemplatif'
+              : movie.pacing < 0.67
+              ? 'modéré'
+              : 'soutenu'}',
           style: TextStyle(
             color: colors.cyan,
             fontSize: 11,
