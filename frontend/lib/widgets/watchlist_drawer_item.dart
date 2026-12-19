@@ -87,7 +87,7 @@ extension _WatchlistDrawerItem on WatchlistDrawer {
           Row(
             children: [
               Text(
-                '${movie.year}',
+                '${movie.isSeries ? 'Série · ' : ''}${movie.year}',
                 style: TextStyle(color: colors.textSecondary, fontSize: 11),
               ),
               const SizedBox(width: 8),

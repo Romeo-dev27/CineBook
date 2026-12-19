@@ -115,7 +115,7 @@ class ReferenceCard extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
-          '${movie.year}',
+          '${movie.isSeries ? 'Série · ' : ''}${movie.year}',
           style: TextStyle(
             color: colors.textSecondary,
             fontSize: 11,

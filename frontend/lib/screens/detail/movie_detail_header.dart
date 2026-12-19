@@ -75,7 +75,7 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
           ),
         ],
         const SizedBox(height: 10),
-        _facts(colors, movie),
+        _facts(colors, movie, detail),
         const SizedBox(height: 12),
         Wrap(
           spacing: 6,
@@ -127,12 +127,33 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
     );
   }
 
-  Widget _facts(CineBookColors colors, MovieBrief movie) {
+  Widget _facts(CineBookColors colors, MovieBrief movie, MovieDetail? detail) {
+    final seasons = detail?.numberOfSeasons;
+    final episodes = detail?.numberOfEpisodes;
     return Wrap(
       spacing: 10,
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (movie.isSeries)
+          Container(
+            key: const ValueKey('series-label'),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: colors.accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(3),
+              border: Border.all(color: colors.accent.withValues(alpha: 0.6)),
+            ),
+            child: Text(
+              'SÉRIE',
+              style: TextStyle(
+                color: colors.accent,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
         Text(
           '${movie.year}',
           style: TextStyle(color: colors.textSecondary, fontSize: 12),
@@ -151,6 +172,76 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
         Text(
           '${movie.voteCount} avis',
           style: TextStyle(color: colors.textMuted, fontSize: 11),
+        ),
+        if (seasons != null && seasons > 0)
+          Text(
+            '$seasons saison${seasons > 1 ? 's' : ''}'
+            '${episodes != null && episodes > 0 ? ' · $episodes épisode${episodes > 1 ? 's' : ''}' : ''}',
+            style: TextStyle(color: colors.textSecondary, fontSize: 12),
+          ),
+        if (detail?.statusLabel != null && movie.isSeries)
+          _buildChip(colors, detail!.statusLabel!),
+      ],
+    );
+  }
+
+  /// Liste des saisons d'une série (la saison 0 de TMDb correspond aux « Épisodes spéciaux »).
+  Widget _seasonsSection(CineBookColors colors, MovieDetail detail) {
+    final seasons = detail.seasons.where((s) => s.episodeCount > 0).toList();
+    if (seasons.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const ValueKey('seasons-section'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'SAISONS ET ÉPISODES',
+          style: TextStyle(
+            color: colors.accent,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.4,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final season in seasons)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: colors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      season.seasonNumber == 0
+                          ? 'Épisodes spéciaux'
+                          : 'Saison ${season.seasonNumber}',
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${season.episodeCount} épisode${season.episodeCount > 1 ? 's' : ''}'
+                      '${season.airDate != null && season.airDate!.length >= 4 ? ' · ${season.airDate!.substring(0, 4)}' : ''}',
+                      style: TextStyle(color: colors.textMuted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ],
     );

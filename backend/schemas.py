@@ -18,6 +18,8 @@ EMAIL_MAX_LENGTH = 254
 NOTES_MAX_LENGTH = 2000
 WatchlistStatus = Literal["to_watch", "watched", "favorite"]
 PreferenceLabel = Annotated[str, Field(max_length=100)]
+MediaType = Literal["movie", "tv"]
+MediaFilter = Literal["movie", "tv", "all"]
 
 
 
@@ -69,6 +71,8 @@ class WatchProviderOut(BaseModel):
 
 class MovieBriefOut(BaseModel):
     id: int
+    media_type: MediaType = Field(default="movie", description="« movie » (film) ou « tv » (série)")
+    tmdb_id: Optional[int] = Field(default=None, description="Identifiant TMDb réel (l'id interne d'une série est décalé)")
     title: str
     year: int
     poster_path: Optional[str] = None
@@ -88,11 +92,25 @@ class MovieCountOut(BaseModel):
     filtered: int = Field(description="Nombre de films correspondant aux filtres appliqués")
 
 
+class SeasonOut(BaseModel):
+    season_number: int
+    name: str
+    episode_count: int = 0
+    air_date: Optional[str] = None
+
+
 class MovieDetailOut(MovieBriefOut):
     original_title: Optional[str] = None
     overview: Optional[str] = None
     popularity: float
     color_palette: Optional[ColorPaletteOut] = None
+    # Séries uniquement (None pour un film)
+    original_language: Optional[str] = None
+    first_air_date: Optional[str] = None
+    number_of_seasons: Optional[int] = None
+    number_of_episodes: Optional[int] = None
+    status: Optional[str] = None
+    seasons: List[SeasonOut] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -115,6 +133,7 @@ class RecommendRequest(BaseModel):
     discovery_slider: float = Field(default=0.3, ge=0.0, le=1.0, description="0.0: blockbusters tolérés, 1.0: boost maximal aux pépites méconnues")
     provider: Optional[str] = Field(default=None, description="Filtre optionnel par plateforme de streaming (ex: Netflix, Amazon Prime Video, Apple TV)")
     exclude_ids: Optional[List[int]] = Field(default=None, description="IDs supplémentaires à exclure des recommandations (ex: films déjà dans la Watchlist)")
+    media_type: Optional[MediaFilter] = Field(default=None, description="Restreint les suggestions aux films (« movie »), aux séries (« tv ») ; absent ou « all » : les deux")
 
     def get_movie_ids(self) -> List[int]:
         if self.movie_ids and len(self.movie_ids) > 0:
@@ -133,6 +152,7 @@ class RecommendRequest(BaseModel):
 
 class RecommendationItem(BaseModel):
     id: int
+    media_type: MediaType = "movie"
     title: str
     year: int
     poster_path: Optional[str] = None
@@ -330,6 +350,7 @@ class AdminOverviewOut(BaseModel):
     active_users: int
     admin_count: int
     total_movies: int
+    total_series: int = 0
     total_watchlist_items: int
     total_history_items: int
     avg_movie_rating: float
@@ -353,6 +374,7 @@ class TmdbSearchResultOut(BaseModel):
 
 class AdminTmdbImportRequest(BaseModel):
     tmdb_id: int = Field(ge=1)
+    media_type: MediaType = "movie"
     atmosphere_tags: Optional[List[str]] = None
     pacing: Optional[float] = Field(default=None, ge=0.0, le=1.0)
 
@@ -367,3 +389,26 @@ class AdminMovieUpdateRequest(BaseModel):
     genres: Optional[List[str]] = None
     atmosphere_tags: Optional[List[str]] = None
 
+
+
+class SeriesImportRequest(BaseModel):
+    target: int = Field(default=1000, ge=1, le=2000, description="Nombre total de séries visé dans le catalogue")
+    with_palette: bool = Field(default=True, description="Analyser les couleurs des images (plus lent)")
+
+
+class ImportJobOut(BaseModel):
+    id: int
+    media_type: str
+    status: str = Field(description="running, completed, failed ou interrupted")
+    target: int
+    candidates: int
+    imported: int
+    skipped: int
+    failed: int
+    message: Optional[str] = None
+    series_in_catalog: int = Field(default=0, description="Séries actuellement dans le catalogue")
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)

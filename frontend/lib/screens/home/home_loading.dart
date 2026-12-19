@@ -90,7 +90,7 @@ extension _HomeLoading on _HomeScreenState {
 
   Future<bool> _loadCatalogueCount() async {
     try {
-      final count = await _apiService.getMovieCount();
+      final count = await _apiService.getMovieCount(mediaType: 'movie');
       if (mounted) _update(() => _catalogueCount = count.total);
       return true;
     } catch (_) {

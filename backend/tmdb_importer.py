@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,11 +21,15 @@ import numpy as np
 from PIL import Image
 
 from color_analysis import THUMBNAIL_SIZE, palette_metrics
-from taxonomy import COLOR_KEYS, estimate_pacing, infer_tag_scores
+from taxonomy import COLOR_KEYS, estimate_pacing, infer_tag_scores, normalize_tv_genres
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
 TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p"
 REQUEST_TIMEOUT = 10.0
+# Limites TMDb : en cas de « 429 » (trop de requêtes) ou d'erreur serveur passagère (5xx),
+# on réessaie un petit nombre de fois en respectant l'attente demandée, sans jamais boucler.
+MAX_ATTEMPTS = 4
+MAX_RETRY_WAIT = 30.0
 
 # Seuls formats servis par TMDb : les autres décodeurs de Pillow ne sont jamais sollicités.
 _IMAGE_FORMATS = ("JPEG", "PNG", "WEBP")
@@ -48,7 +53,16 @@ def _get_api_key() -> str:
     return api_key
 
 
-def _tmdb_get_json(path: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def _retry_wait(exc: urllib.error.HTTPError, attempt: int) -> float:
+    """Attente avant un nouvel essai : l'en-tête Retry-After de TMDb, sinon 1 s, 2 s, 4 s..."""
+    try:
+        wait = float(exc.headers.get("Retry-After", "")) if exc.headers else 0.0
+    except (TypeError, ValueError):
+        wait = 0.0
+    return min(MAX_RETRY_WAIT, wait if wait > 0 else float(2 ** attempt))
+
+
+def _tmdb_get_json(path: str, params: Optional[Dict[str, Any]] = None, not_found: str = "Film introuvable sur TMDb.") -> Dict[str, Any]:
     api_key = _get_api_key()
     query_params = {"api_key": api_key}
     if params:
@@ -58,19 +72,30 @@ def _tmdb_get_json(path: str, params: Optional[Dict[str, Any]] = None) -> Dict[s
         url,
         headers={"User-Agent": "CineBook-FastAPI/1.0", "Accept": "application/json"},
     )
-    try:
-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            raise TmdbIntegrationError("Film introuvable sur TMDb.", status_code=404) from exc
-        if exc.code == 401:
-            raise TmdbIntegrationError("Clé API TMDb invalide ou expirée.", status_code=503) from exc
-        raise TmdbIntegrationError(f"Erreur TMDb ({exc.code}).", status_code=502) from exc
-    except Exception as exc:
-        # Le détail brut peut contenir l'URL complète (donc la clé API) : on ne le renvoie jamais au client.
-        logger.warning("Appel TMDb impossible (%s)", type(exc).__name__)
-        raise TmdbIntegrationError("Impossible de joindre TMDb.", status_code=502) from exc
+    for attempt in range(MAX_ATTEMPTS):
+        last_attempt = attempt == MAX_ATTEMPTS - 1
+        try:
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                raise TmdbIntegrationError(not_found, status_code=404) from exc
+            if exc.code == 401:
+                raise TmdbIntegrationError("Clé API TMDb invalide ou expirée.", status_code=503) from exc
+            if (exc.code == 429 or exc.code >= 500) and not last_attempt:
+                time.sleep(_retry_wait(exc, attempt))
+                continue
+            if exc.code == 429:
+                raise TmdbIntegrationError("Limite de requêtes TMDb atteinte, réessayez plus tard.", status_code=429) from exc
+            raise TmdbIntegrationError(f"Erreur TMDb ({exc.code}).", status_code=502) from exc
+        except Exception as exc:
+            # Le détail brut peut contenir l'URL complète (donc la clé API) : on ne le renvoie jamais au client.
+            logger.warning("Appel TMDb impossible (%s)", type(exc).__name__)
+            if not last_attempt and isinstance(exc, (OSError, http.client.HTTPException)):
+                time.sleep(min(MAX_RETRY_WAIT, float(2 ** attempt)))
+                continue
+            raise TmdbIntegrationError("Impossible de joindre TMDb.", status_code=502) from exc
+    raise TmdbIntegrationError("Impossible de joindre TMDb.", status_code=502)  # pragma: no cover
 
 
 def search_tmdb_movies(query: str, year: Optional[int] = None) -> List[Dict[str, Any]]:
@@ -115,6 +140,59 @@ def fetch_tmdb_movie_details(tmdb_id: int) -> Dict[str, Any]:
             "include_image_language": "en,null",
         },
     )
+
+
+def search_tmdb_tv(query: str, year: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Recherche de séries TMDb, au même format que search_tmdb_movies (year = année de première diffusion)."""
+    params: Dict[str, Any] = {
+        "query": query.strip(),
+        "language": "en-US",
+        "include_adult": "false",
+    }
+    if year:
+        params["first_air_date_year"] = year
+
+    data = _tmdb_get_json("/search/tv", params, not_found="Série introuvable sur TMDb.")
+    results = []
+    for item in data.get("results", [])[:15]:
+        first_air = item.get("first_air_date") or ""
+        try:
+            parsed_year = int(first_air[:4]) if len(first_air) >= 4 else 0
+        except ValueError:
+            parsed_year = 0
+        results.append(
+            {
+                "tmdb_id": int(item["id"]),
+                "title": item.get("name") or item.get("original_name") or "Sans titre",
+                "original_title": item.get("original_name"),
+                "year": parsed_year,
+                "overview": item.get("overview") or "",
+                "poster_path": item.get("poster_path"),
+                "backdrop_path": item.get("backdrop_path"),
+                "vote_average": float(item.get("vote_average") or 0.0),
+                "vote_count": int(item.get("vote_count") or 0),
+            }
+        )
+    return results
+
+
+def fetch_tmdb_tv_details(tmdb_id: int) -> Dict[str, Any]:
+    return _tmdb_get_json(
+        f"/tv/{tmdb_id}",
+        {
+            "language": "en-US",
+            "append_to_response": "keywords,images",
+            "include_image_language": "en,null",
+        },
+        not_found="Série introuvable sur TMDb.",
+    )
+
+
+def discover_tmdb_tv(params: Dict[str, Any], page: int) -> Dict[str, Any]:
+    """Une page (20 séries) de /discover/tv ; TMDb n'en sert jamais plus de 500 par requête."""
+    query = {"language": "en-US", "include_adult": "false", "page": page}
+    query.update(params)
+    return _tmdb_get_json("/discover/tv", query, not_found="Page TMDb introuvable.")
 
 
 def extract_palette_from_backdrop_bytes(img_bytes: bytes) -> Optional[Dict[str, float]]:
@@ -171,14 +249,22 @@ def extract_movie_palette(movie_data: Dict[str, Any]) -> Optional[Dict[str, floa
 
 def infer_atmosphere_and_pacing(movie_data: Dict[str, Any]) -> Tuple[List[str], float]:
     """Tags d'ambiance et rythme déduits des genres, mots-clés et synopsis TMDb."""
-    genres = [g["name"].lower() for g in movie_data.get("genres", []) if g.get("name")]
+    genre_names = [g["name"] for g in movie_data.get("genres", []) if g.get("name")]
+    if "number_of_seasons" in movie_data:  # réponse /tv : genres de séries -> vocabulaire des films
+        genre_names = normalize_tv_genres(genre_names)
+    genres = [name.lower() for name in genre_names]
     keywords = [
         k["name"].lower()
-        for k in movie_data.get("keywords", {}).get("keywords", [])
+        for k in (movie_data.get("keywords") or {}).get("keywords", (movie_data.get("keywords") or {}).get("results", []))
         if k.get("name")
     ]
     overview = (movie_data.get("overview") or "").lower()
 
     scores = infer_tag_scores(genres, " ".join(genres + keywords + [overview]))
-    pacing = estimate_pacing(genres, scores, movie_data.get("runtime") or 110)
+    # Film : durée du film. Série : durée typique d'un épisode (45 min par défaut).
+    episode_runtimes = movie_data.get("episode_run_time") or []
+    runtime = movie_data.get("runtime") or (episode_runtimes[0] if episode_runtimes else 0)
+    if not runtime:
+        runtime = 45 if "number_of_seasons" in movie_data else 110
+    pacing = estimate_pacing(genres, scores, runtime)
     return [tag for tag, active in scores.items() if active], pacing

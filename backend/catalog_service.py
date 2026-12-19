@@ -8,14 +8,17 @@ il lève des exceptions métier que les routes traduisent en codes de réponse.
 
 from typing import Any, Dict, List, Optional
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from models import AtmosphereTag, Genre, Movie, MovieColorPalette, MovieVector
+from models import MEDIA_MOVIE, MEDIA_TV, AtmosphereTag, Genre, Movie, MovieColorPalette, MovieVector, internal_id
 from movie_utils import COLOR_KEYS, compute_movie_vectors
 from schemas import AdminMovieUpdateRequest
+from taxonomy import normalize_tv_genres
 from tmdb_importer import (
     extract_movie_palette,
     fetch_tmdb_movie_details,
+    fetch_tmdb_tv_details,
     infer_atmosphere_and_pacing,
 )
 
@@ -30,7 +33,8 @@ class MovieAlreadyExistsError(Exception):
     """Le film est déjà présent dans le catalogue."""
 
     def __init__(self, movie: Movie):
-        super().__init__(f"Le film '{movie.title}' (ID TMDb {movie.id}) est déjà dans le catalogue.")
+        kind = "La série" if movie.media_type == MEDIA_TV else "Le film"
+        super().__init__(f"{kind} '{movie.title}' (ID TMDb {movie.tmdb_id or movie.id}) est déjà dans le catalogue.")
 
 
 def _parse_release_year(release_date: Optional[str]) -> int:
@@ -106,7 +110,7 @@ def import_movie_from_tmdb(
 
     Lève MovieAlreadyExistsError ou TmdbIntegrationError.
     """
-    existing = db.query(Movie).filter(Movie.id == tmdb_id).first()
+    existing = db.query(Movie).filter(Movie.media_type == MEDIA_MOVIE, Movie.tmdb_id == tmdb_id).first()
     if existing:
         raise MovieAlreadyExistsError(existing)
 
@@ -134,6 +138,88 @@ def import_movie_from_tmdb(
 
     db.add(movie)
     db.commit()
+    db.refresh(movie)
+    return movie
+
+
+def find_series(db: Session, tmdb_id: int) -> Optional[Movie]:
+    """La série de ce numéro TMDb, si elle est déjà dans le catalogue."""
+    return db.query(Movie).filter(Movie.media_type == MEDIA_TV, Movie.tmdb_id == tmdb_id).first()
+
+
+def _season_summaries(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Résumé de chaque saison (numéro, nom, nombre d'épisodes, date), tel que donné par TMDb."""
+    return [
+        {
+            "season_number": int(season.get("season_number") or 0),
+            "name": season.get("name") or f"Saison {season.get('season_number')}",
+            "episode_count": int(season.get("episode_count") or 0),
+            "air_date": season.get("air_date"),
+        }
+        for season in data.get("seasons") or []
+    ]
+
+
+def import_series_from_tmdb(
+    db: Session,
+    tmdb_id: int,
+    atmosphere_tags: Optional[List[str]] = None,
+    pacing: Optional[float] = None,
+    with_palette: bool = True,
+) -> Movie:
+    """
+    Ajoute une série TMDb au catalogue (même table que les films, media_type « tv »).
+
+    L'identifiant interne est TV_ID_OFFSET + identifiant TMDb : il ne peut pas entrer en
+    collision avec un film, et rejouer l'import ne crée jamais de doublon.
+
+    Lève MovieAlreadyExistsError ou TmdbIntegrationError.
+    """
+    existing = find_series(db, tmdb_id)
+    if existing:
+        raise MovieAlreadyExistsError(existing)
+
+    data: Dict[str, Any] = fetch_tmdb_tv_details(tmdb_id)
+    inferred_tags, inferred_pacing = infer_atmosphere_and_pacing(data)
+    palette = extract_movie_palette(data) if with_palette else None
+    first_air_date = data.get("first_air_date") or None
+
+    movie = Movie(
+        id=internal_id(MEDIA_TV, int(data["id"])),
+        media_type=MEDIA_TV,
+        tmdb_id=int(data["id"]),
+        title=data.get("name") or data.get("original_name") or "Sans titre",
+        original_title=data.get("original_name"),
+        year=_parse_release_year(first_air_date),
+        first_air_date=first_air_date,
+        overview=data.get("overview") or "",
+        poster_path=data.get("poster_path"),
+        backdrop_path=data.get("backdrop_path"),
+        vote_average=float(data.get("vote_average") or 0.0),
+        vote_count=int(data.get("vote_count") or 0),
+        popularity=float(data.get("popularity") or 0.0),
+        original_language=data.get("original_language"),
+        number_of_seasons=data.get("number_of_seasons"),
+        number_of_episodes=data.get("number_of_episodes"),
+        status=data.get("status"),
+        seasons=_season_summaries(data),
+        pacing=pacing if pacing is not None else inferred_pacing,
+        genres=_resolve_genres(db, normalize_tv_genres(g["name"] for g in data.get("genres", []) if g.get("name"))),
+        atmosphere_tags=_resolve_tags(db, atmosphere_tags or inferred_tags),
+        color_palette=MovieColorPalette(**palette) if palette else None,
+    )
+    _refresh_feature_vector(movie)
+
+    db.add(movie)
+    try:
+        db.commit()
+    except IntegrityError:
+        # Une importation concurrente a ajouté la même série entre-temps : pas de doublon.
+        db.rollback()
+        existing = find_series(db, tmdb_id)
+        if existing:
+            raise MovieAlreadyExistsError(existing)
+        raise
     db.refresh(movie)
     return movie
 

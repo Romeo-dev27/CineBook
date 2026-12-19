@@ -130,7 +130,7 @@ Future<void> _searchAndOpenDetails(
   await tester.pump(const Duration(milliseconds: 400));
   await frames(tester);
   expect(find.byType(LibraryMovieCard), findsOneWidget);
-  expect(find.text('1 film sur 3'), findsOneWidget);
+  expect(find.text('1 titre sur 3'), findsOneWidget);
 
   await tester.tap(find.byType(LibraryMovieCard));
   await frames(tester);

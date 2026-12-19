@@ -167,6 +167,46 @@ class AdminService {
     );
   }
 
+  /// Dernier import de séries, ou null s'il n'y en a jamais eu.
+  Future<SeriesImportJob?> getLatestSeriesImport() async {
+    final uri = Uri.parse('$baseUrl/admin/series/import/latest');
+    final response = await authService.authorizedRequest(
+      (headers) => http.get(uri, headers: headers),
+    );
+    if (response.statusCode == 200) {
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      return data == null
+          ? null
+          : SeriesImportJob.fromJson(data as Map<String, dynamic>);
+    }
+    throw ApiException.fromResponse(
+      response,
+      'Impossible de lire l’état de l’import des séries.',
+    );
+  }
+
+  /// Lance (ou reprend) l'import jusqu'à [target] séries au total.
+  Future<SeriesImportJob> startSeriesImport({int target = 1000}) async {
+    final uri = Uri.parse('$baseUrl/admin/series/import');
+    final response = await authService.authorizedRequest(
+      (headers) => http.post(
+        uri,
+        headers: {...headers, 'Content-Type': 'application/json'},
+        body: jsonEncode({'target': target}),
+      ),
+    );
+    if (response.statusCode == 202) {
+      return SeriesImportJob.fromJson(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+      );
+    }
+    throw ApiException.fromResponse(
+      response,
+      'Impossible de lancer l’import des séries.',
+      serverMessage: _tmdbUnavailable,
+    );
+  }
+
   Future<MovieDetail> updateMovie(
     int movieId, {
     required String title,

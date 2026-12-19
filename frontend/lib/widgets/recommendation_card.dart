@@ -166,7 +166,7 @@ class RecommendationCard extends StatelessWidget {
                 ),
               ),
               child: Text(
-                'N° ${rank.toString().padLeft(2, '0')}',
+                'N° ${rank.toString().padLeft(2, '0')}${item.isSeries ? ' · SÉRIE' : ''}',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 10,

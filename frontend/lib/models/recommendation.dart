@@ -86,6 +86,7 @@ class RecommendationWeights {
 /// Un film recommandé avec son score mathématique et son explication
 class RecommendationItem {
   final int id;
+  final String mediaType;
   final String title;
   final int year;
   final String? posterPath;
@@ -104,6 +105,7 @@ class RecommendationItem {
 
   RecommendationItem({
     required this.id,
+    this.mediaType = 'movie',
     required this.title,
     required this.year,
     this.posterPath,
@@ -129,11 +131,14 @@ class RecommendationItem {
       ? 'https://image.tmdb.org/t/p/w1280$backdropPath'
       : null;
 
+  bool get isSeries => mediaType == 'tv';
+
   bool get isDiscoveryGem => discoveryFactor > 1.05;
 
   MovieBrief toMovieBrief() {
     return MovieBrief(
       id: id,
+      mediaType: mediaType,
       title: title,
       year: year,
       posterPath: posterPath,
@@ -159,6 +164,7 @@ class RecommendationItem {
 
     return RecommendationItem(
       id: briefFields.id,
+      mediaType: briefFields.mediaType,
       title: briefFields.title,
       year: briefFields.year,
       posterPath: briefFields.posterPath,

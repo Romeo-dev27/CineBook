@@ -8,7 +8,7 @@ côté serveur via Depends(require_admin).
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -17,10 +17,14 @@ from catalog_service import (
     MovieAlreadyExistsError,
     MovieNotFoundError,
     import_movie_from_tmdb,
+    import_series_from_tmdb,
     update_movie,
 )
-from database import get_db
+from database import SessionLocal, get_db
 from models import (
+    MEDIA_MOVIE,
+    MEDIA_TV,
+    CatalogImportJob,
     ROLES,
     ROLE_ADMIN,
     ROLE_USER,
@@ -33,7 +37,7 @@ from models import (
     movie_atmosphere_tags,
     movie_genres,
 )
-from movie_utils import to_movie_brief_out
+from movie_utils import series_detail_fields, to_movie_brief_out
 from schemas import (
     AdminMovieUpdateRequest,
     AdminOverviewOut,
@@ -42,11 +46,14 @@ from schemas import (
     AdminUserRoleUpdate,
     AdminUserStatusUpdate,
     GenreCountOut,
+    ImportJobOut,
     MovieDetailOut,
+    SeriesImportRequest,
     ColorPaletteOut,
     TmdbSearchResultOut,
 )
-from tmdb_importer import TmdbIntegrationError, search_tmdb_movies
+from series_service import count_series, create_job, get_running_job, run_series_import
+from tmdb_importer import TmdbIntegrationError, search_tmdb_movies, search_tmdb_tv
 
 router = APIRouter(
     prefix="/api/admin",
@@ -80,6 +87,7 @@ def _to_movie_detail_out(movie: Movie) -> MovieDetailOut:
         overview=movie.overview,
         popularity=movie.popularity,
         color_palette=palette_out,
+        **series_detail_fields(movie),
     )
 
 
@@ -90,7 +98,8 @@ def get_admin_overview(db: Session = Depends(get_db)):
     total_users = db.query(User).count()
     active_users = db.query(User).filter(User.is_active == True).count()
     admin_count = db.query(User).filter(User.role == ROLE_ADMIN, User.is_active == True).count()
-    total_movies = db.query(Movie).count()
+    total_movies = db.query(Movie).filter(Movie.media_type == MEDIA_MOVIE).count()
+    total_series = db.query(Movie).filter(Movie.media_type == MEDIA_TV).count()
     total_watchlist_items = db.query(WatchlistItem).count()
     total_history_items = db.query(ViewingHistoryItem).count()
     avg_rating = db.query(func.avg(Movie.vote_average)).scalar() or 0.0
@@ -125,6 +134,7 @@ def get_admin_overview(db: Session = Depends(get_db)):
         active_users=active_users,
         admin_count=admin_count,
         total_movies=total_movies,
+        total_series=total_series,
         total_watchlist_items=total_watchlist_items,
         total_history_items=total_history_items,
         avg_movie_rating=round(float(avg_rating), 2),
@@ -256,11 +266,15 @@ def update_user_role(
 @router.get("/movies", response_model=List[MovieDetailOut], summary="Lister et rechercher le catalogue admin")
 def admin_list_movies(
     query: Optional[str] = Query(None),
+    media_type: Optional[str] = Query(None, description="movie, tv ou all (défaut : tout)"),
     limit: int = Query(100, ge=1, le=300),
     skip: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    movies = db.query(Movie).order_by(Movie.title.asc(), Movie.id.asc()).all()
+    base_query = db.query(Movie)
+    if media_type in (MEDIA_MOVIE, MEDIA_TV):
+        base_query = base_query.filter(Movie.media_type == media_type)
+    movies = base_query.order_by(Movie.title.asc(), Movie.id.asc()).all()
     if query and query.strip():
         needle = query.strip().lower()
         movies = [
@@ -272,18 +286,21 @@ def admin_list_movies(
     return [_to_movie_detail_out(m) for m in movies[skip : skip + limit]]
 
 
-@router.get("/tmdb/search", response_model=List[TmdbSearchResultOut], summary="Rechercher des films sur TMDb")
+@router.get("/tmdb/search", response_model=List[TmdbSearchResultOut], summary="Rechercher des films ou des séries sur TMDb")
 def admin_search_tmdb(
-    query: str = Query(..., min_length=1, description="Titre du film à rechercher sur TMDb"),
+    query: str = Query(..., min_length=1, description="Titre à rechercher sur TMDb"),
     year: Optional[int] = Query(None, ge=1888, le=2100),
+    media_type: str = Query(MEDIA_MOVIE, pattern="^(movie|tv)$", description="movie (défaut) ou tv"),
     db: Session = Depends(get_db),
 ):
+    search = search_tmdb_tv if media_type == MEDIA_TV else search_tmdb_movies
     try:
-        results = search_tmdb_movies(query=query, year=year)
+        results = search(query=query, year=year)
     except TmdbIntegrationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message)
 
-    existing_ids = {row[0] for row in db.query(Movie.id).all()}
+    # Identifiants TMDb déjà présents POUR CE TYPE (un film et une série peuvent partager un numéro).
+    existing_ids = {row[0] for row in db.query(Movie.tmdb_id).filter(Movie.media_type == media_type).all()}
     return [
         TmdbSearchResultOut(**item, already_in_catalog=item["tmdb_id"] in existing_ids)
         for item in results
@@ -300,8 +317,9 @@ def admin_import_movie_from_tmdb(
     req: AdminTmdbImportRequest,
     db: Session = Depends(get_db),
 ):
+    importer = import_series_from_tmdb if req.media_type == MEDIA_TV else import_movie_from_tmdb
     try:
-        movie = import_movie_from_tmdb(
+        movie = importer(
             db, req.tmdb_id, atmosphere_tags=req.atmosphere_tags, pacing=req.pacing
         )
     except MovieAlreadyExistsError as exc:
@@ -350,3 +368,51 @@ def admin_delete_movie(
         "status": "success",
         "message": f"Film '{title}' retiré du catalogue CineBook (TMDb inchangé).",
     }
+
+
+# ── 4. Importation en masse de séries TV ──────────────────────────────────────
+
+def _to_job_out(job: CatalogImportJob, db: Session) -> ImportJobOut:
+    out = ImportJobOut.model_validate(job)
+    out.series_in_catalog = count_series(db)
+    return out
+
+
+def _run_import_in_background(job_id: int, target: int, with_palette: bool) -> None:
+    """Exécutée après la réponse HTTP, avec sa propre session (celle de la requête est fermée)."""
+    db = SessionLocal()
+    try:
+        run_series_import(db, job_id, target=target, with_palette=with_palette)
+    finally:
+        db.close()
+
+
+@router.post(
+    "/series/import",
+    response_model=ImportJobOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Lancer (ou reprendre) l'importation de séries TMDb",
+)
+def start_series_import(
+    req: SeriesImportRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """Ajoute des séries jusqu'à `target` au total. Les séries déjà présentes sont ignorées :
+    relancer après une interruption reprend simplement là où l'import s'était arrêté."""
+    if get_running_job(db):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Un import de séries est déjà en cours.")
+    job = create_job(db, req.target)
+    background_tasks.add_task(_run_import_in_background, job.id, req.target, req.with_palette)
+    return _to_job_out(job, db)
+
+
+@router.get(
+    "/series/import/latest",
+    response_model=Optional[ImportJobOut],
+    summary="État du dernier import de séries (null s'il n'y en a jamais eu)",
+)
+def latest_series_import(db: Session = Depends(get_db)):
+    get_running_job(db)  # marque « interrompu » un import dont le serveur s'est arrêté
+    job = db.query(CatalogImportJob).order_by(CatalogImportJob.id.desc()).first()
+    return _to_job_out(job, db) if job else None

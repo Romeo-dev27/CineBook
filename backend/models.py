@@ -11,7 +11,7 @@ Schéma :
 
 from datetime import datetime, timezone
 from sqlalchemy import (
-    Column, Integer, String, Float, Text, Boolean, ForeignKey, Table, JSON, DateTime, UniqueConstraint, event
+    Column, Integer, String, Float, Text, Boolean, ForeignKey, Table, JSON, DateTime, UniqueConstraint, Index, event
 )
 from sqlalchemy.orm import relationship
 from database import Base
@@ -23,6 +23,25 @@ from search_utils import normalize_text
 ROLE_USER = "USER"
 ROLE_ADMIN = "ADMIN"
 ROLES = (ROLE_USER, ROLE_ADMIN)
+
+
+# ── Types de contenu : films et séries partagent la table « movies » ───────────
+#
+# Les favoris, l'historique, les vecteurs de recommandation et les palettes pointent
+# déjà vers movies.id. Garder une seule table évite de dupliquer toute cette mécanique.
+# Les films gardent id = identifiant TMDb (rien ne change pour eux). Les identifiants
+# TMDb des films et des séries se recoupent (« 1396 » existe dans les deux), donc une
+# série reçoit l'identifiant interne TV_ID_OFFSET + son identifiant TMDb ; son vrai
+# identifiant TMDb est conservé dans la colonne tmdb_id.
+MEDIA_MOVIE = "movie"
+MEDIA_TV = "tv"
+MEDIA_TYPES = (MEDIA_MOVIE, MEDIA_TV)
+TV_ID_OFFSET = 100_000_000
+
+
+def internal_id(media_type: str, tmdb_id: int) -> int:
+    """Identifiant interne (movies.id) d'un contenu TMDb."""
+    return TV_ID_OFFSET + int(tmdb_id) if media_type == MEDIA_TV else int(tmdb_id)
 
 
 # ── Tables d'association Many-to-Many ──────────────────────────────────────────
@@ -69,9 +88,17 @@ class AtmosphereTag(Base):
 
 
 class Movie(Base):
-    __tablename__ = "movies"
+    """Un titre du catalogue : un film (media_type « movie ») ou une série (« tv »)."""
 
-    id = Column(Integer, primary_key=True, index=True)  # ID TMDb
+    __tablename__ = "movies"
+    __table_args__ = (
+        # Un même identifiant TMDb peut exister une fois comme film ET une fois comme série.
+        Index("uq_movies_media_type_tmdb_id", "media_type", "tmdb_id", unique=True),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)  # Film : ID TMDb. Série : TV_ID_OFFSET + ID TMDb.
+    media_type = Column(String(10), nullable=False, default=MEDIA_MOVIE, server_default=MEDIA_MOVIE, index=True)
+    tmdb_id = Column(Integer, nullable=True)  # Vrai identifiant TMDb (= id pour les films)
     title = Column(String(255), nullable=False, index=True)
     # Titre sans accents ni majuscules, tenu à jour automatiquement (voir plus bas) :
     # permet une recherche « amelie » -> « Amélie » faite par SQL et non en Python.
@@ -85,6 +112,14 @@ class Movie(Base):
     vote_count = Column(Integer, default=0, index=True)
     popularity = Column(Float, default=0.0, index=True)
     pacing = Column(Float, default=0.5)  # 0.0 (lent) à 1.0 (rapide)
+
+    # Champs propres aux séries (NULL pour les films)
+    original_language = Column(String(10), nullable=True)
+    first_air_date = Column(String(10), nullable=True)  # « AAAA-MM-JJ »
+    number_of_seasons = Column(Integer, nullable=True)
+    number_of_episodes = Column(Integer, nullable=True)
+    status = Column(String(50), nullable=True)  # ex. « Returning Series », « Ended »
+    seasons = Column(JSON, nullable=True)  # [{season_number, name, episode_count, air_date}]
 
     # Relations
     # order_by : sans tri explicite, SQLite renvoie les genres/tags par identifiant croissant
@@ -113,8 +148,20 @@ class Movie(Base):
         lazy="joined"
     )
 
+    def __init__(self, **kwargs):
+        # Valeurs par défaut posées dès la création de l'objet (et non à l'enregistrement) :
+        # un film créé sans media_type est un film, et tmdb_id suit son id.
+        kwargs.setdefault("media_type", MEDIA_MOVIE)
+        if kwargs.get("tmdb_id") is None and kwargs["media_type"] == MEDIA_MOVIE and kwargs.get("id") is not None:
+            kwargs["tmdb_id"] = kwargs["id"]
+        super().__init__(**kwargs)
+
+    @property
+    def is_series(self) -> bool:
+        return self.media_type == MEDIA_TV
+
     def __repr__(self) -> str:
-        return f"<Movie(id={self.id}, title='{self.title}', year={self.year})>"
+        return f"<Movie(id={self.id}, type={self.media_type}, title='{self.title}', year={self.year})>"
 
 
 @event.listens_for(Movie.title, "set")
@@ -245,3 +292,34 @@ class ViewingHistoryItem(Base):
     def __repr__(self) -> str:
         return f"<ViewingHistoryItem(id={self.id}, user_id={self.user_id}, movie_id={self.movie_id})>"
 
+
+
+# ── Suivi des importations en masse (séries TV) ───────────────────────────────
+
+IMPORT_RUNNING = "running"
+IMPORT_COMPLETED = "completed"
+IMPORT_FAILED = "failed"
+IMPORT_INTERRUPTED = "interrupted"
+
+
+class CatalogImportJob(Base):
+    """Progression d'une importation en masse, lisible par tous les workers du serveur.
+
+    Stockée en base (et non en mémoire) car uvicorn lance plusieurs processus : celui qui
+    répond à « où en est l'import ? » n'est pas forcément celui qui l'exécute.
+    """
+
+    __tablename__ = "catalog_import_jobs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    media_type = Column(String(10), nullable=False, default=MEDIA_TV)
+    status = Column(String(20), nullable=False, default=IMPORT_RUNNING, index=True)
+    target = Column(Integer, nullable=False)           # nombre de séries visé au total
+    candidates = Column(Integer, nullable=False, default=0)  # séries sélectionnées sur TMDb
+    imported = Column(Integer, nullable=False, default=0)    # nouvelles séries ajoutées
+    skipped = Column(Integer, nullable=False, default=0)     # déjà présentes dans le catalogue
+    failed = Column(Integer, nullable=False, default=0)      # erreurs TMDb ou données inutilisables
+    message = Column(String(500), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    finished_at = Column(DateTime, nullable=True)

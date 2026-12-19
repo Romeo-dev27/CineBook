@@ -204,6 +204,7 @@ class AdminOverview {
   final int activeUsers;
   final int adminCount;
   final int totalMovies;
+  final int totalSeries;
   final int totalWatchlistItems;
   final int totalHistoryItems;
   final double avgMovieRating;
@@ -216,6 +217,7 @@ class AdminOverview {
     required this.activeUsers,
     required this.adminCount,
     required this.totalMovies,
+    this.totalSeries = 0,
     required this.totalWatchlistItems,
     required this.totalHistoryItems,
     required this.avgMovieRating,
@@ -230,6 +232,7 @@ class AdminOverview {
       activeUsers: (json['active_users'] as num?)?.toInt() ?? 0,
       adminCount: (json['admin_count'] as num?)?.toInt() ?? 0,
       totalMovies: (json['total_movies'] as num?)?.toInt() ?? 0,
+      totalSeries: (json['total_series'] as num?)?.toInt() ?? 0,
       totalWatchlistItems:
           (json['total_watchlist_items'] as num?)?.toInt() ?? 0,
       totalHistoryItems: (json['total_history_items'] as num?)?.toInt() ?? 0,
@@ -294,6 +297,52 @@ class TmdbSearchResult {
       voteAverage: (json['vote_average'] as num?)?.toDouble() ?? 0.0,
       voteCount: (json['vote_count'] as num?)?.toInt() ?? 0,
       alreadyInCatalog: json['already_in_catalog'] as bool? ?? false,
+    );
+  }
+}
+
+/// Progression d'une importation en masse de séries (table catalog_import_jobs côté serveur).
+class SeriesImportJob {
+  final int id;
+  final String status; // running, completed, failed, interrupted
+  final int target;
+  final int candidates;
+  final int imported;
+  final int skipped;
+  final int failed;
+  final int seriesInCatalog;
+  final String? message;
+
+  const SeriesImportJob({
+    required this.id,
+    required this.status,
+    required this.target,
+    required this.candidates,
+    required this.imported,
+    required this.skipped,
+    required this.failed,
+    required this.seriesInCatalog,
+    this.message,
+  });
+
+  bool get isRunning => status == 'running';
+
+  /// Avancement de 0.0 à 1.0 vers la cible, d'après les séries réellement présentes.
+  double get progress =>
+      target <= 0 ? 0.0 : (seriesInCatalog / target).clamp(0.0, 1.0);
+
+  factory SeriesImportJob.fromJson(Map<String, dynamic> json) {
+    int n(String key) => (json[key] as num?)?.toInt() ?? 0;
+    return SeriesImportJob(
+      id: n('id'),
+      status: json['status'] as String? ?? 'failed',
+      target: n('target'),
+      candidates: n('candidates'),
+      imported: n('imported'),
+      skipped: n('skipped'),
+      failed: n('failed'),
+      seriesInCatalog: n('series_in_catalog'),
+      message: json['message'] as String?,
     );
   }
 }

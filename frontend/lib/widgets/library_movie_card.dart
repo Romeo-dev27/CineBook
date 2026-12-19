@@ -3,6 +3,42 @@ import '../models/movie.dart';
 import '../theme/app_theme.dart';
 import 'streaming_badges.dart';
 
+/// Pastille « Série » posée sur l'affiche, pour distinguer d'un coup d'œil séries et films.
+class _SeriesBadge extends StatelessWidget {
+  final CineBookColors colors;
+
+  const _SeriesBadge({required this.colors});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('series-badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: colors.gold.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.live_tv_outlined, size: 11, color: colors.gold),
+          const SizedBox(width: 4),
+          const Text(
+            'SÉRIE',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class LibraryMovieCard extends StatelessWidget {
   final MovieBrief movie;
   final VoidCallback onOpenDetails;
@@ -37,18 +73,18 @@ class LibraryMovieCard extends StatelessWidget {
                 ),
                 child: AspectRatio(
                   aspectRatio: 2 / 3,
-                  child: movie.posterUrl != null
-                      ? Image.network(
-                          movie.posterUrl!,
-                          fit: BoxFit.cover,
-                          cacheWidth:
-                              (220 * MediaQuery.devicePixelRatioOf(context))
-                                  .round(),
-                          semanticLabel: 'Affiche de ${movie.title}',
-                          errorBuilder: (context, error, stackTrace) =>
-                              _buildPlaceholder(colors),
-                        )
-                      : _buildPlaceholder(colors),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _poster(context, colors),
+                      if (movie.isSeries)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: _SeriesBadge(colors: colors),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               _details(context, colors),
@@ -56,6 +92,17 @@ class LibraryMovieCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _poster(BuildContext context, CineBookColors colors) {
+    if (movie.posterUrl == null) return _buildPlaceholder(colors);
+    return Image.network(
+      movie.posterUrl!,
+      fit: BoxFit.cover,
+      cacheWidth: (220 * MediaQuery.devicePixelRatioOf(context)).round(),
+      semanticLabel: 'Affiche de ${movie.title}',
+      errorBuilder: (context, error, stackTrace) => _buildPlaceholder(colors),
     );
   }
 
