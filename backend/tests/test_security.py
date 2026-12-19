@@ -252,4 +252,6 @@ def test_register_rejects_oversized_email():
 
 def test_admin_creation_follows_the_password_policy():
     with pytest.raises(ValueError):
-        promote_or_create_admin(_email(), create_if_missing=True, password=_secret()[:7])
+        promote_or_create_admin(
+            _email(), create_if_missing=True, password=_secret()[:7], require_postgres=False
+        )
