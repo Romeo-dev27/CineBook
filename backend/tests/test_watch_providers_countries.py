@@ -192,6 +192,17 @@ def test_normalize_response_keeps_asked_countries_merges_variants_and_all_kinds(
     assert entry["DZ"]["rent"] == []
 
 
+def test_normalize_response_removes_channel_variants_whatever_their_case():
+    raw = {"results": {"FR": {"flatrate": [
+        {"provider_id": 531, "provider_name": "Paramount Plus", "logo_path": "/p.png"},
+        {"provider_id": 1853, "provider_name": "Paramount Plus Apple TV channel", "logo_path": "/p2.png"},
+        {"provider_id": 9999, "provider_name": "France TV Amazon Channel", "logo_path": "/f.png"},
+    ]}}}
+    names = [p["name"] for p in sync_mod.normalize_response(raw, ("FR",))["FR"]["flatrate"]]
+    assert names == ["Paramount+", "France TV"], names        # variantes fusionnées, suffixe « channel » retiré
+    assert len(names) == len(set(names))                      # aucun doublon de nom
+
+
 def test_normalize_response_handles_empty_and_missing_data():
     assert sync_mod.normalize_response({"results": {}}, ("DZ", "FR")) == {}
     assert sync_mod.normalize_response({}, ("DZ",)) == {}

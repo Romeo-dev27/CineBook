@@ -28,6 +28,7 @@ Garanties :
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -54,6 +55,28 @@ def title_key(media: str, tmdb_id: int) -> str:
     return f"{media}:{int(tmdb_id)}"
 
 
+# Variantes de distribution d'un même service que la table canonique ne connaît pas (casse variable chez TMDb).
+_CHANNEL_SUFFIX = re.compile(r"\s+(?:Amazon|Apple TV|Roku Premium|Roku)\s+channel$", re.IGNORECASE)
+
+
+# Écritures différentes d'un même service (TMDb écrit « Paramount Plus », la table canonique « Paramount+»).
+_NAME_ALIASES = {"paramount plus": "Paramount+"}
+
+
+def _clean_offer_names(offers: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Retire un suffixe « … Channel » restant et fusionne les doublons de nom (le premier est gardé)."""
+    seen = set()
+    out = []
+    for offer in offers:
+        name = " ".join(_CHANNEL_SUFFIX.sub("", offer["name"]).split())
+        name = _NAME_ALIASES.get(name.lower(), name)
+        if name in seen:
+            continue
+        seen.add(name)
+        out.append({**offer, "name": name})
+    return out
+
+
 def normalize_country_offers(raw_country: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
     """Réponse TMDb d'un pays → {type d'offre: [{id, name, logo_path}]} normalisé (tous les types TMDb conservés)."""
     by_kind: Dict[str, List[Dict[str, Any]]] = {
@@ -66,7 +89,9 @@ def normalize_country_offers(raw_country: Dict[str, Any]) -> Dict[str, List[Dict
     }
     offers = all_offers(by_kind)
     return {
-        kind: [{"id": o["id"], "name": o["name"], "logo_path": o.get("logo_path")} for o in offers.get(kind, [])]
+        kind: _clean_offer_names(
+            [{"id": o["id"], "name": o["name"], "logo_path": o.get("logo_path")} for o in offers.get(kind, [])]
+        )
         for kind in ALL_KINDS
     }
 
