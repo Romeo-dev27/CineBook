@@ -8,7 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Movie, Genre, AtmosphereTag
+from models import MEDIA_MOVIE, MEDIA_TV, Movie, Genre, AtmosphereTag
 from schemas import (
     MovieBriefOut,
     MovieDetailOut,
@@ -17,6 +17,7 @@ from schemas import (
     AtmosphereTagOut,
     WatchProviderOut,
 )
+from movie_utils import series_detail_fields
 from search_utils import normalize_text
 from watch_providers_service import watch_providers_service
 from .serializers import movie_to_brief
@@ -47,6 +48,18 @@ _SORT_COLUMNS = {
 }
 
 
+def _check_media_type(media_type: Optional[str]) -> Optional[str]:
+    """« movie », « tv » ou « all » (absent = tout) ; toute autre valeur est refusée."""
+    if media_type in (None, "", "all"):
+        return None
+    if media_type not in (MEDIA_MOVIE, MEDIA_TV):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Type invalide : {media_type}. Options : movie, tv, all.",
+        )
+    return media_type
+
+
 def _escape_like(text: str) -> str:
     """Neutralise % et _ pour que la recherche de titre traite la saisie comme du texte."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -57,9 +70,13 @@ def _filter_conditions(
     genre: Optional[str],
     tag: Optional[str],
     provider: Optional[str],
+    media_type: Optional[str] = None,
 ) -> list:
     """Conditions SQL (WHERE) communes à la liste et au compteur : les deux restent cohérents."""
     conditions = []
+
+    if media_type in (MEDIA_MOVIE, MEDIA_TV):
+        conditions.append(Movie.media_type == media_type)
 
     if genre:
         conditions.append(Movie.genres.any(Genre.name.ilike(f"%{genre}%")))
@@ -86,6 +103,7 @@ def get_movies(
     genre: Optional[str] = Query(None, description="Filtre par nom de genre exact (ex: Drama, Sci-Fi)"),
     tag: Optional[str] = Query(None, description="Filtre par tag d'atmosphère (ex: melancholic, tense)"),
     provider: Optional[str] = Query(None, description="Filtre par plateforme de streaming (ex: Netflix, Amazon Prime Video, Apple TV)"),
+    media_type: Optional[str] = Query(None, description="Type de contenu : movie (films), tv (séries) ou all (défaut : tout)"),
     sort: Optional[str] = Query(None, description="Tri optionnel : title, year, rating, popularity, discovery"),
     skip: int = Query(0, ge=0, description="Décalage pour pagination"),
     limit: int = Query(50, ge=1, le=150, description="Nombre max de résultats"),
@@ -108,10 +126,11 @@ def get_movies(
             detail=f"Tri invalide : {sort}. Options : {', '.join(_SORT_COLUMNS)}.",
         )
 
+    media_type = _check_media_type(media_type)
     order = _SORT_COLUMNS[sort] if sort else (Movie.id,)
     movies = (
         db.query(Movie)
-        .filter(*_filter_conditions(query, genre, tag, provider))
+        .filter(*_filter_conditions(query, genre, tag, provider, media_type))
         .order_by(*order)
         .offset(skip)
         .limit(limit)
@@ -126,11 +145,20 @@ def get_movie_count(
     genre: Optional[str] = Query(None, description="Filtre par genre"),
     tag: Optional[str] = Query(None, description="Filtre par tag d'atmosphère"),
     provider: Optional[str] = Query(None, description="Filtre par plateforme de streaming"),
+    media_type: Optional[str] = Query(None, description="Type de contenu : movie, tv ou all (défaut : tout)"),
     db: Session = Depends(get_db),
 ):
-    """Compte par SQL (COUNT(*)) : aucun film n'est chargé en mémoire."""
-    total = db.query(func.count(Movie.id)).scalar()
-    filtered = db.query(func.count(Movie.id)).filter(*_filter_conditions(query, genre, tag, provider)).scalar()
+    """Compte par SQL (COUNT(*)) : aucun film n'est chargé en mémoire.
+
+    « total » : titres du type demandé, sans les autres filtres ; « filtered » : avec tous les filtres.
+    """
+    media_type = _check_media_type(media_type)
+    total = db.query(func.count(Movie.id)).filter(*_filter_conditions(None, None, None, None, media_type)).scalar()
+    filtered = (
+        db.query(func.count(Movie.id))
+        .filter(*_filter_conditions(query, genre, tag, provider, media_type))
+        .scalar()
+    )
     return MovieCountOut(total=total, filtered=filtered)
 
 
@@ -166,6 +194,8 @@ def get_movie_detail(movie_id: int, db: Session = Depends(get_db)):
 
     return MovieDetailOut(
         id=movie.id,
+        media_type=movie.media_type or MEDIA_MOVIE,
+        tmdb_id=movie.tmdb_id,
         title=movie.title,
         original_title=movie.original_title,
         year=movie.year,
@@ -179,7 +209,8 @@ def get_movie_detail(movie_id: int, db: Session = Depends(get_db)):
         genres=[g.name for g in movie.genres],
         atmosphere_tags=[t.name for t in movie.atmosphere_tags],
         color_palette=palette_out,
-        streaming_providers=detail_providers
+        streaming_providers=detail_providers,
+        **series_detail_fields(movie),
     )
 
 

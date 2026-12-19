@@ -49,7 +49,56 @@ extension _LibraryFilters on _MovieLibraryScreenState {
             color: colors.surface,
             border: Border(bottom: BorderSide(color: colors.border)),
           ),
-          child: isWide
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildMediaTypeToggle(isCompact),
+              const SizedBox(height: 10),
+              _buildFilterRows(colors, filters, reset, isWide, isCompact),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// Sélecteur Tout / Films / Séries (valeurs « all », « movie », « tv » de l'API).
+  Widget _buildMediaTypeToggle(bool isCompact) {
+    final toggle = SegmentedButton<String>(
+      key: const ValueKey('media-type-toggle'),
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: 'all', label: Text('Tout')),
+        ButtonSegment(
+          value: 'movie',
+          icon: Icon(Icons.movie_outlined, size: 16),
+          label: Text('Films'),
+        ),
+        ButtonSegment(
+          value: 'tv',
+          icon: Icon(Icons.live_tv_outlined, size: 16),
+          label: Text('Séries'),
+        ),
+      ],
+      selected: {_mediaType},
+      onSelectionChanged: (selection) =>
+          _setFilter(() => _mediaType = selection.first),
+    );
+    return isCompact
+        ? SizedBox(width: double.infinity, child: toggle)
+        : Align(alignment: Alignment.centerLeft, child: toggle);
+  }
+
+  Widget _buildFilterRows(
+    CineBookColors colors,
+    List<Widget> filters,
+    Widget? reset,
+    bool isWide,
+    bool isCompact,
+  ) {
+    return Builder(
+      builder: (context) {
+        return isWide
               ? Row(
                   children: [
                     Expanded(flex: 3, child: _buildSearchField(colors)),
@@ -111,8 +160,7 @@ extension _LibraryFilters on _MovieLibraryScreenState {
                         ],
                       ),
                   ],
-                ),
-        );
+                );
       },
     );
   }
@@ -123,7 +171,7 @@ extension _LibraryFilters on _MovieLibraryScreenState {
       onChanged: _onQueryChanged,
       decoration: InputDecoration(
         isDense: true,
-        hintText: 'Rechercher dans la bibliothèque',
+        hintText: 'Rechercher un film ou une série',
         prefixIcon: Icon(Icons.search, size: 18, color: colors.textMuted),
         suffixIcon: _queryController.text.isEmpty
             ? null

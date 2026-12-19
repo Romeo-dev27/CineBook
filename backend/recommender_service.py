@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Query, Session
 
 import scoring
-from models import Movie, MovieVector
+from models import MEDIA_TYPES, Movie, MovieVector
 from scoring import InvalidRecommendationWeightsError
 from watch_providers_service import watch_providers_service
 
@@ -79,7 +79,9 @@ def _cosine_to_reference(matrix: np.ndarray, reference: np.ndarray) -> np.ndarra
     return sims
 
 
-def _load_candidate_rows(db: Session, excluded: set, provider_ids: Optional[set]) -> list:
+def _load_candidate_rows(
+    db: Session, excluded: set, provider_ids: Optional[set], media_type: Optional[str] = None
+) -> list:
     """Vecteurs de tous les films candidats, en une requête légère (pas d'objets Movie complets)."""
     statement = (
         select(
@@ -95,6 +97,8 @@ def _load_candidate_rows(db: Session, excluded: set, provider_ids: Optional[set]
         .where(~MovieVector.movie_id.in_(excluded))
         .order_by(MovieVector.movie_id)  # ordre stable : départage les égalités de score
     )
+    if media_type in MEDIA_TYPES:
+        statement = statement.where(Movie.media_type == media_type)
     rows = db.execute(statement).all()
     if provider_ids is not None:
         rows = [row for row in rows if row.movie_id in provider_ids]
@@ -119,6 +123,7 @@ def _explain(sub_scores, references: List[Movie], candidate_tags: List[str]) -> 
 def _result(candidate: Movie, sims: Dict[str, float], base: float, factor: float, explanation: str) -> Dict[str, Any]:
     return {
         "id": candidate.id,
+        "media_type": candidate.media_type or "movie",
         "title": candidate.title,
         "year": candidate.year,
         "poster_path": candidate.poster_path,
@@ -152,6 +157,7 @@ class DatabaseRecommenderService:
         discovery_slider: float = 0.3,
         provider: Optional[str] = None,
         exclude_ids: Optional[List[int]] = None,
+        media_type: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         targets = _resolve_targets(reference_ids, reference_id)
         if not targets:
@@ -168,7 +174,7 @@ class DatabaseRecommenderService:
         if provider and provider.strip().lower() not in _NO_PROVIDER_FILTER:
             provider_ids = watch_providers_service.movie_ids_for_provider(provider)
 
-        rows = _load_candidate_rows(db, excluded, provider_ids)
+        rows = _load_candidate_rows(db, excluded, provider_ids, media_type)
         if not rows:
             return []
 

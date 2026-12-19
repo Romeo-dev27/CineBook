@@ -32,6 +32,24 @@ _USER_COLUMN_MIGRATIONS = (
 _MOVIE_COLUMN_MIGRATIONS = (
     ("title_search", "ALTER TABLE movies ADD COLUMN title_search VARCHAR(255)"),
 )
+
+# Prise en charge des séries TV : uniquement des AJOUTS (colonnes, index). Aucune ligne de
+# film n'est supprimée ni réécrite, hormis le remplissage des nouvelles colonnes vides.
+# Retour en arrière : voir docs/SERIES_TV.md (supprimer les séries, puis les colonnes).
+_SERIES_COLUMNS = (
+    ("media_type", "VARCHAR(10) NOT NULL DEFAULT 'movie'"),
+    ("tmdb_id", "INTEGER"),
+    ("original_language", "VARCHAR(10)"),
+    ("first_air_date", "VARCHAR(10)"),
+    ("number_of_seasons", "INTEGER"),
+    ("number_of_episodes", "INTEGER"),
+    ("status", "VARCHAR(50)"),
+    ("seasons", "JSON"),
+)
+_SERIES_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_movies_media_type ON movies (media_type)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_movies_media_type_tmdb_id ON movies (media_type, tmdb_id)",
+)
 _INDEX_MIGRATIONS = (
     "CREATE INDEX IF NOT EXISTS ix_movies_vote_average ON movies (vote_average)",
     "CREATE INDEX IF NOT EXISTS ix_movies_vote_count ON movies (vote_count)",
@@ -70,6 +88,35 @@ def _migrate_movies(target_engine: Engine) -> None:
             )
 
 
+def _migrate_series_columns(target_engine: Engine) -> None:
+    """Ajoute les colonnes « séries » à une table movies existante, puis remplit les films. Rejouable.
+
+    Contrairement aux autres migrations, celle-ci concerne aussi PostgreSQL (Neon) : la base de
+    production existe déjà, create_all() n'y ajoute pas de colonne à une table existante.
+    « ADD COLUMN IF NOT EXISTS » (PostgreSQL) et le test préalable (SQLite) la rendent rejouable.
+    """
+    inspector = inspect(target_engine)
+    if "movies" not in inspector.get_table_names():
+        return
+    existing_cols = {col["name"] for col in inspector.get_columns("movies")}
+    is_postgres = target_engine.dialect.name == "postgresql"
+
+    with target_engine.begin() as conn:
+        for column, definition in _SERIES_COLUMNS:
+            if column in existing_cols:
+                continue
+            if is_postgres:
+                conn.execute(text(f"ALTER TABLE movies ADD COLUMN IF NOT EXISTS {column} {definition}"))
+            else:
+                conn.execute(text(f"ALTER TABLE movies ADD COLUMN {column} {definition}"))
+
+        # Les films existants : type « movie », identifiant TMDb = identifiant interne.
+        conn.execute(text("UPDATE movies SET media_type = 'movie' WHERE media_type IS NULL OR media_type = ''"))
+        conn.execute(text("UPDATE movies SET tmdb_id = id WHERE tmdb_id IS NULL AND media_type = 'movie'"))
+        for statement in _SERIES_INDEXES:
+            conn.execute(text(statement))
+
+
 def run_safe_migrations(target_engine: Engine = default_engine) -> None:
     """Exécute la création de tables manquantes et les migrations de colonnes sûres.
 
@@ -84,6 +131,7 @@ def _run_safe_migrations(target_engine: Engine) -> None:
     Base.metadata.create_all(bind=target_engine)
 
     _migrate_movies(target_engine)
+    _migrate_series_columns(target_engine)
 
     # 2. Inspecter la table users existante et ajouter les colonnes manquantes
     inspector = inspect(target_engine)

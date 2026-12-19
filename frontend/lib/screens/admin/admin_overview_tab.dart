@@ -35,6 +35,13 @@ extension _AdminOverviewTab on _AdminDashboardScreenState {
             children: [
               _overviewStats(colors, ov),
               const SizedBox(height: 20),
+              SeriesImportPanel(
+                loadLatest: _adminService.getLatestSeriesImport,
+                start: (target) =>
+                    _adminService.startSeriesImport(target: target),
+                onFinished: _loadOverview,
+              ),
+              const SizedBox(height: 20),
               Wrap(
                 spacing: 16,
                 runSpacing: 16,
@@ -80,9 +87,9 @@ extension _AdminOverviewTab on _AdminDashboardScreenState {
         ),
         _statCard(
           colors,
-          'Films au catalogue',
-          '${ov.totalMovies}',
-          'Note moyenne : ${ov.avgMovieRating.toStringAsFixed(2)}/10',
+          'Films et séries au catalogue',
+          '${ov.totalMovies + ov.totalSeries}',
+          '${ov.totalMovies} films · ${ov.totalSeries} séries · note moyenne ${ov.avgMovieRating.toStringAsFixed(2)}/10',
           Icons.movie_outlined,
         ),
         _statCard(

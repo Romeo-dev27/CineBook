@@ -12,6 +12,7 @@ import '../widgets/user_avatar.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/section_card.dart';
 import '../widgets/admin/edit_movie_dialog.dart';
+import '../widgets/admin/series_import_panel.dart';
 import '../widgets/admin/tmdb_import_dialog.dart';
 
 part 'admin/admin_data.dart';

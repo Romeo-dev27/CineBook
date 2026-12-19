@@ -35,6 +35,7 @@ class ApiService {
     String? genre,
     String? tag,
     String? provider,
+    String? mediaType,
     String? sort,
     int limit = 30,
     int skip = 0,
@@ -54,6 +55,9 @@ class ApiService {
     }
     if (provider != null && provider.isNotEmpty && provider != 'Tous') {
       queryParams['provider'] = provider;
+    }
+    if (mediaType != null && mediaType.isNotEmpty && mediaType != 'all') {
+      queryParams['media_type'] = mediaType;
     }
     if (sort != null && sort.isNotEmpty) {
       queryParams['sort'] = sort;
@@ -85,8 +89,12 @@ class ApiService {
     String? genre,
     String? tag,
     String? provider,
+    String? mediaType,
   }) async {
     final queryParams = <String, String>{};
+    if (mediaType != null && mediaType.isNotEmpty && mediaType != 'all') {
+      queryParams['media_type'] = mediaType;
+    }
     if (query != null && query.trim().isNotEmpty) {
       queryParams['query'] = query.trim();
     }
@@ -173,6 +181,7 @@ class ApiService {
     double discoverySlider = 0.3,
     String? provider,
     List<int>? excludeIds,
+    String? mediaType,
   }) async {
     final uri = Uri.parse('$baseUrl/recommend');
 
@@ -203,6 +212,9 @@ class ApiService {
     }
     if (excludeIds != null && excludeIds.isNotEmpty) {
       payloadMap['exclude_ids'] = excludeIds.toSet().toList();
+    }
+    if (mediaType != null && mediaType.isNotEmpty && mediaType != 'all') {
+      payloadMap['media_type'] = mediaType;
     }
 
     final body = jsonEncode(payloadMap);

@@ -15,6 +15,28 @@ TMDB_GENRES: List[str] = [
     "TV Movie", "Thriller", "War", "Western",
 ]
 
+# TMDb nomme autrement certains genres de séries (« Sci-Fi & Fantasy »...). On les ramène au
+# vocabulaire des films pour que genres, filtres et vecteurs de recommandation restent
+# communs. Les genres propres aux séries (Reality, Talk, News) sont conservés tels quels.
+TV_GENRE_MAP: Dict[str, List[str]] = {
+    "Action & Adventure": ["Action", "Adventure"],
+    "Sci-Fi & Fantasy": ["Science Fiction", "Fantasy"],
+    "War & Politics": ["War"],
+    "Kids": ["Family"],
+    "Soap": ["Drama"],
+}
+
+
+def normalize_tv_genres(names: Iterable[str]) -> List[str]:
+    """Noms de genres de série ramenés au vocabulaire des films, sans doublon, ordre conservé."""
+    result: List[str] = []
+    for name in names:
+        for mapped in TV_GENRE_MAP.get(name, [name]):
+            if mapped and mapped not in result:
+                result.append(mapped)
+    return result
+
+
 ATMOSPHERE_TAGS: List[str] = [
     "melancholic", "joyful", "tense", "dreamlike", "raw",
     "tender", "nostalgic", "dark", "epic", "intimate",

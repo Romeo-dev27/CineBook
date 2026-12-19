@@ -115,7 +115,7 @@ extension _ProfileWatchlistTab on _UserProfileScreenState {
           ),
           const SizedBox(height: 4),
           Text(
-            '${movie.year} • ${movie.genres.take(3).join(' · ')} • ★ ${movie.voteAverage.toStringAsFixed(1)}',
+            '${movie.isSeries ? 'Série • ' : ''}${movie.year} • ${movie.genres.take(3).join(' · ')} • ★ ${movie.voteAverage.toStringAsFixed(1)}',
             style: TextStyle(color: colors.textSecondary, fontSize: 12),
           ),
         ],

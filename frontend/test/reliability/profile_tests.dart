@@ -143,7 +143,7 @@ void _profilWatchlistEtBibliothequePagination() {
                     as SliverChildBuilderDelegate)
                 .childCount!;
         expect(shown(), pageSize);
-        await tester.tap(find.text('Charger plus de films'));
+        await tester.tap(find.text('Charger plus de titres'));
         await frames(tester);
         expect(shown(), pageSize);
         expect(find.textContaining('La suite n’a pas pu'), findsOneWidget);

@@ -180,9 +180,9 @@ Future<void> scrollToEnd(WidgetTester tester) async {
 
 final search = find.widgetWithText(
   TextField,
-  'Rechercher dans la bibliothèque',
+  'Rechercher un film ou une série',
 );
-final loadMore = find.text('Charger plus de films');
+final loadMore = find.text('Charger plus de titres');
 Future<void> openLibrary(WidgetTester tester, Size size) async {
   useViewport(tester, size);
   await tester.pumpWidget(

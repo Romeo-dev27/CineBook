@@ -58,6 +58,8 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
   String _tag = 'Tous';
   String _provider = 'Tous';
   String _sort = 'title';
+  // « all » (tout), « movie » (films) ou « tv » (séries) : valeurs de l'API.
+  String _mediaType = 'all';
 
   List<MovieBrief> _movies = [];
   MovieCatalogueCount? _count;
@@ -118,12 +120,14 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
         genre: genre,
         tag: tag,
         provider: provider,
+        mediaType: _mediaType,
       );
       final movies = await widget.apiService.getMovies(
         query: query,
         genre: genre,
         tag: tag,
         provider: provider,
+        mediaType: _mediaType,
         sort: _sort,
         limit: _pageSize,
         skip: reset ? 0 : _movies.length,
@@ -168,7 +172,14 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
     _loadCatalogue(reset: true);
   }
 
-  String _movieCountLabel(int count) => '$count film${count > 1 ? 's' : ''}';
+  String _movieCountLabel(int count) {
+    final plural = count > 1 ? 's' : '';
+    return switch (_mediaType) {
+      'movie' => '$count film$plural',
+      'tv' => '$count série$plural',
+      _ => '$count titre$plural',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +260,7 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
                   ? 'Chargement…'
                   : _loadMoreError != null
                   ? 'Réessayer de charger la suite'
-                  : 'Charger plus de films',
+                  : 'Charger plus de titres',
             ),
           ),
         ),
@@ -329,7 +340,7 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'Aucun film ne correspond à ces filtres. Essaie un autre genre, une autre ambiance ou la recherche.',
+            'Aucun titre ne correspond à ces filtres. Essaie un autre genre, une autre ambiance ou la recherche.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: colors.textSecondary,

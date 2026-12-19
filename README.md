@@ -107,8 +107,9 @@ cp .env.example .env
 - `TMDB_API_KEY` : **optionnelle** (clé gratuite sur https://www.themoviedb.org/settings/api).
   L'API ne contacte jamais TMDB quand un utilisateur consulte les films : les plateformes
   de streaming sont lues dans le fichier local fourni dans le dépôt. La clé n'est
-  nécessaire que pour importer un film depuis l'espace admin ou pour relancer
-  `python -m data_pipeline.fetch_movies`.
+  nécessaire que pour importer un film ou des séries depuis l'espace admin, pour relancer
+  `python -m data_pipeline.fetch_movies` ou `python backend/import_series.py`
+  (voir [docs/SERIES_TV.md](./docs/SERIES_TV.md)).
 - `JWT_SECRET` : **optionnel en local** (une clé temporaire est générée s'il est absent),
   **obligatoire en production** (voir [DEPLOYMENT.md](./DEPLOYMENT.md)).
 - `DATABASE_URL` : **optionnel** — base SQLite à la racine du dépôt par défaut. Une URL PostgreSQL
@@ -196,6 +197,7 @@ Derniers résultats vérifiés en local : **143 tests backend** et **140 tests F
 ## ✨ Fonctionnalités Clés (V2)
 
 - **Interface « Séance de nuit » :** rail d'affiches à toucher pour démarrer, résultats en grille d'affiches, explication « Pourquoi cette vibe ? » repliable sur chaque carte, fiche film avec fond cinématographique, navigation par barre du bas sur mobile et tablette, thèmes sombre et clair.
+- **Films et séries :** filtre Tout / Films / Séries dans la bibliothèque, fiches de séries (saisons, épisodes, statut), favoris, historique et recommandations communs aux deux types. Voir [docs/SERIES_TV.md](./docs/SERIES_TV.md).
 - **Sélection multiple (Multi-seed Vibe Builder) :** Combine plusieurs films pour moyenner et mixer leurs ambiances esthétiques.
 - **Extraction de palettes visuelles :** Analyse des couleurs dominantes pour identifier des œuvres aux harmonies similaires.
 - **Documentation API interactive :** Accessible en local via Swagger UI (`/docs`), désactivée en production.

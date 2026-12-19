@@ -66,7 +66,8 @@ def recommend_movies(
             weights=weights_dict,
             discovery_slider=req.discovery_slider,
             provider=req.provider,
-            exclude_ids=req.exclude_ids
+            exclude_ids=req.exclude_ids,
+            media_type=req.media_type,
         )
     except InvalidRecommendationWeightsError as exc:
         raise HTTPException(

@@ -165,7 +165,7 @@ extension _ProfileHistoryTab on _UserProfileScreenState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${movie.title} (${movie.year})',
+                    '${movie.title} (${movie.year})${movie.isSeries ? ' · Série' : ''}',
                     style: TextStyle(
                       fontFamily: AppTheme.displayFont,
                       fontSize: 17,

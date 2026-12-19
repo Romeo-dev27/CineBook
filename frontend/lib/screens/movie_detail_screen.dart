@@ -73,7 +73,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _error = 'Impossible de charger les détails du film.';
+          _error = 'Impossible de charger la fiche.';
           _isLoading = false;
         });
       }
@@ -102,7 +102,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _similarError = 'Les films proches n’ont pas pu être chargés.';
+          _similarError = 'Les titres proches n’ont pas pu être chargés.';
           _isLoadingSimilar = false;
         });
       }
@@ -149,7 +149,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(movie?.title ?? 'Détails du film'),
+        title: Text(movie?.title ?? 'Détails'),
         actions: [
           IconButton(
             tooltip: 'Bibliothèque',
@@ -189,6 +189,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       ],
                       const SizedBox(height: 20),
                       _buildActions(colors, movie),
+                      if (_detail != null && movie.isSeries) ...[
+                        const SizedBox(height: 24),
+                        _seasonsSection(colors, _detail!),
+                      ],
                       const SizedBox(height: 24),
                       _buildSimilarSection(colors),
                     ],
@@ -245,7 +249,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           Icon(Icons.error_outline, color: colors.ruby, size: 32),
           const SizedBox(height: 12),
           Text(
-            _error ?? 'Film introuvable.',
+            _error ?? 'Titre introuvable.',
             style: TextStyle(color: colors.textPrimary),
           ),
           const SizedBox(height: 12),
@@ -294,7 +298,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'FILMS PROCHES DE CETTE AMBIANCE',
+          'TITRES PROCHES DE CETTE AMBIANCE',
           style: TextStyle(
             color: colors.accent,
             fontSize: 10,
@@ -329,7 +333,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           ),
         ] else if (_similar.isEmpty)
           Text(
-            'Aucun film proche trouvé pour le moment.',
+            'Aucun titre proche trouvé pour le moment.',
             style: TextStyle(color: colors.textMuted, fontSize: 12),
           )
         else

@@ -68,6 +68,8 @@ def compute_movie_vectors(
 def to_movie_brief_out(movie: Movie) -> MovieBriefOut:
     return MovieBriefOut(
         id=movie.id,
+        media_type=movie.media_type or "movie",
+        tmdb_id=movie.tmdb_id,
         title=movie.title,
         year=movie.year,
         poster_path=movie.poster_path,
@@ -82,3 +84,15 @@ def to_movie_brief_out(movie: Movie) -> MovieBriefOut:
             for p in watch_providers_service.get_providers_for_movie(movie.id)
         ],
     )
+
+
+def series_detail_fields(movie: Movie) -> Dict[str, object]:
+    """Champs propres aux séries pour MovieDetailOut (valeurs vides pour un film)."""
+    return {
+        "original_language": movie.original_language,
+        "first_air_date": movie.first_air_date,
+        "number_of_seasons": movie.number_of_seasons,
+        "number_of_episodes": movie.number_of_episodes,
+        "status": movie.status,
+        "seasons": movie.seasons or [],
+    }

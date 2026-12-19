@@ -31,6 +31,9 @@ class WatchProvider {
 /// Modèles de données pour les films CineBook
 class MovieBrief {
   final int id;
+
+  /// « movie » (film) ou « tv » (série). Les anciennes réponses sans ce champ sont des films.
+  final String mediaType;
   final String title;
   final int year;
   final String? posterPath;
@@ -44,6 +47,7 @@ class MovieBrief {
 
   MovieBrief({
     required this.id,
+    this.mediaType = 'movie',
     required this.title,
     required this.year,
     this.posterPath,
@@ -55,6 +59,11 @@ class MovieBrief {
     required this.atmosphereTags,
     this.streamingProviders = const [],
   });
+
+  bool get isSeries => mediaType == 'tv';
+
+  /// Libellé court affiché sur les cartes et les fiches.
+  String get mediaLabel => isSeries ? 'Série' : 'Film';
 
   String? get posterUrl => posterPath != null && posterPath!.isNotEmpty
       ? 'https://image.tmdb.org/t/p/w500$posterPath'
@@ -69,6 +78,7 @@ class MovieBrief {
   static MovieBrief fromJson(Map<String, dynamic> json) {
     return MovieBrief(
       id: json['id'] as int,
+      mediaType: json['media_type'] == 'tv' ? 'tv' : 'movie',
       title: _titleOrDefault(json),
       year: _intOrDefault(json['year'], 0),
       posterPath: json['poster_path'] as String?,
@@ -160,14 +170,47 @@ class ColorPalette {
   }
 }
 
+/// Résumé d'une saison de série (numéro, nom, nombre d'épisodes, date de diffusion).
+class SeasonInfo {
+  final int seasonNumber;
+  final String name;
+  final int episodeCount;
+  final String? airDate;
+
+  const SeasonInfo({
+    required this.seasonNumber,
+    required this.name,
+    required this.episodeCount,
+    this.airDate,
+  });
+
+  factory SeasonInfo.fromJson(Map<String, dynamic> json) {
+    return SeasonInfo(
+      seasonNumber: (json['season_number'] as num?)?.toInt() ?? 0,
+      name: json['name'] as String? ?? 'Saison',
+      episodeCount: (json['episode_count'] as num?)?.toInt() ?? 0,
+      airDate: json['air_date'] as String?,
+    );
+  }
+}
+
 class MovieDetail extends MovieBrief {
   final String? originalTitle;
   final String? overview;
   final double popularity;
   final ColorPalette? colorPalette;
 
+  // Séries uniquement (null / vide pour un film)
+  final String? originalLanguage;
+  final String? firstAirDate;
+  final int? numberOfSeasons;
+  final int? numberOfEpisodes;
+  final String? status;
+  final List<SeasonInfo> seasons;
+
   MovieDetail({
     required super.id,
+    super.mediaType,
     required super.title,
     required super.year,
     super.posterPath,
@@ -182,13 +225,31 @@ class MovieDetail extends MovieBrief {
     this.overview,
     required this.popularity,
     this.colorPalette,
+    this.originalLanguage,
+    this.firstAirDate,
+    this.numberOfSeasons,
+    this.numberOfEpisodes,
+    this.status,
+    this.seasons = const [],
   });
+
+  /// Statut TMDb traduit pour l'affichage.
+  String? get statusLabel => switch (status) {
+    'Returning Series' => 'En cours',
+    'Ended' => 'Terminée',
+    'Canceled' => 'Annulée',
+    'In Production' => 'En production',
+    'Planned' => 'Prévue',
+    'Pilot' => 'Pilote',
+    final other => other,
+  };
 
   factory MovieDetail.fromJson(Map<String, dynamic> json) {
     // Réutilise MovieBrief.fromJson : factorise le parsing des champs communs.
     final briefFields = MovieBrief.fromJson(json);
     return MovieDetail(
       id: briefFields.id,
+      mediaType: briefFields.mediaType,
       title: briefFields.title,
       year: briefFields.year,
       posterPath: briefFields.posterPath,
@@ -205,6 +266,16 @@ class MovieDetail extends MovieBrief {
       colorPalette: json['color_palette'] != null
           ? ColorPalette.fromJson(json['color_palette'] as Map<String, dynamic>)
           : null,
+      originalLanguage: json['original_language'] as String?,
+      firstAirDate: json['first_air_date'] as String?,
+      numberOfSeasons: (json['number_of_seasons'] as num?)?.toInt(),
+      numberOfEpisodes: (json['number_of_episodes'] as num?)?.toInt(),
+      status: json['status'] as String?,
+      seasons:
+          (json['seasons'] as List<dynamic>?)
+              ?.map((e) => SeasonInfo.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
     );
   }
 }
