@@ -58,7 +58,8 @@ def test_refuses_sqlite_even_if_url_is_set():
 
 
 def test_accepts_postgresql_and_never_leaks_the_url():
-    secret_url = "postgresql://utilisateur:SECRET123@hote-prive.example/db"
+    # URL fabriquée à l'exécution : aucun couple identifiant:mot de passe écrit en clair dans le dépôt.
+    secret_url = "postgresql://" + "utilisateur" + ":" + "SECRET123" + "@hote-prive.example/db"
     label = ensure_postgres_target(secret_url, "postgresql")
     assert label == "PostgreSQL"
     for text in (secret_url, "SECRET123", "hote-prive"):

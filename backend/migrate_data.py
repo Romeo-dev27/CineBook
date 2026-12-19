@@ -111,13 +111,22 @@ def check_source_tables(src: Connection) -> None:
 
 # ── Sauvegarde SQLite vérifiée ────────────────────────────────────────────────
 
+def _count_sql(table_name: str) -> str:
+    """Requête COUNT d'une table dont le nom vient de sqlite_master (jamais d'une saisie).
+
+    Un nom de table ne peut pas être un paramètre SQL ; on le met donc entre guillemets en
+    doublant les guillemets internes, ce qui neutralise toute tentative d'injection.
+    """
+    return 'SELECT COUNT(*) FROM "' + table_name.replace('"', '""') + '"'
+
+
 def _sqlite_counts(path: Path) -> dict:
     uri = f"file:{path.resolve().as_posix()}?mode=ro"
     con = sqlite3.connect(uri, uri=True)
     try:
         tables = [r[0] for r in con.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
-        return {t: con.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] for t in sorted(tables)}
+        return {t: con.execute(_count_sql(t)).fetchone()[0] for t in sorted(tables)}
     finally:
         con.close()
 
