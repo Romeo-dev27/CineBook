@@ -18,11 +18,7 @@ extension _HomeControls on _HomeScreenState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildStepHeading(
-          number: '01',
-          eyebrow: 'TON POINT DE DÉPART',
-          title: 'Choisis un film que tu aimes',
-        ),
+        _buildPickerHeading(),
         const SizedBox(height: 10),
         Text(
           'Utilise la recherche en haut ou les suggestions ci-dessous. Tu peux combiner plusieurs films.',
@@ -282,10 +278,67 @@ extension _HomeControls on _HomeScreenState {
     );
   }
 
+  /// Titre de l'étape 1 avec une loupe : elle ouvre, juste à côté du titre,
+  /// un champ pour chercher un autre film (même recherche que le haut de page).
+  Widget _buildPickerHeading() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 560;
+        final open = _inlineSearchOpen;
+        final toggle = IconButton(
+          tooltip: open ? 'Fermer la recherche' : 'Rechercher un autre film',
+          icon: Icon(open ? Icons.close : Icons.search, size: 20),
+          color: _colors.accent,
+          onPressed: _toggleInlineSearch,
+        );
+        final field = SizedBox(
+          width: wide ? 320 : double.infinity,
+          child: MovieSearchBar(
+            apiService: _apiService,
+            selectedSeeds: _selectedSeeds,
+            autofocus: true,
+            onEscape: _closeInlineSearch,
+            onMovieSelected: (movie) {
+              _closeInlineSearch();
+              if (!_selectedSeeds.any((seed) => seed.id == movie.id)) {
+                _toggleSeed(movie, showResults: true);
+              }
+            },
+          ),
+        );
+        final heading = _buildStepHeading(
+          number: '01',
+          eyebrow: 'TON POINT DE DÉPART',
+          title: 'Choisis un film que tu aimes',
+          trailing: [
+            if (open && wide) ...[const SizedBox(width: 12), field],
+            toggle,
+          ],
+        );
+        if (!open || wide) return heading;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [heading, const SizedBox(height: 8), field],
+        );
+      },
+    );
+  }
+
+  void _toggleInlineSearch() {
+    _update(() => _inlineSearchOpen = !_inlineSearchOpen);
+  }
+
+  void _closeInlineSearch() {
+    if (mounted && _inlineSearchOpen) {
+      _update(() => _inlineSearchOpen = false);
+    }
+  }
+
   Widget _buildStepHeading({
     required String number,
     required String eyebrow,
     required String title,
+    List<Widget> trailing = const [],
   }) {
     return Row(
       children: [
@@ -326,6 +379,7 @@ extension _HomeControls on _HomeScreenState {
             ],
           ),
         ),
+        ...trailing,
       ],
     );
   }

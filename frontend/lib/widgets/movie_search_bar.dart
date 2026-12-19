@@ -11,11 +11,20 @@ class MovieSearchBar extends StatefulWidget {
   final ValueChanged<MovieBrief> onMovieSelected;
   final List<MovieBrief> selectedSeeds;
 
+  /// Donne le focus au champ dès son apparition (recherche ouverte à la demande).
+  final bool autofocus;
+
+  /// Appelé quand l'utilisateur appuie sur Échap : permet à un parent
+  /// qui affiche le champ à la demande de le refermer.
+  final VoidCallback? onEscape;
+
   const MovieSearchBar({
     super.key,
     required this.apiService,
     required this.onMovieSelected,
     required this.selectedSeeds,
+    this.autofocus = false,
+    this.onEscape,
   });
 
   @override
@@ -40,6 +49,13 @@ class _MovieSearchBarState extends State<MovieSearchBar> {
   void initState() {
     super.initState();
     _focusNode.addListener(_onFocusChanged);
+    if (widget.autofocus) {
+      // Le champ apparaît après un clic sur un bouton qui a pris le focus :
+      // on le redemande explicitement une fois le champ affiché.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
   }
 
   void _onFocusChanged() {
@@ -108,6 +124,7 @@ class _MovieSearchBarState extends State<MovieSearchBar> {
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       _overlay.hide();
       _focusNode.unfocus();
+      widget.onEscape?.call();
       return KeyEventResult.handled;
     }
     if (!_overlay.isShowing || _results.isEmpty) return KeyEventResult.ignored;

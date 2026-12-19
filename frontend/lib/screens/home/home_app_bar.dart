@@ -320,7 +320,7 @@ extension _HomeAppBar on _HomeScreenState {
       selectedSeeds: _selectedSeeds,
       onMovieSelected: (movie) {
         if (!_selectedSeeds.any((seed) => seed.id == movie.id)) {
-          _toggleSeed(movie);
+          _toggleSeed(movie, showResults: true);
         }
       },
     );
