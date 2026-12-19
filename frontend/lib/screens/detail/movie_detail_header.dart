@@ -68,6 +68,57 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
     ];
   }
 
+  /// Lien discret vers la fiche IMDb exacte du titre (critiques, distribution, notes).
+  /// Affiché seulement quand l'identifiant IMDb est connu et valide.
+  Widget _imdbLink(CineBookColors colors, MovieBrief movie) {
+    final uri = _imdbUri!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          link: true,
+          label:
+              'Voir les critiques de ${movie.title} sur IMDb (nouvel onglet)',
+          excludeSemantics: true,
+          child: InkWell(
+            key: const ValueKey('imdb-link'),
+            borderRadius: BorderRadius.circular(3),
+            onTap: () => externalUrlOpener(uri),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.rate_review_outlined,
+                    size: 14,
+                    color: colors.cyan,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      movie.isSeries
+                          ? 'Voir les critiques de la série sur IMDb'
+                          : 'Voir les critiques du film sur IMDb',
+                      style: TextStyle(
+                        color: colors.cyan,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.open_in_new, size: 12, color: colors.cyan),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _info(
     CineBookColors colors,
     MovieBrief movie,
@@ -109,6 +160,7 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
           ],
         ),
         ..._availability(movie, detail),
+        if (_imdbUri != null) _imdbLink(colors, movie),
         if (detail?.overview != null && detail!.overview!.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(

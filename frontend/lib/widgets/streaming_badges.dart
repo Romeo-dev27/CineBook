@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
+import '../services/external_links.dart';
 import '../theme/app_theme.dart';
 
 class StreamingBadges extends StatelessWidget {
@@ -100,7 +101,7 @@ class StreamingBadges extends StatelessWidget {
     final pixelSize = (logoSize * MediaQuery.devicePixelRatioOf(context))
         .round();
 
-    return Container(
+    final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: style.backgroundColor,
@@ -135,7 +136,32 @@ class StreamingBadges extends StatelessWidget {
               letterSpacing: 0.1,
             ),
           ),
+          if (provider.hasLink) ...[
+            const SizedBox(width: 5),
+            Icon(Icons.open_in_new, size: 11, color: style.textColor),
+          ],
         ],
+      ),
+    );
+
+    // Cliquable seulement avec un lien direct valide fourni par les données ; sinon simple badge.
+    final url = provider.url;
+    if (url == null) return badge;
+    return Semantics(
+      link: true,
+      label: 'Ouvrir ${style.displayName} (nouvel onglet)',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: 'Ouvrir sur ${style.displayName}',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            key: ValueKey('provider-link-${provider.id}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => externalUrlOpener(url),
+            child: badge,
+          ),
+        ),
       ),
     );
   }

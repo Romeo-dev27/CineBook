@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../models/movie.dart';
 import '../models/recommendation.dart';
 import 'api_exception.dart';
+import 'external_links.dart';
 
 class ApiService {
   static const String defaultBaseUrl = String.fromEnvironment(
@@ -153,6 +154,21 @@ class ApiService {
       }
     } catch (e) {
       throw ApiException.from(e);
+    }
+  }
+
+  /// Lien IMDb exact d'un titre. Toute erreur ou donnée absente ou invalide donne null :
+  /// la fiche n'affiche alors aucun lien (jamais d'erreur visible pour un simple lien facultatif).
+  Future<Uri?> getImdbUri(int id) async {
+    final uri = Uri.parse('$baseUrl/movies/$id/external-links');
+    try {
+      final response = await http.get(uri).timeout(defaultRequestTimeout);
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (data is! Map) return null;
+      return imdbTitleUri(data['imdb_id']);
+    } catch (_) {
+      return null;
     }
   }
 

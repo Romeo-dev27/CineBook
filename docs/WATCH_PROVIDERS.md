@@ -90,3 +90,8 @@ python backend/sync_watch_providers.py --from-api https://<backend>/api --media 
 
 Supprimer (ou ne pas déployer) `watch_providers_tv.json` et `watch_providers_movies_by_country.json` : le service
 les ignore s'ils sont absents, les films gardent leurs badges français. Aucune donnée de la base n'est concernée.
+
+## Liens directs et lien IMDb (P1)
+
+- **Plateformes** : TMDb ne fournit aucun lien direct vers la fiche d'un titre chez Netflix, Prime Video, etc. (seulement une page JustWatch/TMDb agrégée, qui n'est pas la plateforme). Le champ optionnel `url` des offres n'est donc renseigné que si les données le contiennent, en https. Sans lien valide, le badge reste non cliquable. Aucun lien n'est déduit ni fabriqué.
+- **IMDb** : l'identifiant n'est pas stocké en base. `GET /api/movies/{id}/external-links` le demande à TMDb (`external_ids`, films et séries), le valide (`tt` + 7 à 10 chiffres) et le garde en mémoire. Sans identifiant fiable, aucun lien n'est affiché.

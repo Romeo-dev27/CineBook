@@ -24,6 +24,7 @@ Un pays absent des données n'est PAS une preuve d'indisponibilité : c'est une 
 
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from models import MEDIA_MOVIE, MEDIA_TV, TV_ID_OFFSET
@@ -117,6 +118,24 @@ def _read_cache_file(path: Path) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _safe_https_url(value: Any) -> Optional[str]:
+    """Lien fourni par les données, gardé seulement s'il est en https avec un hôte ; sinon None (jamais corrigé ni inventé)."""
+    if not isinstance(value, str):
+        return None
+    parsed = urlsplit(value.strip())
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return None
+    return value.strip()
+
+
+def _provider_entry(p: Dict[str, Any], kind: str) -> Dict[str, Any]:
+    entry: Dict[str, Any] = {"id": p["id"], "name": p["name"], "logo_path": p.get("logo_path"), "access": KIND_ACCESS[kind]}
+    url = _safe_https_url(p.get("url"))
+    if url:
+        entry["url"] = url
+    return entry
+
+
 def _offers_to_providers(kinds: Dict[str, List[Dict[str, Any]]], include_stores: bool) -> List[Dict[str, Any]]:
     """Offres d'un pays (par type TMDb) → liste de plateformes {id, name, logo_path, access}, sans doublon de nom."""
     out: List[Dict[str, Any]] = []
@@ -126,7 +145,7 @@ def _offers_to_providers(kinds: Dict[str, List[Dict[str, Any]]], include_stores:
             if p.get("id") in STORE_ONLY_PROVIDER_IDS or p.get("name") in seen_badge:
                 continue
             seen_badge.add(p["name"])
-            out.append({"id": p["id"], "name": p["name"], "logo_path": p.get("logo_path"), "access": KIND_ACCESS[kind]})
+            out.append(_provider_entry(p, kind))
     if include_stores:
         for kind in STORE_KINDS:
             seen_store: Set[str] = set()
@@ -134,7 +153,7 @@ def _offers_to_providers(kinds: Dict[str, List[Dict[str, Any]]], include_stores:
                 if p.get("name") in seen_store:
                     continue
                 seen_store.add(p["name"])
-                out.append({"id": p["id"], "name": p["name"], "logo_path": p.get("logo_path"), "access": KIND_ACCESS[kind]})
+                out.append(_provider_entry(p, kind))
     return out
 
 

@@ -67,6 +67,11 @@ class WatchProviderOut(BaseModel):
         default=None,
         description="Type d'offre : abonnement, gratuit, gratuit avec pub, location ou achat (absent : abonnement)",
     )
+    url: Optional[str] = Field(
+        default=None,
+        description="Lien direct https vers la fiche du titre chez la plateforme, uniquement s'il est fourni par les données "
+        "(TMDb n'en fournit pas aujourd'hui : absent dans ce cas)",
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -93,6 +98,11 @@ class MovieBriefOut(BaseModel):
     )
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ExternalLinksOut(BaseModel):
+    imdb_id: Optional[str] = Field(default=None, description="Identifiant IMDb exact (ex. tt0133093), absent si inconnu")
+    imdb_url: Optional[str] = Field(default=None, description="Lien vers la fiche IMDb exacte du titre, absent si inconnu")
 
 
 class MovieCountOut(BaseModel):

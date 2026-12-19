@@ -1,3 +1,5 @@
+import '../services/external_links.dart';
+
 /// Plateforme de streaming (TMDb Watch Provider)
 class WatchProvider {
   final int id;
@@ -8,12 +10,19 @@ class WatchProvider {
   /// Absent (anciennes données) : abonnement.
   final String? access;
 
+  /// Lien direct https vers la fiche du titre chez la plateforme, seulement s'il est fourni et valide.
+  /// TMDb n'en fournit pas aujourd'hui : le badge reste alors non cliquable.
+  final Uri? url;
+
   const WatchProvider({
     required this.id,
     required this.name,
     this.logoPath,
     this.access,
+    this.url,
   });
+
+  bool get hasLink => url != null;
 
   /// Abonnement ou gratuit : ce sont ces offres qui font un badge « Disponible sur ».
   bool get isBadge =>
@@ -39,6 +48,7 @@ class WatchProvider {
       name: json['name'] as String? ?? (json['provider_name'] as String? ?? ''),
       logoPath: json['logo_path'] as String?,
       access: json['access'] as String?,
+      url: safeExternalUri(json['url']),
     );
   }
 
@@ -47,6 +57,7 @@ class WatchProvider {
     'name': name,
     'logo_path': logoPath,
     if (access != null) 'access': access,
+    if (url != null) 'url': url.toString(),
   };
 }
 

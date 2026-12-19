@@ -16,7 +16,9 @@ from schemas import (
     GenreOut,
     AtmosphereTagOut,
     WatchProviderOut,
+    ExternalLinksOut,
 )
+import external_links_service
 from movie_utils import series_detail_fields
 from search_utils import normalize_text
 from watch_providers_service import DEFAULT_COUNTRY, watch_providers_service
@@ -245,3 +247,21 @@ def get_movie_streaming_providers(
         movie.media_type or MEDIA_MOVIE, movie.tmdb_id or movie.id, country, include_stores=True
     )
     return [WatchProviderOut(**p) for p in providers]
+
+
+@router.get(
+    "/movies/{movie_id}/external-links",
+    response_model=ExternalLinksOut,
+    summary="Lien IMDb exact d'un film ou d'une série",
+)
+def get_movie_external_links(movie_id: int, db: Session = Depends(get_db)):
+    """
+    Identifiant et lien IMDb du titre, obtenus auprès de TMDb puis gardés en mémoire.
+    Sans identifiant fiable (TMDb injoignable, titre sans fiche IMDb), la réponse est « aucun lien » :
+    jamais une erreur, jamais un lien approximatif.
+    """
+    movie = db.query(Movie).filter(Movie.id == movie_id).first()
+    if not movie:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Film avec l'ID {movie_id} introuvable.")
+    imdb_id = external_links_service.get_imdb_id(movie.media_type or MEDIA_MOVIE, movie.tmdb_id or movie.id)
+    return ExternalLinksOut(imdb_id=imdb_id, imdb_url=external_links_service.imdb_url(imdb_id))
