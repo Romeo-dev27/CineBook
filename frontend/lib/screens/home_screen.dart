@@ -79,6 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedGenre;
   String? _browseError;
   int? _catalogueCount;
+  bool _inlineSearchOpen = false;
 
   /// Non nul tant que le démarrage de l'accueil est en cours.
   BackendWakeUp? _wakeUp;

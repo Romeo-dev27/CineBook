@@ -47,7 +47,7 @@ extension _HomeActions on _HomeScreenState {
   void _showResults() {
     FocusScope.of(context).unfocus();
     final target = _resultsKey.currentContext;
-    if (target != null) {
+    if (target != null && target.mounted) {
       Scrollable.ensureVisible(
         target,
         duration: const Duration(milliseconds: 350),
@@ -56,7 +56,9 @@ extension _HomeActions on _HomeScreenState {
     }
   }
 
-  void _toggleSeed(MovieBrief movie) {
+  /// [showResults] : après un choix fait en haut de page (recherche), amène
+  /// l'utilisateur aux recommandations dès qu'elles sont prêtes.
+  void _toggleSeed(MovieBrief movie, {bool showResults = false}) {
     final exists = _selectedSeeds.any((m) => m.id == movie.id);
     _update(() {
       if (exists) {
@@ -101,7 +103,7 @@ extension _HomeActions on _HomeScreenState {
     );
 
     if (_selectedSeeds.isNotEmpty) {
-      _fetchRecommendations();
+      _fetchRecommendations(showResults: showResults);
     } else {
       _clearSeeds();
     }

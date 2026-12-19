@@ -12,7 +12,6 @@ extension _HomeNavigation on _HomeScreenState {
         builder: (_) => MovieLibraryScreen(
           apiService: _apiService,
           authService: _authService,
-          initialTotal: _catalogueCount,
           onOpenDetails: _openMovieDetails,
           onOpenHome: _returnHome,
           onOpenWatchlist: _openWatchlistFromRoute,
