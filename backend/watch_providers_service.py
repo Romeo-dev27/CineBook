@@ -193,8 +193,11 @@ class WatchProvidersService:
         key = title_key(media_type, tmdb_id)
         kinds = self._by_country.get(key, {}).get(country_code)
         if media_type != MEDIA_TV and country_code == DEFAULT_COUNTRY:
-            # Film, France : fichier historique, strictement inchangé.
-            return list(self._cache.get(str(int(tmdb_id)), {}).get(DEFAULT_COUNTRY, []))
+            legacy = self._cache.get(str(int(tmdb_id)), {}).get(DEFAULT_COUNTRY)
+            if legacy is not None:
+                # Film, France : fichier historique, strictement inchangé.
+                return list(legacy)
+            # Film absent du fichier historique (ex. importé après coup) : fichier par pays, s'il en a un.
         if kinds is None:
             return []
         return _offers_to_providers(kinds, include_stores)
@@ -256,8 +259,12 @@ class WatchProvidersService:
             media_prefix, _, tmdb_str = key.partition(":")
             if not tmdb_str.isdigit():
                 continue
-            if media_prefix == MEDIA_MOVIE and country_code == DEFAULT_COUNTRY:
-                continue  # France : les films restent régis par le fichier historique
+            if (
+                media_prefix == MEDIA_MOVIE
+                and country_code == DEFAULT_COUNTRY
+                and str(int(tmdb_str)) in self._cache
+            ):
+                continue  # France : un film du fichier historique reste régi par ce fichier
             if matches(_offers_to_providers(kinds, include_stores=False)):
                 ids.add(TV_ID_OFFSET + int(tmdb_str) if media_prefix == MEDIA_TV else int(tmdb_str))
         return ids

@@ -94,6 +94,14 @@ def test_film_france_is_unchanged_and_other_country_comes_from_its_own_file(tmp_
     assert service.get_providers_for_movie(152601, "DZ") == []                      # film sans donnée DZ
 
 
+def test_film_missing_from_the_legacy_file_uses_the_country_file_for_france(tmp_path, monkeypatch):
+    movies = {"_meta": {}, "movie:777": {"FR": _kinds(flatrate=[_offer(8, "Netflix")]), "DZ": _kinds()}}
+    service = _service(tmp_path, monkeypatch, movies=movies)
+    assert _names(service.get_providers_for_movie(777, "FR")) == ["Netflix"]      # absent du fichier historique
+    assert _names(service.get_providers_for_movie(603, "FR")) == ["Netflix"]      # présent : fichier historique
+    assert 777 in service.movie_ids_for_provider("Netflix", "FR")
+
+
 def test_subscription_free_rent_buy_are_kept_apart(tmp_path, monkeypatch):
     service = _service(tmp_path, monkeypatch)
     badges = service.get_providers_for_title("tv", 1396, "FR")
@@ -270,6 +278,23 @@ def test_write_atomic_keeps_previous_file_when_writing_fails(tmp_path, monkeypat
     assert [p.name for p in tmp_path.iterdir()] == [target.name]                # aucun fichier temporaire restant
 
 
+def test_load_titles_from_api_paginates_and_keeps_real_tmdb_ids():
+    pages = {
+        0: [{"media_type": "tv", "tmdb_id": i, "title": f"S{i}", "id": 100000000 + i} for i in range(1, 151)],
+        150: [{"media_type": "tv", "tmdb_id": 151, "title": "S151", "id": 100000151},
+              {"media_type": "movie", "tmdb_id": 9, "title": "Film", "id": 9}],
+    }
+    urls = []
+
+    def opener(url):
+        urls.append(url)
+        return pages[int(url.split("skip=")[1].split("&")[0])]
+
+    titles = sync_mod.load_titles_from_api("https://x.test/api/", "tv", opener)
+    assert len(titles) == 151 and titles[0] == (1, "S1") and titles[-1] == (151, "S151")   # identifiants TMDb, pas internes
+    assert len(urls) == 2 and urls[0].startswith("https://x.test/api/movies?media_type=tv&limit=150&skip=0")
+
+
 def test_main_refuses_to_touch_the_france_films_file(tmp_path):
     with pytest.raises(SystemExit):
         sync_mod.main(["--output", str(tmp_path / "watch_providers.json")])
@@ -415,3 +440,52 @@ def test_api_exposes_every_country_so_the_app_can_switch_without_a_new_call(env,
     rec = client.post("/api/recommend", json={"movie_id": 603, "top_n": 20, "media_type": "tv"}).json()
     item = next(r for r in rec["recommendations"] if r["id"] == sid)
     assert [p["name"] for p in item["streaming_by_country"]["DZ"]] == ["Netflix"]
+
+
+# ── Fichiers de données réels du dépôt ────────────────────────────────────────
+
+REAL_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
+
+def _real_file(name):
+    return json.loads((REAL_DATA_DIR / name).read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("file_name, prefix", [(wps.TV_FILE_NAME, "tv:"), (wps.MOVIE_COUNTRY_FILE_NAME, "movie:")])
+def test_real_country_files_are_valid_and_loaded(file_name, prefix):
+    data = _real_file(file_name)
+    meta = data.pop("_meta")
+    assert meta["schema"] == 1 and set(meta["countries"]) == {"DZ", "FR"} and meta["titles"] == len(data) > 900
+    kinds = {"flatrate", "free", "ads", "rent", "buy"}
+    for key, by_country in data.items():
+        assert key.startswith(prefix) and key[len(prefix):].isdigit(), key          # clé par type + vrai numéro TMDb
+        assert set(by_country) <= {"DZ", "FR"}
+        for country_kinds in by_country.values():
+            assert set(country_kinds) == kinds
+            for offers in country_kinds.values():
+                assert all({"id", "name"} <= set(o) and o["name"] for o in offers)
+    loaded = wps.watch_providers_service._by_country
+    assert sum(1 for k in loaded if k.startswith(prefix)) == len(data)               # le service les a bien chargés
+
+
+def test_real_films_france_badges_are_unchanged_by_the_new_files():
+    legacy = _real_file("watch_providers.json")
+    service = wps.watch_providers_service
+    assert len(legacy) == 1000
+    for movie_id, providers in legacy.items():
+        expected = [p for p in providers if p.get("id") not in wps.STORE_ONLY_PROVIDER_IDS]
+        assert service.get_providers_for_movie(int(movie_id), "FR") == expected, movie_id
+
+
+def test_real_pilot_series_are_covered_and_keyed_by_the_real_tmdb_number():
+    tv = _real_file(wps.TV_FILE_NAME)
+    pilot = [246, 1396, 1398, 1429, 1438, 31132, 31911, 37854, 40075, 46298, 60059, 60625, 70785, 72637,
+             85937, 87108, 89456, 92685, 94605, 127532]
+    assert all(f"tv:{t}" in tv for t in pilot)
+    # Breaking Bad (série) et le film du même numéro 1396 ne partagent pas leurs plateformes
+    service = wps.watch_providers_service
+    for country in ("DZ", "FR"):
+        expected = [p["name"] for p in tv["tv:1396"][country]["flatrate"]]
+        assert [p["name"] for p in service.get_providers_for_movie(TV_ID_OFFSET + 1396, country) if p["access"] == "abonnement"] == expected
+    legacy = _real_file("watch_providers.json")["1396"]
+    assert [p["name"] for p in service.get_providers_for_movie(1396, "FR")] == [p["name"] for p in legacy]   # film : inchangé

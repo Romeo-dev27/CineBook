@@ -152,6 +152,31 @@ def load_titles(media: str) -> List[Tuple[int, str]]:
         db.close()
 
 
+def load_titles_from_api(base_url: str, media: str, opener: Optional[Callable[[str], Any]] = None) -> List[Tuple[int, str]]:
+    """
+    (identifiant TMDb, titre) des titres du type demandé, lus dans l'API publique du backend (GET /api/movies,
+    pagination par 150) : même liste que la base, sans identifiant de connexion à la base. Lecture seule.
+    """
+    import urllib.request
+
+    def default_opener(url: str) -> Any:
+        with urllib.request.urlopen(url, timeout=60) as response:
+            return json.load(response)
+
+    fetch = opener or default_opener
+    titles: Dict[int, str] = {}
+    skip = 0
+    while True:
+        page = fetch(f"{base_url.rstrip('/')}/movies?media_type={media}&limit=150&skip={skip}&sort=title")
+        for item in page:
+            if item.get("media_type") == media and item.get("tmdb_id") is not None:
+                titles[int(item["tmdb_id"])] = item.get("title") or ""
+        if len(page) < 150:
+            break
+        skip += 150
+    return sorted(titles.items())
+
+
 def build_meta(media: str, countries: Iterable[str], data: Dict[str, Any]) -> Dict[str, Any]:
     entries = [v for k, v in data.items() if not k.startswith("_")]
     return {
@@ -258,6 +283,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--countries", default=",".join(DEFAULT_COUNTRIES), help="pays ISO, séparés par des virgules (défaut : DZ,FR)")
     parser.add_argument("--limit", type=int, default=0, help="n'interroge que les N premiers titres (essai)")
     parser.add_argument("--refresh", action="store_true", help="re-télécharge aussi les titres déjà synchronisés")
+    parser.add_argument("--from-api", default=None, metavar="URL",
+                        help="lit la liste des titres dans l'API publique (ex. https://.../api) au lieu de la base")
     parser.add_argument("--output", default=None, help="fichier de sortie (défaut : backend/data/watch_providers_*.json)")
     parser.add_argument("--report-json", default=None, help="écrit aussi le rapport dans ce fichier JSON")
     args = parser.parse_args(argv)
@@ -269,7 +296,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if output.name == "watch_providers.json":
         parser.error("watch_providers.json (films, France) n'est jamais modifié par ce script")
 
-    titles = load_titles("tv" if args.media == "tv" else "movie")
+    media_name = "tv" if args.media == "tv" else "movie"
+    titles = load_titles_from_api(args.from_api, media_name) if args.from_api else load_titles(media_name)
     if args.limit > 0:
         titles = titles[: args.limit]
     if not titles:

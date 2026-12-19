@@ -23,7 +23,7 @@ locaux, rafraîchis hors ligne (voir §4). C'est rapide, indépendant de TMDb et
 | Fichier | Contenu | Pays | Qui l'écrit |
 |---|---|---|---|
 | `watch_providers.json` | films (1 000 d'origine), liste à plat | FR | pipeline `data_pipeline` (**jamais modifié** par la synchronisation) |
-| `watch_providers_movies_by_country.json` | films, autres pays | DZ (et FR si demandé, ignoré : la France reste régie par le fichier historique) | `sync_watch_providers.py --media movie` |
+| `watch_providers_movies_by_country.json` | films, par pays | DZ et FR ; pour la France, le fichier historique garde la priorité : ce fichier ne sert que pour les films qui n'y figurent pas (ex. films importés après coup) | `sync_watch_providers.py --media movie` |
 | `watch_providers_tv.json` | séries | DZ, FR | `sync_watch_providers.py` |
 
 Format des deux derniers (clés `tv:<id TMDb>` / `movie:<id TMDb>`) :
@@ -71,6 +71,10 @@ python backend/sync_watch_providers.py --limit 20                 # essai sur 20
 python backend/sync_watch_providers.py                            # toutes les séries : DZ et FR
 python backend/sync_watch_providers.py --media movie --countries DZ   # films, Algérie
 python backend/sync_watch_providers.py --refresh                  # re-télécharge aussi les titres déjà faits
+
+# Sans accès à la base : la liste des titres (vrais numéros TMDb) est lue dans l'API publique du backend
+python backend/sync_watch_providers.py --from-api https://<backend>/api --media tv    --countries DZ,FR
+python backend/sync_watch_providers.py --from-api https://<backend>/api --media movie --countries DZ,FR
 ```
 
 - Un seul appel TMDb par titre et par exécution ; les titres déjà synchronisés sont ignorés (reprise, idempotence).
