@@ -103,8 +103,12 @@ def test_tmdb_failure_gives_no_link_without_error_and_is_not_cached(env, monkeyp
     _fake_tmdb(monkeypatch, {"/movie/603/external_ids": TmdbIntegrationError("panne", status_code=502)})
     res = client.get("/api/movies/603/external-links")
     assert res.status_code == 200 and res.json() == {"imdb_id": None, "imdb_url": None}
-    # Le service revient : le lien apparaît, la panne n'a pas été mémorisée.
-    _fake_tmdb(monkeypatch, {"/movie/603/external_ids": {"imdb_id": "tt0133093"}})
+    # Juste après la panne, TMDb n'est pas redemandé (pas de rafale d'appels).
+    calls = _fake_tmdb(monkeypatch, {"/movie/603/external_ids": {"imdb_id": "tt0133093"}})
+    assert client.get("/api/movies/603/external-links").json()["imdb_id"] is None
+    assert calls == []
+    # Délai écoulé, le service revient : le lien apparaît, la panne n'a pas été mémorisée définitivement.
+    monkeypatch.setattr(els, "RETRY_AFTER_FAILURE", 0.0)
     assert client.get("/api/movies/603/external-links").json()["imdb_id"] == "tt0133093"
 
 
