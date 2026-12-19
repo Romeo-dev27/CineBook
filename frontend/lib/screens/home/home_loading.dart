@@ -94,7 +94,7 @@ extension _HomeLoading on _HomeScreenState {
       if (mounted) _update(() => _catalogueCount = count.total);
       return true;
     } catch (_) {
-      if (mounted) _update(() => _catalogueCount = null);
+      // Une valeur déjà chargée reste affichée ; sinon le compteur reste masqué.
       return false;
     }
   }

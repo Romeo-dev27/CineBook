@@ -15,7 +15,6 @@ part 'library/library_filters.dart';
 class MovieLibraryScreen extends StatefulWidget {
   final ApiService apiService;
   final AuthService authService;
-  final int? initialTotal;
   final ValueChanged<MovieBrief> onOpenDetails;
   final VoidCallback onOpenHome;
   final VoidCallback onOpenWatchlist;
@@ -27,7 +26,6 @@ class MovieLibraryScreen extends StatefulWidget {
     required this.onOpenDetails,
     required this.onOpenHome,
     required this.onOpenWatchlist,
-    this.initialTotal,
   });
 
   @override
@@ -203,7 +201,7 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.cineColors;
-    final total = _count?.total ?? widget.initialTotal;
+    final total = _count?.total;
     final filtered = _count?.filtered;
 
     return Scaffold(
@@ -214,7 +212,9 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
             const Text('Bibliothèque'),
             Text(
               total == null
-                  ? 'Catalogue complet'
+                  ? (_isLoading
+                        ? 'Chargement du catalogue…'
+                        : 'Catalogue indisponible')
                   : filtered == null || filtered == total
                   ? _movieCountLabel(total)
                   : '${_movieCountLabel(filtered)} sur $total',

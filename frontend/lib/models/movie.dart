@@ -175,9 +175,16 @@ class MovieCatalogueCount {
   const MovieCatalogueCount({required this.total, required this.filtered});
 
   factory MovieCatalogueCount.fromJson(Map<String, dynamic> json) {
+    // Pas de valeur par défaut : un compteur absent ou invalide ne doit pas
+    // s'afficher comme un vrai nombre (0 ou autre).
+    final total = json['total'];
+    final filtered = json['filtered'];
+    if (total is! num || filtered is! num || total < 0 || filtered < 0) {
+      throw const FormatException('Compteur du catalogue invalide');
+    }
     return MovieCatalogueCount(
-      total: (json['total'] as num?)?.toInt() ?? 0,
-      filtered: (json['filtered'] as num?)?.toInt() ?? 0,
+      total: total.toInt(),
+      filtered: filtered.toInt(),
     );
   }
 }
