@@ -219,9 +219,11 @@ def fix_sequences(conn: Connection) -> None:
         pk = list(table.primary_key.columns)
         if len(pk) != 1 or pk[0].name != "id":
             continue
-        max_id = select(func.coalesce(func.max(table.c.id), 0) + 1).scalar_subquery()
         conn.execute(
-            select(func.setval(func.pg_get_serial_sequence(table.name, "id"), max_id, False))
+            text(
+                f"SELECT setval(pg_get_serial_sequence('\"{table.name}\"', 'id'), "
+                f"COALESCE((SELECT MAX(id) FROM \"{table.name}\"), 0) + 1, false)"
+            )
         )
 
 
