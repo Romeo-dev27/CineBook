@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/recommendation.dart';
+import '../services/watch_country.dart';
 import '../theme/app_theme.dart';
 import 'streaming_badges.dart';
 
@@ -56,7 +57,7 @@ class RecommendationCard extends StatelessWidget {
               _poster(context, colors, scoreColor, matchPercentage),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                child: _info(colors),
+                child: _info(context, colors),
               ),
               const Spacer(),
               if (onToggleSeed != null)
@@ -79,7 +80,7 @@ class RecommendationCard extends StatelessWidget {
     return [dark.accent, dark.cyan, dark.purple][(rank - 1) % 3];
   }
 
-  Widget _info(CineBookColors colors) {
+  Widget _info(BuildContext context, CineBookColors colors) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -99,10 +100,12 @@ class RecommendationCard extends StatelessWidget {
         _metadata(colors),
         const SizedBox(height: 8),
         _genres(colors),
-        if (item.streamingProviders.isNotEmpty) ...[
+        if (item
+            .providersFor(WatchCountryScope.of(context))
+            .any((p) => p.isBadge)) ...[
           const SizedBox(height: 10),
           StreamingBadges(
-            providers: item.streamingProviders,
+            providers: item.providersFor(WatchCountryScope.of(context)),
             logoSize: 18,
             maxBadges: 2,
             showHeader: false,

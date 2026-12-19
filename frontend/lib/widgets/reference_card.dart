@@ -1,3 +1,4 @@
+import '../services/watch_country.dart';
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../theme/app_theme.dart';
@@ -61,7 +62,7 @@ class ReferenceCard extends StatelessWidget {
                       children: [
                         _poster(context, colors, posterWidth, posterHeight),
                         SizedBox(width: isCompact ? 13 : 16),
-                        _details(colors, isCompact),
+                        _details(context, colors, isCompact),
                       ],
                     ),
                   ),
@@ -145,7 +146,7 @@ class ReferenceCard extends StatelessWidget {
     );
   }
 
-  Widget _details(CineBookColors colors, bool isCompact) {
+  Widget _details(BuildContext context, CineBookColors colors, bool isCompact) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,10 +175,12 @@ class ReferenceCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _moodTags(colors),
-          if (movie.streamingProviders.isNotEmpty) ...[
+          if (movie
+              .providersFor(WatchCountryScope.of(context))
+              .any((p) => p.isBadge)) ...[
             const SizedBox(height: 11),
             StreamingBadges(
-              providers: movie.streamingProviders,
+              providers: movie.providersFor(WatchCountryScope.of(context)),
               logoSize: 20,
               showHeader: true,
             ),

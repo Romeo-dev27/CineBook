@@ -105,6 +105,7 @@ extension _HomeAppBar on _HomeScreenState {
             padding: const EdgeInsets.symmetric(horizontal: 10),
           ),
         ),
+      const WatchCountrySelector(),
       IconButton(
         tooltip: widget.themeController.themeMode == ThemeMode.dark
             ? 'Passer au thème clair'

@@ -102,6 +102,7 @@ class RecommendationItem {
   final Map<String, double> subScores;
   final String explanation;
   final List<WatchProvider> streamingProviders;
+  final Map<String, List<WatchProvider>> streamingByCountry;
 
   RecommendationItem({
     required this.id,
@@ -121,7 +122,12 @@ class RecommendationItem {
     required this.subScores,
     required this.explanation,
     this.streamingProviders = const [],
+    this.streamingByCountry = const {},
   });
+
+  /// Plateformes du pays choisi (voir MovieBrief.providersFor).
+  List<WatchProvider> providersFor(String country) =>
+      providersForCountry(streamingByCountry, streamingProviders, country);
 
   String? get posterUrl => posterPath != null && posterPath!.isNotEmpty
       ? 'https://image.tmdb.org/t/p/w500$posterPath'
@@ -149,6 +155,7 @@ class RecommendationItem {
       genres: List.unmodifiable(genres),
       atmosphereTags: List.unmodifiable(atmosphereTags),
       streamingProviders: streamingProviders,
+      streamingByCountry: streamingByCountry,
     );
   }
 
@@ -174,6 +181,7 @@ class RecommendationItem {
       genres: briefFields.genres,
       atmosphereTags: briefFields.atmosphereTags,
       streamingProviders: briefFields.streamingProviders,
+      streamingByCountry: briefFields.streamingByCountry,
       pacing: briefFields.pacing,
       score: (json['score'] as num?)?.toDouble() ?? 0.0,
       baseSimilarity: (json['base_similarity'] as num?)?.toDouble() ?? 0.0,

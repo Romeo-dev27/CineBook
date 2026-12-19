@@ -4,9 +4,11 @@ import '../models/movie.dart';
 import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/watch_country.dart';
 import '../theme/app_theme.dart';
 import '../widgets/library_movie_card.dart';
 import '../widgets/tmdb_attribution.dart';
+import '../widgets/watch_country_selector.dart';
 
 part 'library/library_filters.dart';
 
@@ -76,6 +78,23 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
     super.initState();
     _loadFilters();
     _loadCatalogue(reset: true);
+  }
+
+  String? _watchCountryShown;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Les badges se redessinent seuls ; le filtre « plateforme » dépend du pays côté serveur.
+    final country = WatchCountryScope.of(context);
+    if (_watchCountryShown != null &&
+        _watchCountryShown != country &&
+        _provider != 'Tous') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadCatalogue(reset: true);
+      });
+    }
+    _watchCountryShown = country;
   }
 
   @override
@@ -204,6 +223,7 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
           ],
         ),
         actions: [
+          const WatchCountrySelector(),
           IconButton(
             tooltip: 'Accueil',
             icon: const Icon(Icons.home_outlined),
