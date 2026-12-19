@@ -52,7 +52,17 @@ vocabulaire des films (`taxonomy.TV_GENRE_MAP`) pour que filtres et recommandati
 - les films existants reçoivent `media_type = 'movie'` et `tmdb_id = id` ;
 - aucune ligne n'est supprimée, aucun compte ni favori n'est touché.
 
-**Retour en arrière** (si jamais nécessaire, à exécuter à la main) :
+**Retour en arrière** (si jamais nécessaire, à exécuter à la main). Procédure testée sur une base
+PostgreSQL 16 jetable : après les deux étapes, les films (id, titre, année, note, rythme), les comptes et
+les favoris de films sont strictement identiques à l'état d'avant la migration.
+
+0. **Toujours d'abord** une sauvegarde (`pg_dump -Fc`, ou un export/branche Neon). Elle permet de tout restaurer.
+1. *Étape A, retirer seulement les séries* (le schéma reste, les films ne sont pas touchés) :
+   `DELETE FROM movies WHERE media_type = 'tv';`
+   Les favoris et l'historique **portant sur des séries** disparaissent avec elles (suppression en cascade) ;
+   ceux des films sont conservés. Vérifier avant avec
+   `SELECT count(*) FROM movies WHERE media_type = 'tv';` (et jamais de `DELETE` sans `WHERE`).
+2. *Étape B, annuler la migration du schéma* (uniquement si plus aucune série n'existe) :
 
 ```sql
 DELETE FROM movies WHERE media_type = 'tv';          -- supprime les séries (cascade : favoris, historique, vecteurs)
@@ -65,6 +75,10 @@ ALTER TABLE movies DROP COLUMN media_type, DROP COLUMN tmdb_id, DROP COLUMN orig
 ```
 
 Les films ne sont jamais concernés. Faire une sauvegarde (export Neon) avant toute opération destructive.
+
+**Note PostgreSQL local** : le serveur doit être réglé sur le fuseau UTC (`timezone = 'UTC'`, comme Neon).
+Sur un PostgreSQL local réglé sur un autre fuseau, les jetons de connexion peuvent être refusés (401) car
+`created_at` est comparé à l'heure UTC du jeton (problème antérieur aux séries, sans effet sur Neon).
 
 ## 3. API
 
