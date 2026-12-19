@@ -201,3 +201,11 @@ def test_pg_import_sequences_export_aller_retour(tmp_path):
         with SessionLocal() as db:
             db.query(User).delete()
             db.commit()
+
+
+def test_count_sql_neutralise_les_guillemets_dans_un_nom_de_table():
+    """Régression audit : le nom de table est entre guillemets, ses guillemets internes doublés."""
+    from migrate_data import _count_sql
+
+    assert _count_sql("movies") == 'SELECT COUNT(*) FROM "movies"'
+    assert _count_sql('x"; DROP TABLE users; --') == 'SELECT COUNT(*) FROM "x""; DROP TABLE users; --"'

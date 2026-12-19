@@ -13,7 +13,7 @@ Le code accepte les deux bases : **sans `DATABASE_URL`, rien ne change** (SQLite
    - **Pooled** (le nom contient `-pooler`) : pour l'application sur Render ;
    - **Direct** (sans `-pooler`) : pour les opérations ponctuelles (seed, migration) depuis ton PC.
 4. Garde ces URL secrètes : jamais dans Git, jamais dans le chat. Format :
-   `postgresql://utilisateur:motdepasse@ep-xxxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require`
+   `postgresql://<UTILISATEUR>:<MOT_DE_PASSE>@ep-xxxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require`
    (`postgres://` est aussi accepté ; le code le convertit pour le pilote psycopg v3).
 
 ## 2. Préparer et tester depuis ton PC (rien n'est déployé)

@@ -81,10 +81,11 @@ def _migrate_movies(target_engine: Engine) -> None:
         missing = conn.execute(
             text("SELECT id, title FROM movies WHERE title_search IS NULL")
         ).all()
-        for movie_id, title in missing:
+        if missing:
+            # Un seul appel « executemany » au lieu d'un aller-retour par film.
             conn.execute(
                 text("UPDATE movies SET title_search = :s WHERE id = :i"),
-                {"s": normalize_text(title), "i": movie_id},
+                [{"s": normalize_text(title), "i": movie_id} for movie_id, title in missing],
             )
 
 

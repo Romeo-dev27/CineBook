@@ -100,6 +100,32 @@ def _usable(item: Dict[str, Any]) -> bool:
     )
 
 
+def _bucket_candidates(
+    bucket: Bucket,
+    seen: Set[int],
+    target: int,
+    discover: Callable[[Dict[str, Any], int], Dict[str, Any]],
+) -> Iterator[Dict[str, Any]]:
+    """Séries nouvelles d'un seul lot du plan, page après page, dans la limite du quota."""
+    taken = 0
+    for page in range(1, MAX_PAGES_PER_BUCKET + 1):
+        data = discover(bucket.params, page)
+        results = data.get("results") or []
+        for item in results:
+            if taken >= bucket.quota or len(seen) >= target:
+                return
+            tmdb_id = item.get("id")
+            if tmdb_id in seen or not _usable(item):
+                continue
+            seen.add(tmdb_id)
+            taken += 1
+            yield {**item, "_bucket": bucket.name}
+        if taken >= bucket.quota or len(seen) >= target:
+            return
+        if page >= int(data.get("total_pages") or 1) or not results:
+            return
+
+
 def iter_candidates(
     target: int,
     plan: Optional[List[Bucket]] = None,
@@ -108,25 +134,9 @@ def iter_candidates(
     """Séries à importer, sans doublon, dans l'ordre du plan, jusqu'à `target` au maximum."""
     seen: Set[int] = set()
     for bucket in plan or SELECTION_PLAN:
-        taken = 0
-        for page in range(1, MAX_PAGES_PER_BUCKET + 1):
-            if taken >= bucket.quota or len(seen) >= target:
-                break
-            data = discover(bucket.params, page)
-            results = data.get("results") or []
-            for item in results:
-                tmdb_id = item.get("id")
-                if tmdb_id in seen or not _usable(item):
-                    continue
-                seen.add(tmdb_id)
-                taken += 1
-                yield {**item, "_bucket": bucket.name}
-                if taken >= bucket.quota or len(seen) >= target:
-                    break
-            if page >= int(data.get("total_pages") or 1) or not results:
-                break
         if len(seen) >= target:
             return
+        yield from _bucket_candidates(bucket, seen, target, discover)
 
 
 # ── Suivi de la progression ───────────────────────────────────────────────────
