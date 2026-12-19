@@ -8,7 +8,7 @@ import numpy as np
 from models import Movie
 from schemas import MovieBriefOut, WatchProviderOut
 from taxonomy import ATMOSPHERE_TAGS, COLOR_KEYS, TMDB_GENRES
-from watch_providers_service import watch_providers_service
+from watch_providers_service import DEFAULT_COUNTRY, watch_providers_service
 
 MOOD_TO_ATMOSPHERES: Dict[str, List[str]] = {
     "contemplatif": ["meditative", "poetic", "dreamlike"],
@@ -65,7 +65,8 @@ def compute_movie_vectors(
     }
 
 
-def to_movie_brief_out(movie: Movie) -> MovieBriefOut:
+def to_movie_brief_out(movie: Movie, country: str = DEFAULT_COUNTRY) -> MovieBriefOut:
+    """Résumé d'un titre ; ses plateformes (abonnement/gratuit) sont celles du pays demandé."""
     return MovieBriefOut(
         id=movie.id,
         media_type=movie.media_type or "movie",
@@ -81,8 +82,16 @@ def to_movie_brief_out(movie: Movie) -> MovieBriefOut:
         atmosphere_tags=[t.name for t in movie.atmosphere_tags],
         streaming_providers=[
             WatchProviderOut(**p)
-            for p in watch_providers_service.get_providers_for_movie(movie.id)
+            for p in watch_providers_service.get_providers_for_title(
+                movie.media_type or "movie", movie.tmdb_id or movie.id, country
+            )
         ],
+        streaming_by_country={
+            code: [WatchProviderOut(**p) for p in providers]
+            for code, providers in watch_providers_service.get_providers_by_country(
+                movie.media_type or "movie", movie.tmdb_id or movie.id
+            ).items()
+        },
     )
 
 
