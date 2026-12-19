@@ -4,6 +4,7 @@ import '../models/recommendation.dart';
 import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/external_links.dart';
 import '../services/watch_country.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_dialog.dart';
@@ -42,6 +43,7 @@ class MovieDetailScreen extends StatefulWidget {
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
   MovieDetail? _detail;
+  Uri? _imdbUri;
   bool _isLoading = true;
   String? _error;
 
@@ -53,6 +55,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void initState() {
     super.initState();
     _loadDetail();
+    _loadImdb();
     _loadSimilar();
     if (widget.authService.isAuthenticated) {
       widget.authService.recordMovieView(widget.movieId);
@@ -80,6 +83,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         });
       }
     }
+  }
+
+  /// Lien IMDb facultatif, chargé à part pour ne jamais retarder la fiche ; en cas d'échec, pas de lien.
+  Future<void> _loadImdb() async {
+    final uri = await widget.apiService.getImdbUri(widget.movieId);
+    if (mounted && uri != null) setState(() => _imdbUri = uri);
   }
 
   Future<void> _loadSimilar() async {
