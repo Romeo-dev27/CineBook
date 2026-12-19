@@ -10,6 +10,7 @@ import '../widgets/auth_dialog.dart';
 import '../widgets/recommendation_card.dart';
 import '../widgets/recommendation_grid.dart';
 import '../widgets/streaming_badges.dart';
+import '../widgets/watch_country_selector.dart';
 
 part 'detail/movie_detail_header.dart';
 
@@ -152,6 +153,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       appBar: AppBar(
         title: Text(movie?.title ?? 'Détails'),
         actions: [
+          const WatchCountrySelector(),
           IconButton(
             tooltip: 'Bibliothèque',
             icon: const Icon(Icons.video_library_outlined),

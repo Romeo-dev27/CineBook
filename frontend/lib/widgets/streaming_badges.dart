@@ -22,10 +22,17 @@ class StreamingBadges extends StatelessWidget {
     final badgeProviders = providers.where((p) => p.isBadge).toList();
     if (badgeProviders.isEmpty) return const SizedBox.shrink();
     final colors = context.cineColors;
+    final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
     // Une même plateforme peut arriver sous plusieurs identifiants
-    // (ex. Paramount+ direct et via une chaîne) : on n'affiche qu'un badge.
+    // (ex. Paramount+ direct et via une chaîne) : on n'affiche qu'un badge par nom affiché.
     final seen = <String>{};
-    final unique = badgeProviders.where((p) => seen.add(p.name)).toList();
+    final unique = badgeProviders
+        .where(
+          (p) => seen.add(
+            _getPlatformStyle(p.name, colors, isDarkTheme).displayName,
+          ),
+        )
+        .toList();
     final displayProviders = unique.take(maxBadges).toList();
     final remainingCount = unique.length - displayProviders.length;
 
