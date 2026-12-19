@@ -12,7 +12,19 @@ class ApiService {
 
   final String baseUrl;
 
-  ApiService({String? baseUrl}) : baseUrl = baseUrl ?? defaultBaseUrl;
+  /// Pays des disponibilités de streaming, lu à chaque appel (le filtre « plateforme » dépend du pays).
+  final String Function()? watchCountry;
+
+  ApiService({String? baseUrl, this.watchCountry})
+    : baseUrl = baseUrl ?? defaultBaseUrl;
+
+  /// Paramètre `country` pour les appels qui filtrent ou classent selon les plateformes.
+  void _addCountry(Map<String, String> queryParams) {
+    final country = watchCountry?.call();
+    if (country != null && country.isNotEmpty) {
+      queryParams['country'] = country;
+    }
+  }
 
   /// Vérifie `/health`, exposé à la racine du backend et non sous `/api`.
   /// Le contenu est contrôlé : une page d'attente HTML n'est pas une réponse saine.
@@ -55,6 +67,7 @@ class ApiService {
     }
     if (provider != null && provider.isNotEmpty && provider != 'Tous') {
       queryParams['provider'] = provider;
+      _addCountry(queryParams);
     }
     if (mediaType != null && mediaType.isNotEmpty && mediaType != 'all') {
       queryParams['media_type'] = mediaType;
@@ -106,6 +119,7 @@ class ApiService {
     }
     if (provider != null && provider.isNotEmpty && provider != 'Tous') {
       queryParams['provider'] = provider;
+      _addCountry(queryParams);
     }
     final uri = Uri.parse(
       '$baseUrl/movies/count',
@@ -183,7 +197,13 @@ class ApiService {
     List<int>? excludeIds,
     String? mediaType,
   }) async {
-    final uri = Uri.parse('$baseUrl/recommend');
+    final recommendParams = <String, String>{};
+    if (provider != null && provider.isNotEmpty && provider != 'Tous') {
+      _addCountry(recommendParams);
+    }
+    final uri = Uri.parse('$baseUrl/recommend').replace(
+      queryParameters: recommendParams.isEmpty ? null : recommendParams,
+    );
 
     // Résolution de la liste des IDs sélectionnés
     final resolvedIds = <int>[];

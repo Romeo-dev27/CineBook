@@ -3,6 +3,7 @@ import '../models/movie.dart';
 import '../models/user.dart';
 import '../services/api_exception.dart';
 import '../services/auth_service.dart';
+import '../services/watch_country.dart';
 import '../theme/app_theme.dart';
 import 'streaming_badges.dart';
 import 'auth_dialog.dart';

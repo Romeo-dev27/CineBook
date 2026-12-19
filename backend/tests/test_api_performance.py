@@ -241,8 +241,13 @@ def test_providers_never_call_tmdb_even_with_an_api_key(monkeypatch):
 def test_movie_ids_for_provider_matches_per_movie_rule():
     for query in ("Netflix", "prime", "apple", "disney", "inconnu"):
         ids = watch_providers_service.movie_ids_for_provider(query)
-        per_movie = {int(m) for m in watch_providers_service._cache
-                     if watch_providers_service.movie_matches_provider(int(m), query)}
+        # Tous les titres connus : films du fichier historique, puis séries et films des fichiers par pays
+        # (identifiant interne : une série est décalée de 100 000 000).
+        known = {int(m) for m in watch_providers_service._cache}
+        for key in watch_providers_service._by_country:
+            kind, _, tmdb = key.partition(":")
+            known.add(int(tmdb) + (100_000_000 if kind == "tv" else 0))
+        per_movie = {m for m in known if watch_providers_service.movie_matches_provider(m, query)}
         assert ids == per_movie
     for no_filter in (None, "", "  ", "Tous", "all", "TOUT"):
         assert watch_providers_service.movie_ids_for_provider(no_filter) is None

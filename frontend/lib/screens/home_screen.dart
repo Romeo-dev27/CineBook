@@ -19,6 +19,8 @@ import '../widgets/watchlist_drawer.dart';
 import '../widgets/cinematic_backdrop.dart';
 import '../widgets/cinebook_logo.dart';
 import '../services/theme_controller.dart';
+import '../services/watch_country.dart';
+import '../widgets/watch_country_selector.dart';
 import 'movie_library_screen.dart';
 import 'movie_detail_screen.dart';
 import 'watchlist_suggestions_screen.dart';
@@ -40,7 +42,14 @@ part 'home/home_filters.dart';
 class HomeScreen extends StatefulWidget {
   final ThemeController themeController;
 
-  const HomeScreen({super.key, required this.themeController});
+  /// Pays des disponibilités de streaming (absent : Algérie, valeur par défaut).
+  final WatchCountryController? watchCountryController;
+
+  const HomeScreen({
+    super.key,
+    required this.themeController,
+    this.watchCountryController,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -55,7 +64,11 @@ class _HomeScreenState extends State<HomeScreen> {
   CineBookColors get _colors => context.cineColors;
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  final ApiService _apiService = ApiService();
+  late final ApiService _apiService = ApiService(
+    watchCountry: () =>
+        widget.watchCountryController?.country ?? WatchCountry.defaultCode,
+  );
+  String? _watchCountryShown;
   final AuthService _authService = AuthService();
   final ScrollController _pageController = ScrollController();
   final GlobalKey _resultsKey = GlobalKey();
@@ -98,6 +111,23 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _authService.addListener(_onAuthChanged);
     _startHome();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Les badges se redessinent seuls ; seul le filtre « plateforme » dépend du pays côté serveur :
+    // si un filtre est actif, les recommandations sont recalculées pour le nouveau pays.
+    final country = WatchCountryScope.of(context);
+    if (_watchCountryShown != null &&
+        _watchCountryShown != country &&
+        _selectedProvider != 'Tous' &&
+        _selectedSeeds.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fetchRecommendations();
+      });
+    }
+    _watchCountryShown = country;
   }
 
   @override

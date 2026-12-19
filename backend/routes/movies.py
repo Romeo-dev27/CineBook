@@ -19,8 +19,8 @@ from schemas import (
 )
 from movie_utils import series_detail_fields
 from search_utils import normalize_text
-from watch_providers_service import watch_providers_service
-from .serializers import movie_to_brief
+from watch_providers_service import DEFAULT_COUNTRY, watch_providers_service
+from .serializers import movie_to_brief, watch_country
 
 router = APIRouter(prefix="/api", tags=["Films & Filtres"])
 
@@ -71,6 +71,7 @@ def _filter_conditions(
     tag: Optional[str],
     provider: Optional[str],
     media_type: Optional[str] = None,
+    country: str = DEFAULT_COUNTRY,
 ) -> list:
     """Conditions SQL (WHERE) communes à la liste et au compteur : les deux restent cohérents."""
     conditions = []
@@ -90,7 +91,7 @@ def _filter_conditions(
             conditions.append(Movie.title_search.like(f"%{_escape_like(normalized)}%", escape="\\"))
 
     # Plateformes : lues dans les données locales, puis filtrées par SQL (id IN (...)).
-    provider_ids = watch_providers_service.movie_ids_for_provider(provider)
+    provider_ids = watch_providers_service.movie_ids_for_provider(provider, country)
     if provider_ids is not None:
         conditions.append(Movie.id.in_(provider_ids))
 
@@ -107,6 +108,7 @@ def get_movies(
     sort: Optional[str] = Query(None, description="Tri optionnel : title, year, rating, popularity, discovery"),
     skip: int = Query(0, ge=0, description="Décalage pour pagination"),
     limit: int = Query(50, ge=1, le=150, description="Nombre max de résultats"),
+    country: str = Depends(watch_country),
     db: Session = Depends(get_db),
 ):
     """
@@ -130,13 +132,13 @@ def get_movies(
     order = _SORT_COLUMNS[sort] if sort else (Movie.id,)
     movies = (
         db.query(Movie)
-        .filter(*_filter_conditions(query, genre, tag, provider, media_type))
+        .filter(*_filter_conditions(query, genre, tag, provider, media_type, country))
         .order_by(*order)
         .offset(skip)
         .limit(limit)
         .all()
     )
-    return [movie_to_brief(movie) for movie in movies]
+    return [movie_to_brief(movie, country) for movie in movies]
 
 
 @router.get("/movies/count", response_model=MovieCountOut, summary="Nombre de films du catalogue")
@@ -146,6 +148,7 @@ def get_movie_count(
     tag: Optional[str] = Query(None, description="Filtre par tag d'atmosphère"),
     provider: Optional[str] = Query(None, description="Filtre par plateforme de streaming"),
     media_type: Optional[str] = Query(None, description="Type de contenu : movie, tv ou all (défaut : tout)"),
+    country: str = Depends(watch_country),
     db: Session = Depends(get_db),
 ):
     """Compte par SQL (COUNT(*)) : aucun film n'est chargé en mémoire.
@@ -156,14 +159,14 @@ def get_movie_count(
     total = db.query(func.count(Movie.id)).filter(*_filter_conditions(None, None, None, None, media_type)).scalar()
     filtered = (
         db.query(func.count(Movie.id))
-        .filter(*_filter_conditions(query, genre, tag, provider, media_type))
+        .filter(*_filter_conditions(query, genre, tag, provider, media_type, country))
         .scalar()
     )
     return MovieCountOut(total=total, filtered=filtered)
 
 
 @router.get("/movies/{movie_id}", response_model=MovieDetailOut, summary="Détails complets d'un film")
-def get_movie_detail(movie_id: int, db: Session = Depends(get_db)):
+def get_movie_detail(movie_id: int, country: str = Depends(watch_country), db: Session = Depends(get_db)):
     """Retourne toutes les métadonnées d'un film, y compris sa palette de couleurs (Vector 3)."""
     movie = db.query(Movie).filter(Movie.id == movie_id).first()
     if not movie:
@@ -188,8 +191,12 @@ def get_movie_detail(movie_id: int, db: Session = Depends(get_db)):
             "orange_ratio": p.orange_ratio,
         }
 
+    # Fiche détaillée : abonnement et gratuit, plus location et achat (séparés par le champ « access »).
     detail_providers = [
-        WatchProviderOut(**p) for p in watch_providers_service.get_providers_for_movie(movie.id)
+        WatchProviderOut(**p)
+        for p in watch_providers_service.get_providers_for_title(
+            movie.media_type or MEDIA_MOVIE, movie.tmdb_id or movie.id, country, include_stores=True
+        )
     ]
 
     return MovieDetailOut(
@@ -210,6 +217,12 @@ def get_movie_detail(movie_id: int, db: Session = Depends(get_db)):
         atmosphere_tags=[t.name for t in movie.atmosphere_tags],
         color_palette=palette_out,
         streaming_providers=detail_providers,
+        streaming_by_country={
+            code: [WatchProviderOut(**p) for p in providers]
+            for code, providers in watch_providers_service.get_providers_by_country(
+                movie.media_type or MEDIA_MOVIE, movie.tmdb_id or movie.id, include_stores=True
+            ).items()
+        },
         **series_detail_fields(movie),
     )
 
@@ -217,7 +230,7 @@ def get_movie_detail(movie_id: int, db: Session = Depends(get_db)):
 @router.get("/movies/{movie_id}/providers", response_model=List[WatchProviderOut], summary="Plateformes de streaming d'un film")
 def get_movie_streaming_providers(
     movie_id: int,
-    country: str = Query("FR", description="Code pays ISO 3166-1 (défaut : FR)"),
+    country: str = Depends(watch_country),
     db: Session = Depends(get_db)
 ):
     """Retourne la liste des plateformes de streaming (SVOD) où le film est disponible."""
@@ -228,5 +241,7 @@ def get_movie_streaming_providers(
             detail=f"Film avec l'ID {movie_id} introuvable."
         )
 
-    providers = watch_providers_service.get_providers_for_movie(movie_id, country=country)
+    providers = watch_providers_service.get_providers_for_title(
+        movie.media_type or MEDIA_MOVIE, movie.tmdb_id or movie.id, country, include_stores=True
+    )
     return [WatchProviderOut(**p) for p in providers]

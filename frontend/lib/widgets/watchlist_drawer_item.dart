@@ -99,10 +99,12 @@ extension _WatchlistDrawerItem on WatchlistDrawer {
               ),
             ],
           ),
-          if (movie.streamingProviders.isNotEmpty) ...[
+          if (movie
+              .providersFor(WatchCountryScope.of(context))
+              .any((p) => p.isBadge)) ...[
             const SizedBox(height: 6),
             StreamingBadges(
-              providers: movie.streamingProviders,
+              providers: movie.providersFor(WatchCountryScope.of(context)),
               logoSize: 14,
               showHeader: false,
               maxBadges: 2,

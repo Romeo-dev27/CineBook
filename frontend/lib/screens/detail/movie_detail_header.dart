@@ -47,6 +47,27 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
     );
   }
 
+  /// Disponibilités dans le pays choisi : badges (abonnement, gratuit), puis location et achat à part.
+  /// Aucune donnée pour ce pays : rien n'est affiché (ce n'est pas une erreur).
+  List<Widget> _availability(MovieBrief movie, MovieDetail? detail) {
+    final country = WatchCountryScope.of(context);
+    // La fiche détaillée (location/achat compris) arrive après le résumé : on prend la plus complète.
+    final providers = (detail ?? movie).providersFor(country);
+    final hasBadges = providers.any((p) => p.isBadge);
+    final hasStores = providers.any((p) => p.isRental || p.isPurchase);
+    if (!hasBadges && !hasStores) return const [];
+    return [
+      const SizedBox(height: 14),
+      if (hasBadges)
+        StreamingBadges(providers: providers, logoSize: 20, showHeader: true),
+      if (hasStores) ...[
+        if (hasBadges) const SizedBox(height: 6),
+        StoreOffers(providers: providers),
+      ],
+      const JustWatchAttribution(),
+    ];
+  }
+
   Widget _info(
     CineBookColors colors,
     MovieBrief movie,
@@ -87,14 +108,7 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
                 .map((tag) => _buildChip(colors, tag)),
           ],
         ),
-        if (movie.streamingProviders.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          StreamingBadges(
-            providers: movie.streamingProviders,
-            logoSize: 20,
-            showHeader: true,
-          ),
-        ],
+        ..._availability(movie, detail),
         if (detail?.overview != null && detail!.overview!.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(

@@ -4,7 +4,27 @@ class WatchProvider {
   final String name;
   final String? logoPath;
 
-  const WatchProvider({required this.id, required this.name, this.logoPath});
+  /// Type d'offre : abonnement, gratuit, gratuit avec pub, location ou achat.
+  /// Absent (anciennes données) : abonnement.
+  final String? access;
+
+  const WatchProvider({
+    required this.id,
+    required this.name,
+    this.logoPath,
+    this.access,
+  });
+
+  /// Abonnement ou gratuit : ce sont ces offres qui font un badge « Disponible sur ».
+  bool get isBadge =>
+      access == null ||
+      access == 'abonnement' ||
+      access == 'gratuit' ||
+      access == 'gratuit avec pub';
+
+  bool get isRental => access == 'location';
+
+  bool get isPurchase => access == 'achat';
 
   String? get logoUrl => logoPath != null && logoPath!.isNotEmpty
       ? 'https://image.tmdb.org/t/p/w92$logoPath'
@@ -18,6 +38,7 @@ class WatchProvider {
           0,
       name: json['name'] as String? ?? (json['provider_name'] as String? ?? ''),
       logoPath: json['logo_path'] as String?,
+      access: json['access'] as String?,
     );
   }
 
@@ -25,6 +46,7 @@ class WatchProvider {
     'id': id,
     'name': name,
     'logo_path': logoPath,
+    if (access != null) 'access': access,
   };
 }
 
@@ -45,6 +67,9 @@ class MovieBrief {
   final List<String> atmosphereTags;
   final List<WatchProvider> streamingProviders;
 
+  /// Plateformes par pays (DZ, FR). Vide avec un ancien serveur.
+  final Map<String, List<WatchProvider>> streamingByCountry;
+
   MovieBrief({
     required this.id,
     this.mediaType = 'movie',
@@ -58,9 +83,15 @@ class MovieBrief {
     required this.genres,
     required this.atmosphereTags,
     this.streamingProviders = const [],
+    this.streamingByCountry = const {},
   });
 
   bool get isSeries => mediaType == 'tv';
+
+  /// Plateformes du pays choisi. Un pays sans donnée donne une liste vide (jamais celles d'un autre pays) ;
+  /// avec un ancien serveur sans données par pays, on garde l'unique liste qu'il envoie.
+  List<WatchProvider> providersFor(String country) =>
+      providersForCountry(streamingByCountry, streamingProviders, country);
 
   /// Libellé court affiché sur les cartes et les fiches.
   String get mediaLabel => isSeries ? 'Série' : 'Film';
@@ -89,8 +120,30 @@ class MovieBrief {
       genres: _listOrEmpty(json['genres']),
       atmosphereTags: _listOrEmpty(json['atmosphere_tags']),
       streamingProviders: _providersOrEmpty(json['streaming_providers']),
+      streamingByCountry: providersByCountryFromJson(
+        json['streaming_by_country'],
+      ),
     );
   }
+}
+
+/// Lit {"DZ": [...], "FR": [...]} ; toute autre forme donne une table vide.
+Map<String, List<WatchProvider>> providersByCountryFromJson(Object? value) {
+  if (value is! Map) return const {};
+  return {
+    for (final entry in value.entries)
+      entry.key.toString().toUpperCase(): _providersOrEmpty(entry.value),
+  };
+}
+
+/// Choisit les plateformes d'un pays (voir MovieBrief.providersFor).
+List<WatchProvider> providersForCountry(
+  Map<String, List<WatchProvider>> byCountry,
+  List<WatchProvider> legacy,
+  String country,
+) {
+  if (byCountry.isEmpty) return legacy;
+  return byCountry[country.toUpperCase()] ?? const [];
 }
 
 String _titleOrDefault(Map<String, dynamic> json) =>
@@ -221,6 +274,7 @@ class MovieDetail extends MovieBrief {
     required super.genres,
     required super.atmosphereTags,
     super.streamingProviders,
+    super.streamingByCountry,
     this.originalTitle,
     this.overview,
     required this.popularity,
@@ -260,6 +314,7 @@ class MovieDetail extends MovieBrief {
       genres: briefFields.genres,
       atmosphereTags: briefFields.atmosphereTags,
       streamingProviders: briefFields.streamingProviders,
+      streamingByCountry: briefFields.streamingByCountry,
       originalTitle: json['original_title'] as String?,
       overview: json['overview'] as String?,
       popularity: (json['popularity'] as num?)?.toDouble() ?? 0.0,

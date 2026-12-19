@@ -18,6 +18,7 @@ from auth import count_other_active_admins, create_user_token, get_current_user,
 from database import get_db
 from models import Movie, User, ViewingHistoryItem, WatchlistItem, ROLE_ADMIN, ROLE_USER
 from movie_utils import MOOD_TO_ATMOSPHERES, to_movie_brief_out
+from .serializers import watch_country
 from recommender_service import recommender_service
 from schemas import (
     ChangePasswordRequest,
@@ -113,6 +114,7 @@ def update_preferences(
     summary="Recommandations basées sur les préférences du profil",
 )
 def get_preference_recommendations(
+    country: str = Depends(watch_country),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -161,13 +163,14 @@ def get_preference_recommendations(
         },
         discovery_slider=0.45,
         exclude_ids=watchlist_ids,
+        country=country,
     )
 
     for item in raw_recs:
         if "streaming_providers" not in item:
             item["streaming_providers"] = [
                 WatchProviderOut(**p)
-                for p in watch_providers_service.get_providers_for_movie(item["id"])
+                for p in watch_providers_service.get_providers_for_movie(item["id"], country)
             ]
 
     return PreferenceRecommendationsOut(
@@ -182,6 +185,7 @@ def get_preference_recommendations(
     summary="Films récemment consultés",
 )
 def get_viewing_history(
+    country: str = Depends(watch_country),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -197,7 +201,7 @@ def get_viewing_history(
             id=item.id,
             movie_id=item.movie_id,
             viewed_at=item.viewed_at,
-            movie=to_movie_brief_out(item.movie),
+            movie=to_movie_brief_out(item.movie, country),
         )
         for item in items
         if item.movie is not None
@@ -212,6 +216,7 @@ def get_viewing_history(
 )
 def record_movie_view(
     movie_id: int,
+    country: str = Depends(watch_country),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -250,7 +255,7 @@ def record_movie_view(
         id=target.id,
         movie_id=target.movie_id,
         viewed_at=target.viewed_at,
-        movie=to_movie_brief_out(movie),
+        movie=to_movie_brief_out(movie, country),
     )
 
 

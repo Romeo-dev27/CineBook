@@ -14,19 +14,20 @@ from schemas import (
     WatchlistItemOut,
 )
 from auth import get_current_user
-from .serializers import movie_to_brief
+from watch_providers_service import DEFAULT_COUNTRY
+from .serializers import movie_to_brief, watch_country
 
 router = APIRouter(prefix="/api/watchlist", tags=["Watchlist & Favoris"])
 
 
-def _to_watchlist_item_out(item: WatchlistItem) -> WatchlistItemOut:
+def _to_watchlist_item_out(item: WatchlistItem, country: str = DEFAULT_COUNTRY) -> WatchlistItemOut:
     return WatchlistItemOut(
         id=item.id,
         movie_id=item.movie_id,
         status=item.status,
         notes=item.notes,
         created_at=item.created_at,
-        movie=movie_to_brief(item.movie),
+        movie=movie_to_brief(item.movie, country),
     )
 
 
@@ -55,6 +56,7 @@ def _get_item_or_404(db: Session, user_id: int, movie_id: int) -> WatchlistItem:
     description="Renvoie tous les films sauvegardés par l'utilisateur avec leurs métadonnées complètes."
 )
 def get_user_watchlist(
+    country: str = Depends(watch_country),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -64,7 +66,7 @@ def get_user_watchlist(
         .order_by(WatchlistItem.created_at.desc())
         .all()
     )
-    return [_to_watchlist_item_out(item) for item in items]
+    return [_to_watchlist_item_out(item, country) for item in items]
 
 
 @router.post(
@@ -76,6 +78,7 @@ def get_user_watchlist(
 )
 def add_to_watchlist(
     req: WatchlistAddRequest,
+    country: str = Depends(watch_country),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -95,7 +98,7 @@ def add_to_watchlist(
             existing.notes = req.notes
         db.commit()
         db.refresh(existing)
-        return _to_watchlist_item_out(existing)
+        return _to_watchlist_item_out(existing, country)
 
     # 3. Créer un nouvel élément
     item = WatchlistItem(
@@ -107,7 +110,7 @@ def add_to_watchlist(
     db.add(item)
     db.commit()
     db.refresh(item)
-    return _to_watchlist_item_out(item)
+    return _to_watchlist_item_out(item, country)
 
 
 @router.delete(
@@ -135,6 +138,7 @@ def remove_from_watchlist(
 def update_watchlist_item(
     movie_id: int,
     req: WatchlistUpdateRequest,
+    country: str = Depends(watch_country),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -147,4 +151,4 @@ def update_watchlist_item(
 
     db.commit()
     db.refresh(item)
-    return _to_watchlist_item_out(item)
+    return _to_watchlist_item_out(item, country)

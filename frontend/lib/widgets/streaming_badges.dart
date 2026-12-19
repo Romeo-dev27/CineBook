@@ -18,12 +18,21 @@ class StreamingBadges extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (providers.isEmpty) return const SizedBox.shrink();
+    // Seuls l'abonnement et le gratuit font un badge ; location et achat ont leur propre bloc (StoreOffers).
+    final badgeProviders = providers.where((p) => p.isBadge).toList();
+    if (badgeProviders.isEmpty) return const SizedBox.shrink();
     final colors = context.cineColors;
+    final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
     // Une même plateforme peut arriver sous plusieurs identifiants
-    // (ex. Paramount+ direct et via une chaîne) : on n'affiche qu'un badge.
+    // (ex. Paramount+ direct et via une chaîne) : on n'affiche qu'un badge par nom affiché.
     final seen = <String>{};
-    final unique = providers.where((p) => seen.add(p.name)).toList();
+    final unique = badgeProviders
+        .where(
+          (p) => seen.add(
+            _getPlatformStyle(p.name, colors, isDarkTheme).displayName,
+          ),
+        )
+        .toList();
     final displayProviders = unique.take(maxBadges).toList();
     final remainingCount = unique.length - displayProviders.length;
 
@@ -247,4 +256,75 @@ class _PlatformStyle {
     required this.borderColor,
     required this.textColor,
   });
+}
+
+/// Offres de location et d'achat d'une fiche détaillée, séparées des badges d'abonnement.
+/// Texte discret : ce n'est pas une disponibilité incluse dans un abonnement.
+class StoreOffers extends StatelessWidget {
+  final List<WatchProvider> providers;
+
+  const StoreOffers({super.key, required this.providers});
+
+  static String _names(List<WatchProvider> list) {
+    final seen = <String>{};
+    return list.where((p) => seen.add(p.name)).map((p) => p.name).join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rentals = providers.where((p) => p.isRental).toList();
+    final purchases = providers.where((p) => p.isPurchase).toList();
+    if (rentals.isEmpty && purchases.isEmpty) return const SizedBox.shrink();
+    final colors = context.cineColors;
+    Widget line(String label, List<WatchProvider> list) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$label : ',
+              style: TextStyle(
+                color: colors.textMuted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            TextSpan(
+              text: _names(list),
+              style: TextStyle(color: colors.textSecondary),
+            ),
+          ],
+        ),
+        style: const TextStyle(fontSize: 11, height: 1.4),
+      ),
+    );
+
+    return Column(
+      key: const ValueKey('store-offers'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (rentals.isNotEmpty) line('En location', rentals),
+        if (purchases.isNotEmpty) line('À l’achat', purchases),
+      ],
+    );
+  }
+}
+
+/// Mention de la source des disponibilités (TMDb : données fournies par JustWatch).
+class JustWatchAttribution extends StatelessWidget {
+  const JustWatchAttribution({super.key});
+
+  static const String text = 'Disponibilités de streaming : source JustWatch.';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.cineColors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        text,
+        key: const ValueKey('justwatch-attribution'),
+        style: TextStyle(color: colors.textMuted, fontSize: 10, height: 1.3),
+      ),
+    );
+  }
 }

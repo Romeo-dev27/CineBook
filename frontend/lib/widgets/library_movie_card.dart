@@ -1,3 +1,4 @@
+import '../services/watch_country.dart';
 import 'package:flutter/material.dart';
 import '../models/movie.dart';
 import '../theme/app_theme.dart';
@@ -158,10 +159,12 @@ class LibraryMovieCard extends StatelessWidget {
               style: TextStyle(color: colors.textMuted, fontSize: 9),
             ),
           ],
-          if (movie.streamingProviders.isNotEmpty) ...[
+          if (movie
+              .providersFor(WatchCountryScope.of(context))
+              .any((p) => p.isBadge)) ...[
             const SizedBox(height: 8),
             StreamingBadges(
-              providers: movie.streamingProviders,
+              providers: movie.providersFor(WatchCountryScope.of(context)),
               logoSize: 14,
               showHeader: false,
               maxBadges: 2,

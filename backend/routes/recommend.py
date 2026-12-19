@@ -18,8 +18,8 @@ from schemas import (
     WatchProviderOut,
 )
 from recommender_service import InvalidRecommendationWeightsError, recommender_service
-from watch_providers_service import watch_providers_service
-from .serializers import movie_to_brief
+from watch_providers_service import DEFAULT_COUNTRY, watch_providers_service
+from .serializers import movie_to_brief, watch_country
 
 router = APIRouter(prefix="/api", tags=["Recommandations"])
 
@@ -32,6 +32,7 @@ router = APIRouter(prefix="/api", tags=["Recommandations"])
 )
 def recommend_movies(
     req: RecommendRequest,
+    country: str = Depends(watch_country),
     db: Session = Depends(get_db)
 ):
     # 1. Résoudre la liste des films de référence (supporte movie_ids ou movie_id unique)
@@ -68,6 +69,7 @@ def recommend_movies(
             provider=req.provider,
             exclude_ids=req.exclude_ids,
             media_type=req.media_type,
+            country=country,
         )
     except InvalidRecommendationWeightsError as exc:
         raise HTTPException(
@@ -76,10 +78,10 @@ def recommend_movies(
         )
 
     # 5. Réutilise le sérialiseur partagé (movies.py / watchlist.py aussi)
-    ref_briefs = [movie_to_brief(m) for m in ordered_ref_movies]
+    ref_briefs = [movie_to_brief(m, country) for m in ordered_ref_movies]
 
     # 6. Injecter les plateformes dans les items de recommandation bruts
-    _enrich_with_providers(raw_results)
+    _enrich_with_providers(raw_results, country)
 
     items = [RecommendationItem(**item) for item in raw_results]
 
@@ -90,13 +92,13 @@ def recommend_movies(
     )
 
 
-def _enrich_with_providers(raw_results):
+def _enrich_with_providers(raw_results, country: str = DEFAULT_COUNTRY):
     """Ajoute streaming_providers à chaque item brut qui ne les a pas déjà."""
     for item in raw_results:
         if "streaming_providers" not in item:
             item["streaming_providers"] = [
                 WatchProviderOut(**p)
-                for p in watch_providers_service.get_providers_for_movie(item["id"])
+                for p in watch_providers_service.get_providers_for_movie(item["id"], country)
             ]
 
 

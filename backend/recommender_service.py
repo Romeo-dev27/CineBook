@@ -23,7 +23,7 @@ from sqlalchemy.orm import Query, Session
 import scoring
 from models import MEDIA_TYPES, Movie, MovieVector
 from scoring import InvalidRecommendationWeightsError
-from watch_providers_service import watch_providers_service
+from watch_providers_service import DEFAULT_COUNTRY, watch_providers_service
 
 _NO_PROVIDER_FILTER = ("tous", "all", "tout")
 
@@ -120,7 +120,9 @@ def _explain(sub_scores, references: List[Movie], candidate_tags: List[str]) -> 
     return explanation or "Proximité calculée sur l’ambiance, le style visuel et le rythme."
 
 
-def _result(candidate: Movie, sims: Dict[str, float], base: float, factor: float, explanation: str) -> Dict[str, Any]:
+def _result(
+    candidate: Movie, sims: Dict[str, float], base: float, factor: float, explanation: str, country: str = DEFAULT_COUNTRY
+) -> Dict[str, Any]:
     return {
         "id": candidate.id,
         "media_type": candidate.media_type or "movie",
@@ -138,7 +140,12 @@ def _result(candidate: Movie, sims: Dict[str, float], base: float, factor: float
         "discovery_factor": round(factor, 2),
         "sub_scores": {k: round(v, 3) for k, v in scoring.labelled_scores(sims).items()},
         "explanation": explanation,
-        "streaming_providers": watch_providers_service.get_providers_for_movie(candidate.id),
+        "streaming_providers": watch_providers_service.get_providers_for_title(
+            candidate.media_type or "movie", candidate.tmdb_id or candidate.id, country
+        ),
+        "streaming_by_country": watch_providers_service.get_providers_by_country(
+            candidate.media_type or "movie", candidate.tmdb_id or candidate.id
+        ),
     }
 
 
@@ -158,6 +165,7 @@ class DatabaseRecommenderService:
         provider: Optional[str] = None,
         exclude_ids: Optional[List[int]] = None,
         media_type: Optional[str] = None,
+        country: str = DEFAULT_COUNTRY,
     ) -> List[Dict[str, Any]]:
         targets = _resolve_targets(reference_ids, reference_id)
         if not targets:
@@ -172,7 +180,7 @@ class DatabaseRecommenderService:
 
         provider_ids = None
         if provider and provider.strip().lower() not in _NO_PROVIDER_FILTER:
-            provider_ids = watch_providers_service.movie_ids_for_provider(provider)
+            provider_ids = watch_providers_service.movie_ids_for_provider(provider, country)
 
         rows = _load_candidate_rows(db, excluded, provider_ids, media_type)
         if not rows:
@@ -228,7 +236,7 @@ class DatabaseRecommenderService:
             explanation = _explain(scoring.labelled_scores(sims), references, tags)
             if factors[i] > 1.05 and discovery_slider > 0.2:
                 explanation += " • Pépite méconnue mise en avant"
-            results.append(_result(candidate, sims, exact_base, factors[i], explanation))
+            results.append(_result(candidate, sims, exact_base, factors[i], explanation, country))
         return results
 
 

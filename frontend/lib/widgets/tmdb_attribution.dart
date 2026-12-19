@@ -8,6 +8,7 @@ class TmdbAttribution extends StatelessWidget {
 
   static const String text =
       'Données et visuels des films fournis par TMDB. '
+      'Disponibilités de streaming : source JustWatch. '
       'Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB.';
 
   @override

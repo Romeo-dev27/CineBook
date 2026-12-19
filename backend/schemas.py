@@ -63,6 +63,10 @@ class WatchProviderOut(BaseModel):
     id: int = Field(description="ID TMDb de la plateforme de streaming")
     name: str = Field(description="Nom de la plateforme (ex: Netflix, Amazon Prime Video, Disney+)")
     logo_path: Optional[str] = Field(default=None, description="Chemin d'icône/logo TMDb")
+    access: Optional[str] = Field(
+        default=None,
+        description="Type d'offre : abonnement, gratuit, gratuit avec pub, location ou achat (absent : abonnement)",
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -83,6 +87,10 @@ class MovieBriefOut(BaseModel):
     genres: List[str] = Field(default_factory=list)
     atmosphere_tags: List[str] = Field(default_factory=list)
     streaming_providers: List[WatchProviderOut] = Field(default_factory=list)
+    streaming_by_country: Dict[str, List[WatchProviderOut]] = Field(
+        default_factory=dict,
+        description="Plateformes par pays pris en charge (DZ, FR) : l'application choisit le pays sans nouvel appel",
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -168,6 +176,7 @@ class RecommendationItem(BaseModel):
     sub_scores: Dict[str, float]
     explanation: str
     streaming_providers: List[WatchProviderOut] = Field(default_factory=list)
+    streaming_by_country: Dict[str, List[WatchProviderOut]] = Field(default_factory=dict)
 
 
 class RecommendResponse(BaseModel):
