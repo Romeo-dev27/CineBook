@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import 'streaming_badges.dart';
 import 'auth_dialog.dart';
 import 'load_error_notice.dart';
+import 'watchlist_sections.dart';
 
 part 'watchlist_drawer_item.dart';
 
@@ -253,13 +254,9 @@ class WatchlistDrawer extends StatelessWidget {
         final items = authService.watchlist;
         if (!isShort) {
           return status ??
-              ListView.separated(
+              ListView(
                 padding: const EdgeInsets.all(16),
-                itemCount: items.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 10),
-                itemBuilder: (_, index) =>
-                    _buildWatchlistItemCard(context, colors, items[index]),
+                children: _sectionedCards(context, colors, items),
               );
         }
         if (!authService.isAuthenticated) return status!;
@@ -273,12 +270,10 @@ class WatchlistDrawer extends StatelessWidget {
             else
               SliverPadding(
                 padding: const EdgeInsets.all(16),
-                sliver: SliverList.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: 10),
-                  itemBuilder: (_, index) =>
-                      _buildWatchlistItemCard(context, colors, items[index]),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate(
+                    _sectionedCards(context, colors, items),
+                  ),
                 ),
               ),
             SliverToBoxAdapter(child: _buildFooter(context, colors)),

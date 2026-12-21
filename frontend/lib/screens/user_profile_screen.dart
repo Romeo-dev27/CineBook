@@ -13,6 +13,7 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/cinema_profile_view.dart';
 import '../widgets/section_card.dart';
 import '../widgets/watch_status_button.dart';
+import '../widgets/watchlist_sections.dart';
 
 part 'profile/profile_data.dart';
 part 'profile/profile_cinema_tab.dart';
@@ -148,6 +149,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       );
     }
 
+    final scrollableTabs = MediaQuery.sizeOf(context).width < 700;
+
     return DefaultTabController(
       length: 5,
       child: Scaffold(
@@ -172,7 +175,11 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               ),
           ],
           bottom: TabBar(
-            isScrollable: MediaQuery.sizeOf(context).width < 700,
+            isScrollable: scrollableTabs,
+            // Material 3 décale par défaut une barre défilante de 52 px au départ.
+            tabAlignment: scrollableTabs
+                ? TabAlignment.start
+                : TabAlignment.fill,
             indicatorColor: colors.accent,
             labelColor: colors.accent,
             unselectedLabelColor: colors.textSecondary,
