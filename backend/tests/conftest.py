@@ -104,3 +104,13 @@ def test_database():
         yield _TEST_DB_FILE
     finally:
         _cleanup_test_database()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Compteurs de limitation vides avant chaque test : les tests qui créent beaucoup de comptes
+    depuis la même IP factice (« testclient ») ne se bloquent pas entre eux."""
+    import rate_limit
+
+    rate_limit.clear_all()
+    yield

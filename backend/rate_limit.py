@@ -304,6 +304,46 @@ class RateLimiter:
         with self._transaction() as conn:
             conn.execute(_DELETE_FAILURES, (payload,))
 
+    def hit(self, rules: Sequence[Tuple[str, int, int]]) -> int:
+        """
+        Compte une tentative sur chacune des règles `(clé, limite, fenêtre en secondes)`.
+
+        Contrairement à record_failure (échecs de connexion), toute tentative compte, réussie ou non :
+        c'est le coût de l'opération (hachage Argon2, écriture en base) qui est protégé.
+        Renvoie 0 si la tentative est autorisée (elle est alors enregistrée sur toutes les règles).
+        Si une règle est dépassée, renvoie le nombre de secondes avant la prochaine tentative possible
+        et n'enregistre rien : un client bloqué qui insiste ne prolonge donc pas son blocage.
+        Les fenêtres sont plafonnées à WINDOW_SECONDS (durée de conservation des lignes).
+        """
+        now = self._now_fn()
+        prepared = [
+            (_hash_key(key), max(1, int(limit)), min(max(1, int(window)), WINDOW_SECONDS))
+            for key, limit, window in rules
+            if key
+        ]
+        if not prepared:
+            return 0
+        with self._transaction() as conn:
+            conn.execute("DELETE FROM auth_failures WHERE failed_at <= ?", (now - WINDOW_SECONDS,))
+            retry_after = 0
+            for key_hash, limit, window in prepared:
+                rows = conn.execute(
+                    "SELECT failed_at FROM auth_failures WHERE key_hash = ? AND failed_at > ? ORDER BY failed_at",
+                    (key_hash, now - window),
+                ).fetchall()
+                if len(rows) >= limit:
+                    # La plus ancienne tentative qui compte sort de la fenêtre dans ce délai.
+                    oldest_counted = rows[len(rows) - limit][0]
+                    wait = int(oldest_counted + window - now) + 1
+                    retry_after = max(retry_after, wait)
+            if retry_after:
+                return retry_after
+            conn.executemany(
+                "INSERT INTO auth_failures (key_hash, failed_at) VALUES (?, ?)",
+                [(h, now) for h, _, _ in prepared],
+            )
+            return 0
+
     def clear_all(self) -> None:
         with self._transaction() as conn:
             conn.execute("DELETE FROM auth_failures")
@@ -324,6 +364,45 @@ def reset(*keys: str) -> None:
     _default_limiter.reset(*keys)
 
 
+def reserve_login_attempt(key: str) -> int:
+    """
+    Compte une tentative de connexion (atomique entre processus). Renvoie 0 si elle est autorisée,
+    sinon les secondes à attendre. Appeler reset() après un mot de passe correct : seuls les échecs
+    restent alors comptés. Une tentative refusée n'est pas enregistrée.
+    """
+    return _default_limiter.hit([(key, _default_limiter.max_failures, _default_limiter.window_seconds)])
+
+
 def clear_all() -> None:
     _default_limiter.clear_all()
+
+
+# ── Limites par opération sensible (P2-05) ────────────────────────────────────
+# (limite par IP, limite par compte ou None) sur WINDOW_SECONDS. Seuils généreux pour un usage normal
+# (un étudiant s'inscrit une fois, change son mot de passe rarement) mais qui stoppent un script.
+SENSITIVE_LIMITS = {
+    "register": (10, None),
+    "change_password": (20, 5),
+    "delete_account": (20, 5),
+}
+
+
+def enforce_sensitive_limit(request: Request, action: str, user_id: Optional[int] = None) -> None:
+    """
+    Lève une HTTPException 429 (avec Retry-After) si l'opération sensible `action` est trop fréquente
+    pour cette IP ou ce compte. Le message ne révèle ni l'adresse IP, ni le compteur, ni l'email.
+    """
+    from fastapi import HTTPException, status  # import local : ce module reste utilisable sans FastAPI chargé
+
+    ip_limit, user_limit = SENSITIVE_LIMITS[action]
+    rules = [(f"rl:{action}:ip:{get_client_ip(request)}", ip_limit, WINDOW_SECONDS)]
+    if user_limit is not None and user_id is not None:
+        rules.append((f"rl:{action}:user:{int(user_id)}", user_limit, WINDOW_SECONDS))
+    retry_after = _default_limiter.hit(rules)
+    if retry_after:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Trop de tentatives. Réessayez dans quelques minutes.",
+            headers={"Retry-After": str(retry_after)},
+        )
 

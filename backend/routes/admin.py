@@ -64,8 +64,23 @@ router = APIRouter(
 )
 
 
-def _to_admin_user_out(user: User, db: Session) -> AdminUserOut:
-    wl_count = db.query(WatchlistItem).filter(WatchlistItem.user_id == user.id).count()
+def _watchlist_counts(db: Session, user_ids: List[int]) -> dict:
+    """Nombre d'éléments de watchlist par utilisateur, en UNE requête groupée (au lieu d'un COUNT par compte)."""
+    if not user_ids:
+        return {}
+    rows = (
+        db.query(WatchlistItem.user_id, func.count(WatchlistItem.id))
+        .filter(WatchlistItem.user_id.in_(user_ids))
+        .group_by(WatchlistItem.user_id)
+        .all()
+    )
+    return {user_id: int(count) for user_id, count in rows}
+
+
+def _to_admin_user_out(user, db: Session, wl_count: Optional[int] = None) -> AdminUserOut:
+    """`user` : un User ou une ligne avec les mêmes champs. `wl_count` évite une requête quand il est déjà connu."""
+    if wl_count is None:
+        wl_count = db.query(WatchlistItem).filter(WatchlistItem.user_id == user.id).count()
     return AdminUserOut(
         id=user.id,
         email=user.email,
@@ -113,6 +128,8 @@ def get_admin_overview(db: Session = Depends(get_db)):
         .all()
     )
 
+    recent_counts = _watchlist_counts(db, [u.id for u in recent_users_rows])
+
     top_genres_rows = (
         db.query(Genre.name, func.count(movie_genres.c.movie_id).label("cnt"))
         .join(movie_genres, Genre.id == movie_genres.c.genre_id)
@@ -140,7 +157,7 @@ def get_admin_overview(db: Session = Depends(get_db)):
         total_watchlist_items=total_watchlist_items,
         total_history_items=total_history_items,
         avg_movie_rating=round(float(avg_rating), 2),
-        recent_users=[_to_admin_user_out(u, db) for u in recent_users_rows],
+        recent_users=[_to_admin_user_out(u, db, recent_counts.get(u.id, 0)) for u in recent_users_rows],
         top_genres=[GenreCountOut(name=name, count=int(cnt)) for name, cnt in top_genres_rows],
         top_atmosphere_tags=[GenreCountOut(name=name, count=int(cnt)) for name, cnt in top_tags_rows],
     )
@@ -166,7 +183,10 @@ def list_users(
     skip: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    q = db.query(User)
+    # Seules les colonnes affichées sont lues (ni mot de passe haché, ni préférences JSON).
+    q = db.query(
+        User.id, User.email, User.display_name, User.avatar_url, User.role, User.is_active, User.created_at
+    )
     if role and role.strip().upper() in ROLES:
         q = q.filter(User.role == role.strip().upper())
     if is_active is not None:
@@ -174,6 +194,8 @@ def list_users(
 
     users = q.order_by(User.created_at.desc(), User.id.desc()).all()
 
+    # Recherche faite en Python, comme avant : la mise en minuscules reste identique pour les accents
+    # sur SQLite et PostgreSQL. La table des comptes est petite ; le coût qui comptait était les COUNT.
     if query and query.strip():
         needle = query.strip().lower()
         users = [
@@ -184,7 +206,8 @@ def list_users(
         ]
 
     paginated = users[skip : skip + limit]
-    return [_to_admin_user_out(u, db) for u in paginated]
+    counts = _watchlist_counts(db, [u.id for u in paginated])
+    return [_to_admin_user_out(u, db, counts.get(u.id, 0)) for u in paginated]
 
 
 @router.patch(

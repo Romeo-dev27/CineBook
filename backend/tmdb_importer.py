@@ -62,7 +62,20 @@ def _retry_wait(exc: urllib.error.HTTPError, attempt: int) -> float:
     return min(MAX_RETRY_WAIT, wait if wait > 0 else float(2 ** attempt))
 
 
-def _tmdb_get_json(path: str, params: Optional[Dict[str, Any]] = None, not_found: str = "Film introuvable sur TMDb.") -> Dict[str, Any]:
+def _tmdb_get_json(
+    path: str,
+    params: Optional[Dict[str, Any]] = None,
+    not_found: str = "Film introuvable sur TMDb.",
+    *,
+    timeout: Optional[float] = None,
+    max_attempts: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Appel GET JSON vers TMDb. Sans paramètres facultatifs, comportement inchangé (import admin) :
+    REQUEST_TIMEOUT et MAX_ATTEMPTS. Les routes publiques passent des valeurs plus courtes (voir external_links_service).
+    """
+    timeout = REQUEST_TIMEOUT if timeout is None else timeout
+    attempts = MAX_ATTEMPTS if max_attempts is None else max(1, max_attempts)
     api_key = _get_api_key()
     query_params = {"api_key": api_key}
     if params:
@@ -72,10 +85,10 @@ def _tmdb_get_json(path: str, params: Optional[Dict[str, Any]] = None, not_found
         url,
         headers={"User-Agent": "CineBook-FastAPI/1.0", "Accept": "application/json"},
     )
-    for attempt in range(MAX_ATTEMPTS):
-        last_attempt = attempt == MAX_ATTEMPTS - 1
+    for attempt in range(attempts):
+        last_attempt = attempt == attempts - 1
         try:
-            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             if exc.code == 404:

@@ -1,8 +1,11 @@
 # 🚀 Guide de Déploiement en Production — CineBook
 
 Ce guide détaille la mise en ligne complète du projet CineBook :
-- **Backend API (FastAPI + SQLite)** sur **Render**
+- **Backend API (FastAPI)** sur **Render**, avec une base **PostgreSQL hébergée par Neon**
 - **Frontend Client (Flutter Web)** sur **Vercel**
+
+Les déploiements sont **manuels** (Render : `autoDeployTrigger: "off"` dans `render.yaml`) : rien
+n'est publié automatiquement par un push ou une fusion de pull request.
 
 ---
 
@@ -20,132 +23,157 @@ Ce guide détaille la mise en ligne complète du projet CineBook :
 │        VERCEL (Edge CDN)             │       │         RENDER (Web Service)         │
 │  • Frontend Flutter Web              │──────▶│  • FastAPI Python 3.12 Backend       │
 │  • build/web (HTML5 / CanvasKit)     │       │  • Moteur Cosinus Pondéré (NumPy)    │
-│  • Single Page App (SPA Rewrites)    │       │  • Base SQLite locale (1 000 films)    │
-│  • Routing & Caching mondial         │       │  • Auth JWT (compatible Supabase)    │
-└──────────────────────────────────────┘       └──────────────────────────────────────┘
+│  • Single Page App (SPA Rewrites)    │       │  • Recommandation de films et séries │
+│  • Routing & Caching mondial         │       │  • Auth JWT (Bearer, sans cookie)    │
+└──────────────────────────────────────┘       └──────────────────┬───────────────────┘
+                                                                      │ (SQL, TLS)
+                                                                      ▼
+                                               ┌──────────────────────────────────────┐
+                                               │   NEON (PostgreSQL, offre gratuite)  │
+                                               │  • comptes, favoris, historique      │
+                                               │  • catalogue films et séries         │
+                                               └──────────────────────────────────────┘
 ```
+
+> En local et dans les tests, l'application utilise SQLite (aucune configuration). La production
+> utilise PostgreSQL via la variable `DATABASE_URL`. Le catalogue de production
+> (1 002 films et 982 séries, relevé du 21/12/2026 sur `/api/movies/count`) est plus grand que
+> les 1 000 films de base livrés dans le dépôt : les séries ont été importées ensuite
+> ([docs/SERIES_TV.md](./docs/SERIES_TV.md)).
 
 ---
 
 ## 🐍 2. Déploiement du Backend sur Render
 
-Render permet d'héberger gratuitement notre API FastAPI avec redémarrage automatique et certificat SSL HTTPS inclus.
+Render héberge l'API FastAPI (offre gratuite, certificat HTTPS inclus). Il ne conserve aucune donnée
+durable : les comptes, favoris, historiques et le catalogue vivent dans la base PostgreSQL de Neon.
 
 Le backend en production est **https://cinebook-backend-plpt.onrender.com** (base de l'API :
 `https://cinebook-backend-plpt.onrender.com/api`). Ses réglages vivent dans le tableau de bord
 Render et ne peuvent pas être vérifiés depuis le dépôt.
 
-Les options ci-dessous servent à créer un **nouveau** service.
+Build et démarrage passent par deux scripts du dépôt :
 
-### Option A : Déploiement automatique via `render.yaml`
+- [`build.sh`](./build.sh) installe les dépendances puis peuple le catalogue de base (rejouable sans doublon) ;
+- [`start.sh`](./start.sh) complète ce catalogue si la base est vide ou incomplète (sans jamais
+  supprimer de données), puis démarre Uvicorn avec **2 workers**.
 
-> ⚠️ `render.yaml` nomme le service `cinebook-api`, ce qui ne correspond pas au service en
-> production. Vérifiez le tableau de bord avant d'appliquer un Blueprint. `render.yaml` ne
-> déclare pas non plus `CORS_ALLOW_ORIGINS`, à ajouter à la main (voir étape 2 plus bas).
+### 2.1 Variables d'environnement (Render → Service → Environment)
 
-1. Pousse ton code sur ton dépôt GitHub (branche `main`).
-2. Rends-toi sur [dashboard.render.com](https://dashboard.render.com).
-3. Clique sur **"New +"** puis sélectionne **"Blueprint"**.
-4. Connecte ton dépôt GitHub `CineBook` : Render détectera automatiquement le fichier [`render.yaml`](./render.yaml).
-5. Clique sur **"Apply"** : Render installe les dépendances, peuple la base de données SQLite via `seed_db.py`, et démarre Uvicorn !
+| Variable | Valeur | Rôle |
+|---|---|---|
+| `PYTHON_VERSION` | `3.12.8` | Version de Python |
+| `PYTHONPATH` | `.` | Imports depuis la racine du dépôt |
+| `JWT_SECRET` | 32+ caractères aléatoires | **Obligatoire** : sans elle, le backend refuse de démarrer sur Render |
+| `DATABASE_URL` | adresse **pooled** de la base Neon (`postgresql://…-pooler…?sslmode=require`) | **Obligatoire en production** (sans elle, l'application retombe sur une SQLite locale, non prévue pour la production). Secret : jamais dans Git ni dans un chat |
+| `CORS_ALLOW_ORIGINS` | `https://ton-projet.vercel.app` | **Obligatoire** : sans elle, aucun navigateur ne peut appeler l'API |
+| `TMDB_API_KEY` | ta clé TMDb | Optionnelle : lien « Critiques sur IMDb » des fiches et import administrateur. Les plateformes de streaming viennent d'un fichier local. Sans clé, seules ces deux fonctions sont indisponibles |
+| `HEALTH_DB_TOKEN` | valeur aléatoire longue | Optionnelle : active le diagnostic `/health/db` |
+| `ENABLE_DOCS` | `1` | Optionnelle et déconseillée : réactive Swagger (`/docs`), désactivé en production |
 
-### Option B : Déploiement manuel via Web Service
-1. Sur Render, clique sur **"New +"** -> **"Web Service"**.
-2. Choisis ton dépôt GitHub `CineBook`.
-3. Configure les champs suivants :
-   - **Name** : le nom de ton service (il détermine son URL)
-   - **Language / Runtime** : `Python 3`
-   - **Region** : `Frankfurt (EU Central)`
-   - **Branch** : `main`
-   - **Build Command** : `bash ./build.sh` (ou `pip install -r backend/requirements.txt && python -m backend.seed_db`)
-   - **Start Command** : `bash ./start.sh` (ou `uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 2`)
-4. Dans **Environment Variables**, ajoute :
-   - `PYTHON_VERSION` = `3.12.8`
-   - `PYTHONPATH` = `.`
-   - `JWT_SECRET` = `(génère une clé secrète aléatoire de 32 caractères)`
-5. Clique sur **"Create Web Service"**.
-6. Une fois le déploiement terminé, teste ton API en ouvrant :
-   - `https://<ton-service>.onrender.com/health`, qui doit renvoyer
-     `{"status": "healthy", "database": "not_checked"}`
-     (production : https://cinebook-backend-plpt.onrender.com/health).
-     Cette route **ne fait aucune requête SQL** : elle prouve seulement que le serveur répond. C'est
-     voulu, car Render l'appelle en continu et chaque requête garderait une base Neon éveillée
-     (offre gratuite limitée à 100 h de calcul par mois). Le frontend ne lit que `status`.
-   - `https://<ton-service>.onrender.com/health/db` : diagnostic qui interroge **réellement** la base
-     (`{"status": "healthy", "database": "connected", "dialect": "...", "indexed_movies": 1000}`).
-     Il est protégé : définis la variable `HEALTH_DB_TOKEN` sur Render (valeur aléatoire longue) et
-     envoie-la dans l'en-tête `X-Health-Token`. Sans `HEALTH_DB_TOKEN`, la route renvoie 404 en
-     production ; avec un jeton absent ou faux, elle renvoie aussi 404. Réponse 503 si la base est
-     injoignable. À utiliser à la main, jamais comme « Health Check Path » de Render.
+Laisser `TRUSTED_PROXY_IPS` et `FORWARDED_ALLOW_IPS` non définies : elles changent la façon dont la
+limitation de débit identifie le client.
 
-La documentation Swagger (`/docs`) est **désactivée en production** et renvoie 404. Elle reste
-disponible en local.
+### 2.2 Créer un nouveau service
+
+> Ces étapes ne servent qu'à créer un **nouveau** service. Le service en production existe déjà.
+
+**Option A : Blueprint (`render.yaml`)**
+
+> ⚠️ [`render.yaml`](./render.yaml) nomme le service `cinebook-api`, différent du service en
+> production, et ne déclare ni `DATABASE_URL` ni `CORS_ALLOW_ORIGINS`.
+
+1. [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint** → dépôt `CineBook`.
+2. Ajouter `DATABASE_URL` et `CORS_ALLOW_ORIGINS` (tableau 2.1) avant le premier déploiement.
+3. **Apply**.
+
+**Option B : Web Service manuel**
+
+1. **New +** → **Web Service** → dépôt `CineBook`, branche `main`.
+2. Runtime `Python 3`, région `Frankfurt (EU Central)`.
+3. **Build Command** : `bash ./build.sh` · **Start Command** : `bash ./start.sh`.
+4. Ajouter les variables du tableau 2.1, puis **Create Web Service**.
+
+### 2.3 Vérifier le service
+
+- `https://<ton-service>.onrender.com/health` renvoie `{"status": "healthy", "database": "not_checked"}`.
+  Cette route **ne fait aucune requête SQL** : Render l'appelle en continu et chaque requête garderait
+  la base Neon éveillée. C'est elle qui doit servir de « Health Check Path ».
+- `https://<ton-service>.onrender.com/health/db` interroge réellement la base (diagnostic manuel).
+  Envoyer le jeton `HEALTH_DB_TOKEN` dans l'en-tête `X-Health-Token`. Réponse :
+  `{"status": "healthy", "database": "connected", "dialect": "postgresql", "indexed_movies": <nombre de titres>}`.
+  Sans jeton configuré, ou avec un jeton absent ou faux : 404. Base injoignable : 503.
+- `/docs` renvoie 404 en production (disponible en local).
+
+### 2.4 Limitation de débit : fonctionnement et limites réelles
+
+| Opération | Limite sur 15 minutes |
+|---|---|
+| Connexion (mots de passe faux) | 5 par couple (adresse IP, email) ; remise à zéro après une connexion réussie |
+| Inscription | 10 par adresse IP |
+| Changement de mot de passe, suppression de compte | 5 par compte et 20 par adresse IP (chaque opération a ses compteurs) |
+
+Au-delà : réponse `429` (avec `Retry-After`, sauf pour la connexion).
+
+- **Stockage** : un petit fichier SQLite dans le dossier temporaire du serveur
+  (`RATE_LIMIT_DB_PATH` permet de changer son emplacement). Ce n'est pas la base Neon.
+- **2 workers** : ils partagent ce fichier. Chaque tentative est vérifiée et enregistrée dans une
+  seule transaction, donc des requêtes simultanées ne dépassent pas la limite.
+- **Redémarrage** : les compteurs **ne sont pas garantis**. Ils peuvent repartir de zéro à tout
+  redéploiement, redémarrage ou réveil après la mise en veille de Render.
+- **Une seule instance** : avec plusieurs instances Render, chacune aurait ses propres compteurs.
+- **Adresses partagées** : des utilisateurs derrière la même IP (campus, box) partagent la limite par IP.
+- **Ce que cela ne couvre pas** : un attaquant qui change d'adresse IP, ou qui essaie un mot de passe
+  sur beaucoup d'emails différents, n'est pas arrêté par ces compteurs.
+
+### 2.5 Limites des offres gratuites et exploitation
+
+- **Render** : le service se met en veille sans trafic et met du temps à se réveiller. Son disque est
+  éphémère, c'est pourquoi les données durables sont dans Neon.
+- **Neon** : mise en veille après 5 minutes sans requête (la première requête suivante prend environ
+  une seconde), 100 heures de calcul par mois et 1 Go de stockage.
+- **Administrateur** : Render gratuit n'a pas de shell. Lancer
+  `python backend/promote_admin.py --email admin@example.com --create` **depuis son poste**, avec
+  `DATABASE_URL` pointant vers Neon (adresse directe). C'est une écriture sur la base de production :
+  à faire volontairement, avec une sauvegarde récente.
+- Le `Dockerfile` du dépôt n'est utilisé ni par Render ni par Vercel.
 
 ---
 
 ## 🌐 3. Déploiement du Frontend Flutter Web sur Vercel
 
-Vercel offre une vitesse de chargement optimale grâce à son réseau mondial Edge.
+> ⚠️ **L'image de build Vercel n'embarque pas le SDK Flutter.** Le Build Command ne doit donc
+> **jamais** être `flutter build web --release` (erreur `flutter: command not found`, code 127) :
+> c'est `frontend/build.sh` qui installe le SDK (1,6 Go) puis compile.
 
-> ⚠️ **L'image de build Vercel n'embarque pas le SDK Flutter.** Le Build Command ne doit
-> donc ** jamais** être `flutter build web --release` : c'est `frontend/build.sh` qui
-> installe le SDK (1.6 Go) puis compile. `vercel build` retournerait
-> `flutter: command not found` (code 127).
-
-### Étape 1 : Récupérer l'URL de ton Backend Render
-L'URL de l'API en production est `https://cinebook-backend-plpt.onrender.com/api`.
-
-### Étape 2 : Variables d'environnement côté Render
-Dans **Render → Service → Environment** :
-
-| Variable | Valeur | Rôle |
-|---|---|---|
-| `JWT_SECRET` | 32+ caractères aléatoires | **Obligatoire** : sans elle, le backend refuse de démarrer sur Render |
-| `TMDB_API_KEY` | ta clé (rotivée) | Plateformes de streaming ; sinon repli sur le cache JSON local |
-| `CORS_ALLOW_ORIGINS` | `https://ton-projet.vercel.app` | **Obligatoire** : sans elle, aucun navigateur ne peut appeler l'API |
-
-Laisser `TRUSTED_PROXY_IPS` et `FORWARDED_ALLOW_IPS` non définies : elles changent la façon
-dont la limitation des connexions identifie le client.
-
-### Limites de l'offre gratuite de Render
-- Le service se met en veille sans trafic et met du temps à se réveiller.
-- Le disque est éphémère : **comptes, watchlists et films importés sont perdus** à chaque
-  redéploiement ou redémarrage. Les 1 000 films sont recréés automatiquement.
-- L'offre gratuite n'a pas de shell. La création d'un administrateur
-  (`python backend/promote_admin.py --email admin@example.com --create`) se fait donc en local ;
-  l'espace d'administration se démontre en local.
-
-### Étape 3 : Créer le projet Vercel
-1. [vercel.com](https://vercel.com) → **Add New... → Project** → importe `CineBook`.
-2. Régler **Root Directory** sur `frontend`. Vercel y lit [`frontend/vercel.json`](./frontend/vercel.json),
-   qui fixe déjà les valeurs suivantes (elles priment sur celles du tableau de bord) :
+1. [vercel.com](https://vercel.com) → **Add New... → Project** → importer `CineBook`.
+2. **Root Directory** : `frontend`. Vercel y lit [`frontend/vercel.json`](./frontend/vercel.json),
+   qui fixe déjà (en priorité sur le tableau de bord) :
    - **Framework** : aucun (`Other`)
    - **Install Command** : `:`
    - **Build Command** : `bash ./build.sh`
    - **Output Directory** : `build/web`
 
    Le même fichier définit la réécriture SPA et les en-têtes de sécurité (dont la CSP).
-3. **Settings → Environment Variables** :
-   - `API_URL` = `https://cinebook-backend-plpt.onrender.com/api` — **obligatoire**, le build échoue sans lui
-     (il évite ainsi de livrer une app pointant sur `127.0.0.1`).
+3. **Settings → Environment Variables** : `API_URL` = `https://cinebook-backend-plpt.onrender.com/api`
+   (**obligatoire** : le build échoue sans elle, pour ne pas livrer une app pointant sur `127.0.0.1`).
 4. **Deploy**. Le premier build est long (téléchargement du SDK Flutter 3.38.5).
 5. Ajouter le domaine Vercel obtenu à `CORS_ALLOW_ORIGINS` sur Render.
 
-La branche de production et le domaine sont des réglages du tableau de bord Vercel, non
-visibles dans le dépôt.
-
-### Note sur le cache
-`build.sh` compile avec `--pwa-strategy=none` : le service worker Flutter ne retient pas
-l'ancienne version, ce qui évite un déploiement invisible après un `flutter build`.
-
+La branche de production et le domaine sont des réglages du tableau de bord Vercel, non visibles
+dans le dépôt. `build.sh` compile avec `--pwa-strategy=none` : le service worker Flutter ne retient
+pas l'ancienne version, ce qui évite un déploiement invisible.
 
 ---
 
 ## 🧪 4. Vérifications avant déploiement
 
 ```powershell
-# Depuis la racine du dépôt
+# Depuis la racine du dépôt (SQLite temporaire, sans réseau ni clé API)
 python -m pytest
+
+# Facultatif : tests PostgreSQL, sur une base LOCALE dont le nom contient « test »
+$env:CINEBOOK_TEST_DATABASE_URL="postgresql://utilisateur@127.0.0.1:5432/cinebook_test"; python -m pytest
 
 # Frontend
 cd frontend
@@ -154,7 +182,13 @@ flutter test
 flutter build web --release --no-web-resources-cdn --no-tree-shake-icons --pwa-strategy=none --dart-define=API_URL=https://cinebook-backend-plpt.onrender.com/api
 ```
 
-Derniers résultats vérifiés en local : **101 tests backend** et **139 tests Flutter** réussis.
+Derniers résultats vérifiés (21/12/2026, `main` au commit `71548df` + la PR P2) : backend **382 réussis et 3 ignorés**
+sur SQLite (les 3 ignorés sont les tests PostgreSQL), **384 réussis et 1 ignoré** sur PostgreSQL 16
+local ; Flutter 3.38.5 : `flutter analyze` sans problème et **240 tests réussis**. Ces nombres
+évoluent avec le code : voir [README.md](./README.md#6-vérifier-linstallation-optionnel).
+
+Ces vérifications ne contactent jamais la base de production : les tests utilisent SQLite ou une
+base PostgreSQL de test locale.
 
 Ne déployez pas le dossier `build/web` seul avec la CLI Vercel : il ne contient pas
 `vercel.json`, donc ni la réécriture SPA ni les en-têtes de sécurité.
@@ -163,11 +197,14 @@ Ne déployez pas le dossier `build/web` seul avec la CLI Vercel : il ne contient
 
 ## ✅ 5. Points à contrôler avant une mise en production
 
-- [ ] `JWT_SECRET` et `CORS_ALLOW_ORIGINS` définis sur Render.
+- [ ] `JWT_SECRET`, `DATABASE_URL` (Neon, adresse pooled) et `CORS_ALLOW_ORIGINS` définis sur Render.
 - [ ] `API_URL` défini sur Vercel.
-- [ ] Ancienne clé TMDb révoquée (elle figure dans l'historique Git) ; la nouvelle, si utilisée,
-      définie comme variable `TMDB_API_KEY` sur Render.
+- [ ] Ancienne clé TMDb révoquée (elle figure dans l'historique Git).
 
-Limite connue : tant que `DATABASE_URL` ne désigne pas une base PostgreSQL (Neon), les comptes ne
-sont pas persistants sur l'offre gratuite de Render (SQLite sur disque éphémère). Procédure de
-migration : [docs/MIGRATION_POSTGRESQL_NEON.md](./docs/MIGRATION_POSTGRESQL_NEON.md).
+Sauvegarde et retour arrière de la base : voir
+[docs/MIGRATION_POSTGRESQL_NEON.md](./docs/MIGRATION_POSTGRESQL_NEON.md). Ne supprimez jamais
+`DATABASE_URL` sur Render pour « revenir en arrière » sans avoir d'abord exporté la base.
+
+> Ce guide décrit ce que le dépôt permet de vérifier. Les réglages réels de Render, Vercel et Neon
+> (variables, branche de production, domaine) vivent dans leurs tableaux de bord et ne sont pas
+> visibles ici : contrôlez-les à cet endroit avant tout déploiement.
