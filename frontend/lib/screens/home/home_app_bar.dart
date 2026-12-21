@@ -78,15 +78,14 @@ extension _HomeAppBar on _HomeScreenState {
         NavigationDestination(
           icon: Badge(
             isLabelVisible:
-                _authService.isAuthenticated &&
-                _authService.watchlist.isNotEmpty,
-            label: Text('${_authService.watchlist.length}'),
+                _authService.isAuthenticated && _authService.toWatchCount > 0,
+            label: Text('${_authService.toWatchCount}'),
             child: const Icon(Icons.bookmarks_outlined),
           ),
           selectedIcon: const Icon(Icons.bookmarks),
           label: 'Watchlist',
           tooltip: _authService.isAuthenticated
-              ? 'Watchlist (${_authService.watchlist.length})'
+              ? 'Watchlist (${_authService.toWatchCount})'
               : 'Watchlist',
         ),
       ],
@@ -127,7 +126,7 @@ extension _HomeAppBar on _HomeScreenState {
           icon: const Icon(Icons.bookmarks_outlined, size: 18),
           label: Text(
             _authService.isAuthenticated
-                ? 'Watchlist (${_authService.watchlist.length})'
+                ? 'Watchlist (${_authService.toWatchCount})'
                 : 'Watchlist',
           ),
           style: TextButton.styleFrom(

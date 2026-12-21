@@ -10,6 +10,11 @@ extension AuthWatchlist on AuthService {
     return null;
   }
 
+  /// Nombre de titres au statut « À regarder » uniquement (ni « Vu », ni « Favori »).
+  /// C'est ce nombre qu'affichent les compteurs « Watchlist (N) ».
+  int get toWatchCount =>
+      _watchlist.where((i) => i.status == 'to_watch').length;
+
   /// Rafraîchissement de la Watchlist depuis le backend
   Future<List<WatchlistItem>> refreshWatchlist() async {
     if (!isAuthenticated) return [];

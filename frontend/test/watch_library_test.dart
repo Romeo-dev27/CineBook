@@ -192,6 +192,41 @@ void main() {
     },
   );
 
+  testWidgets(
+    'le compteur « Watchlist (N) » ne compte que les titres « À regarder »',
+    (tester) async {
+      final lib = _Library();
+      lib.items[4] = {
+        'id': 4,
+        'movie_id': 4,
+        'status': 'favorite',
+        'movie': _movie(4, 'Film Delta'),
+      };
+      await _openLibrary(tester, lib, (auth) async {
+        // 2 « À regarder », 1 « Vu », 1 « Favori » : seuls les 2 premiers comptent.
+        expect(auth.watchlist.length, 4);
+        expect(auth.toWatchCount, 2);
+
+        await tester.tap(find.byTooltip('Marquer comme vu').first);
+        await _frames(tester);
+        expect(auth.toWatchCount, 1); // « Vu » n'est plus compté
+
+        await auth.addToWatchlist(
+          1,
+          status: 'to_watch',
+        ); // retour à « À regarder »
+        expect(auth.toWatchCount, 2);
+
+        await auth.removeFromWatchlist(2); // retrait
+        expect(auth.toWatchCount, 1);
+        expect(
+          auth.watchlist.length,
+          3,
+        ); // « Vu » et « Favori » restent enregistrés
+      });
+    },
+  );
+
   testWidgets('un double toucher n’envoie qu’une seule modification', (
     tester,
   ) async {

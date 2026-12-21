@@ -89,7 +89,7 @@ extension _ProfilePreferencesTab on _UserProfileScreenState {
               ),
               const SizedBox(height: 4),
               Text(
-                'Membre depuis le ${_formatDate(user.createdAt)} • ${widget.authService.watchlist.length} film(s) en Watchlist',
+                'Membre depuis le ${_formatDate(user.createdAt)} • ${widget.authService.toWatchCount} titre(s) à regarder',
                 style: TextStyle(color: colors.textMuted, fontSize: 11),
               ),
             ],
