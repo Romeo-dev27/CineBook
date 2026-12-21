@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../models/admin_statistics.dart';
 import '../models/movie.dart';
 import '../models/user.dart';
 import '../services/admin_service.dart';
@@ -8,9 +9,11 @@ import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/load_error_notice.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/section_card.dart';
+import '../widgets/admin/admin_statistics_view.dart';
 import '../widgets/admin/edit_movie_dialog.dart';
 import '../widgets/admin/series_import_panel.dart';
 import '../widgets/admin/tmdb_import_dialog.dart';
@@ -18,6 +21,7 @@ import '../widgets/admin/tmdb_import_dialog.dart';
 part 'admin/admin_data.dart';
 part 'admin/admin_actions.dart';
 part 'admin/admin_overview_tab.dart';
+part 'admin/admin_statistics_tab.dart';
 part 'admin/admin_movies_tab.dart';
 part 'admin/admin_users_tab.dart';
 
@@ -54,6 +58,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String? _overviewError;
   AdminOverview? _overview;
 
+  bool _isLoadingStats = true;
+  String? _statsError;
+  AdminStatistics? _statistics;
+  DateTime? _statsLoadedAt;
+
   bool _isLoadingMovies = true;
   List<MovieDetail> _movies = [];
   List<String> _allTags = [];
@@ -89,7 +98,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: Row(
@@ -126,6 +135,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 text: 'Vue d’ensemble',
               ),
               Tab(
+                icon: Icon(Icons.insights_outlined, size: 18),
+                text: 'Statistiques',
+              ),
+              Tab(
                 icon: Icon(Icons.movie_filter_outlined, size: 18),
                 text: 'Catalogue & TMDb',
               ),
@@ -139,6 +152,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         body: TabBarView(
           children: [
             _buildOverviewTab(colors),
+            _buildStatisticsTab(colors),
             _buildMoviesTab(colors),
             _buildUsersTab(colors),
           ],

@@ -4,6 +4,7 @@ extension _AdminData on _AdminDashboardScreenState {
   Future<void> _loadAll() async {
     await Future.wait([
       _loadOverview(),
+      _loadStatistics(),
       _loadMovies(),
       _loadUsers(),
       _loadTags(),
