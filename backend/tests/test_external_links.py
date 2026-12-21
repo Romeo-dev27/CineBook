@@ -160,3 +160,55 @@ def test_url_flows_through_the_api_per_country(tmp_path, monkeypatch):
     fr = service.get_providers_for_title("tv", 1396, "FR")
     assert dz[0]["url"] == "https://www.netflix.com/title/1"   # lien du pays DZ uniquement
     assert "url" not in fr[0]                                  # FR : pas de lien fourni, aucun lien déduit
+
+
+# ── IMDb : réponses TMDb incomplètes et délais dépassés ───────────────────────
+
+@pytest.mark.parametrize("payload", [{}, [], "tt0133093", {"imdb_id": 133093}, {"imdb_id": ""}, {"imdb_id": "tt12"}])
+def test_incomplete_or_wrongly_typed_tmdb_payload_gives_no_link(env, monkeypatch, payload):
+    client, _ = env
+    _fake_tmdb(monkeypatch, {"/movie/603/external_ids": payload})
+    res = client.get("/api/movies/603/external-links")
+    assert res.status_code == 200
+    assert res.json() == {"imdb_id": None, "imdb_url": None}
+
+
+def test_tmdb_timeout_gives_no_link_without_error_and_without_leaking_the_key(env, monkeypatch):
+    """Vrai délai dépassé dans l'appel TMDb : réponse 200 « aucun lien », sans clé ni détail technique."""
+    import socket
+
+    import tmdb_importer
+
+    client, _ = env
+    monkeypatch.setattr(els, "_tmdb_get_json", tmdb_importer._tmdb_get_json)
+    monkeypatch.setattr(tmdb_importer, "_get_api_key", lambda: "SECRET-KEY-123")
+    monkeypatch.setattr(tmdb_importer, "MAX_ATTEMPTS", 1)
+
+    def boom(*args, **kwargs):
+        raise socket.timeout("timed out")
+
+    monkeypatch.setattr(tmdb_importer.urllib.request, "urlopen", boom)
+    res = client.get("/api/movies/603/external-links")
+    assert res.status_code == 200
+    assert res.json() == {"imdb_id": None, "imdb_url": None}
+    assert "SECRET-KEY-123" not in res.text
+
+
+def test_series_failure_is_remembered_separately_from_movies(env, monkeypatch):
+    """Une panne sur une série ne bloque pas le lien d'un film (clés de cache distinctes)."""
+    client, factory = env
+    from models import Movie
+    series_id = TV_ID_OFFSET + 555
+    with factory() as db:
+        db.add(Movie(id=series_id, tmdb_id=555, media_type="tv", title="Série test", year=2020,
+                     vote_average=7.0, vote_count=10, popularity=1.0, pacing=0.5))
+        db.commit()
+    _fake_tmdb(
+        monkeypatch,
+        {
+            "/tv/555/external_ids": TmdbIntegrationError("panne", status_code=502),
+            "/movie/603/external_ids": {"imdb_id": "tt0133093"},
+        },
+    )
+    assert client.get(f"/api/movies/{series_id}/external-links").json()["imdb_id"] is None
+    assert client.get("/api/movies/603/external-links").json()["imdb_id"] == "tt0133093"

@@ -81,36 +81,39 @@ extension _MovieDetailHeader on _MovieDetailScreenState {
           label:
               'Voir les critiques de ${movie.title} sur IMDb (nouvel onglet)',
           excludeSemantics: true,
-          child: InkWell(
-            key: const ValueKey('imdb-link'),
-            borderRadius: BorderRadius.circular(3),
-            onTap: () => externalUrlOpener(uri),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.rate_review_outlined,
-                    size: 14,
-                    color: colors.cyan,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      movie.isSeries
-                          ? 'Voir les critiques de la série sur IMDb'
-                          : 'Voir les critiques du film sur IMDb',
-                      style: TextStyle(
-                        color: colors.cyan,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+          child: externalLink(
+            uri: uri,
+            builder: (context, onTap) => InkWell(
+              key: const ValueKey('imdb-link'),
+              borderRadius: BorderRadius.circular(3),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.rate_review_outlined,
+                      size: 14,
+                      color: colors.cyan,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        movie.isSeries
+                            ? 'Voir les critiques de la série sur IMDb'
+                            : 'Voir les critiques du film sur IMDb',
+                        style: TextStyle(
+                          color: colors.cyan,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.open_in_new, size: 12, color: colors.cyan),
-                ],
+                    const SizedBox(width: 4),
+                    Icon(Icons.open_in_new, size: 12, color: colors.cyan),
+                  ],
+                ),
               ),
             ),
           ),

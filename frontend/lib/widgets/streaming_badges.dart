@@ -155,11 +155,14 @@ class StreamingBadges extends StatelessWidget {
         message: 'Ouvrir sur ${style.displayName}',
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            key: ValueKey('provider-link-${provider.id}'),
-            behavior: HitTestBehavior.opaque,
-            onTap: () => externalUrlOpener(url),
-            child: badge,
+          child: externalLink(
+            uri: url,
+            builder: (context, onTap) => GestureDetector(
+              key: ValueKey('provider-link-${provider.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: badge,
+            ),
           ),
         ),
       ),

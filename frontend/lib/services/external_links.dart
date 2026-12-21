@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/widgets.dart';
+import 'package:url_launcher/link.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Ouvre une adresse dans un nouvel onglet ou l'application externe. Remplaçable dans les tests.
@@ -42,4 +45,29 @@ String? validImdbId(Object? value) {
 Uri? imdbTitleUri(Object? imdbId) {
   final id = validImdbId(imdbId);
   return id == null ? null : Uri.parse('https://www.imdb.com/title/$id/');
+}
+
+/// Lien externe fiable, ouvert dans un nouvel onglet.
+///
+/// Sur le web, un clic Flutter qui appelle `window.open` après un détour asynchrone
+/// n'est plus rattaché au geste de l'utilisateur : Safari, iOS et certains navigateurs
+/// bloquent alors silencieusement l'ouverture (l'animation de clic se joue, rien ne s'ouvre).
+/// On utilise donc `Link` : le navigateur reçoit un vrai lien `<a href target="_blank">`,
+/// qu'il ouvre lui-même et que jamais un bloqueur de fenêtres ne refuse.
+/// Hors web (et dans les tests), on garde `externalUrlOpener`.
+/// [builder] reçoit l'action à brancher sur `onTap` (null quand le navigateur gère le clic).
+Widget externalLink({
+  required Uri uri,
+  required Widget Function(BuildContext context, VoidCallback? onTap) builder,
+}) {
+  if (!kIsWeb) {
+    return Builder(
+      builder: (context) => builder(context, () => externalUrlOpener(uri)),
+    );
+  }
+  return Link(
+    uri: uri,
+    target: LinkTarget.blank,
+    builder: (context, followLink) => builder(context, followLink),
+  );
 }
