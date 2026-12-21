@@ -355,6 +355,22 @@ def test_movie_count_matches_catalogue():
     assert filtered_count["filtered"] == len(filtered)
 
 
+def _expected_title_order(titles):
+    """Les mêmes titres, rangés comme la base les range (ORDER BY title) ; SQLite : ordre de Python."""
+    try:
+        from database import IS_POSTGRES, SessionLocal
+        from models import Movie
+    except ImportError:
+        from backend.database import IS_POSTGRES, SessionLocal
+        from backend.models import Movie
+    if not IS_POSTGRES:
+        return sorted(titles)
+    with SessionLocal() as db:
+        ordered = [row[0] for row in db.query(Movie.title).order_by(Movie.title.asc(), Movie.id.asc()).all()]
+    assert sorted(ordered) == sorted(titles)  # exactement les mêmes titres, rien de plus ni de moins
+    return ordered
+
+
 def test_movies_sort_and_combined_filters_have_no_duplicates():
     """La bibliothèque doit rester triable et sans doublons même avec plusieurs jointures."""
     assert client.get("/api/movies?sort=title&limit=150").status_code == 200
@@ -363,7 +379,10 @@ def test_movies_sort_and_combined_filters_have_no_duplicates():
     ids = [m["id"] for m in movies]
     assert len(ids) == len(set(ids))
     titles = [m["title"] for m in movies]
-    assert titles == sorted(titles)
+    # Le tri par titre est celui de la base : binaire sous SQLite, selon la collation (langue) du
+    # serveur sous PostgreSQL, qui ignore par exemple l'espace dans « 12 Years » / « 12th ».
+    # On compare donc à l'ordre que la base elle-même donne, et non à celui de Python.
+    assert titles == _expected_title_order(titles)
 
     combined = _all_movies(genre="Drama", tag="melancholic")
     combined_ids = [m["id"] for m in combined]
