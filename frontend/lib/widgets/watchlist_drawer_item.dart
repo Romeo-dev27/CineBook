@@ -1,6 +1,65 @@
 part of 'watchlist_drawer.dart';
 
 extension _WatchlistDrawerItem on WatchlistDrawer {
+  /// Les titres rangés dans les trois catégories de l'Espace Personnel
+  /// (À regarder / Déjà vus / Favoris), chacune avec son compteur.
+  List<Widget> _sectionedCards(
+    BuildContext context,
+    CineBookColors colors,
+    List<WatchlistItem> items,
+  ) {
+    return [
+      for (final section in watchlistSections) ...[
+        _sectionHeader(colors, section, watchlistItemsOf(section.$1, items)),
+        if (watchlistItemsOf(section.$1, items).isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text(
+              'Aucun titre dans « ${section.$2} ».',
+              style: TextStyle(color: colors.textMuted, fontSize: 12),
+            ),
+          ),
+        for (final item in watchlistItemsOf(section.$1, items))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _buildWatchlistItemCard(context, colors, item),
+          ),
+        const SizedBox(height: 6),
+      ],
+    ];
+  }
+
+  Widget _sectionHeader(
+    CineBookColors colors,
+    (String, String, IconData) section,
+    List<WatchlistItem> sectionItems,
+  ) {
+    final count = sectionItems.length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Icon(section.$3, color: colors.accent, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              section.$2,
+              style: TextStyle(
+                fontFamily: AppTheme.displayFont,
+                fontSize: 18,
+                color: colors.textPrimary,
+              ),
+            ),
+          ),
+          Text(
+            '$count titre${count > 1 ? 's' : ''}',
+            style: TextStyle(color: colors.textMuted, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildWatchlistItemCard(
     BuildContext context,
     CineBookColors colors,

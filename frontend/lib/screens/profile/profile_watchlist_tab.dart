@@ -46,22 +46,10 @@ extension _ProfileWatchlistTab on _UserProfileScreenState {
     );
   }
 
-  /// Les trois listes de la bibliothèque personnelle (un titre n'est que dans une seule).
-  static const _librarySections = <(String, String, IconData)>[
-    ('to_watch', 'À regarder', Icons.bookmark_add_outlined),
-    ('watched', 'Déjà vus', Icons.check_circle_outline),
-    ('favorite', 'Favoris', Icons.favorite_border),
-  ];
+  static const _librarySections = watchlistSections;
 
   List<WatchlistItem> _itemsOf(String status, List<WatchlistItem> items) =>
-      items
-          .where(
-            (i) =>
-                i.status == status ||
-                (status == 'to_watch' &&
-                    !const ['watched', 'favorite'].contains(i.status)),
-          )
-          .toList();
+      watchlistItemsOf(status, items);
 
   Widget _librarySectionHeader(
     CineBookColors colors,
