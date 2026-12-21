@@ -48,6 +48,20 @@ void _identiteEtWatchlist(Size size) {
       reason: '${backend.calls}',
     );
 
+    // Le titre est passé dans « Déjà vus » : sur un petit écran, il faut défiler jusqu'à lui.
+    // Le message de confirmation (avec « Annuler ») disparaît seul, puis on retire le titre.
+    await tester.pump(const Duration(seconds: 6));
+    await frames(tester);
+    final remove = find.byTooltip('Retirer de la Watchlist');
+    if (remove.evaluate().isEmpty) {
+      await tester.dragUntilVisible(
+        remove,
+        find.byType(ListView).first,
+        const Offset(0, -200),
+      );
+    }
+    await tester.ensureVisible(remove);
+    await frames(tester);
     await tester.tap(find.byTooltip('Retirer de la Watchlist'));
     await frames(tester);
     expect(backend.calls.any((c) => c.startsWith('DELETE ')), isTrue);

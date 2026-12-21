@@ -1,6 +1,15 @@
 part of 'auth_service.dart';
 
 extension AuthWatchlist on AuthService {
+  /// Statut du titre dans la bibliothèque de l'utilisateur (« to_watch », « watched »,
+  /// « favorite »), ou null s'il n'y figure pas.
+  String? watchStatusOf(int movieId) {
+    for (final item in _watchlist) {
+      if (item.movieId == movieId) return item.status;
+    }
+    return null;
+  }
+
   /// Rafraîchissement de la Watchlist depuis le backend
   Future<List<WatchlistItem>> refreshWatchlist() async {
     if (!isAuthenticated) return [];

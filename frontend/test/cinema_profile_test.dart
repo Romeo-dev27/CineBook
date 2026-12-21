@@ -190,7 +190,8 @@ void main() {
     expect(find.text('Films favoris'), findsOneWidget);
     expect(find.text('Séries favorites'), findsOneWidget);
     expect(find.text('Fiches consultées'), findsOneWidget);
-    expect(find.text('3 films · 2 séries'), findsOneWidget);
+    expect(find.text('1 à regarder · 1 vu · 3 favoris'), findsOneWidget);
+    expect(find.text('Ma bibliothèque'), findsOneWidget);
     expect(find.text('7'), findsOneWidget); // 4 films + 3 séries consultés
     expect(find.text('Action'), findsOneWidget);
     expect(find.text('2 · 67 %'), findsNWidgets(2));

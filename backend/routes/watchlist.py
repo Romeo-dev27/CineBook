@@ -4,6 +4,7 @@ watchlist.py — Routes REST pour la gestion des favoris et listes de films à v
 
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -108,7 +109,21 @@ def add_to_watchlist(
         notes=req.notes
     )
     db.add(item)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Double envoi simultané : l'autre requête a créé la ligne entre-temps (contrainte
+        # d'unicité utilisateur + titre). On applique alors le statut demandé à cette ligne.
+        db.rollback()
+        existing = _find_item(db, current_user.id, req.movie_id)
+        if existing is None:
+            raise
+        existing.status = req.status
+        if req.notes is not None:
+            existing.notes = req.notes
+        db.commit()
+        db.refresh(existing)
+        return _to_watchlist_item_out(existing, country)
     db.refresh(item)
     return _to_watchlist_item_out(item, country)
 

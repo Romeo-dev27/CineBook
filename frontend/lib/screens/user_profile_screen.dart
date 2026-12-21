@@ -12,6 +12,7 @@ import '../widgets/user_avatar.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/cinema_profile_view.dart';
 import '../widgets/section_card.dart';
+import '../widgets/watch_status_button.dart';
 
 part 'profile/profile_data.dart';
 part 'profile/profile_cinema_tab.dart';
@@ -83,6 +84,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   String? _historyError;
   bool _isRetryingHistory = false;
   final Set<int> _removingMovieIds = {};
+  final Set<int> _changingMovieIds = {};
   List<RecommendationItem> _prefRecommendations = [];
   bool _hasFetchedPrefRecs = false;
 
