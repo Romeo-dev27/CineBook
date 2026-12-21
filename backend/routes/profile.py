@@ -12,11 +12,12 @@ from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, literal, select
 from sqlalchemy.orm import Session
 
 from auth import count_other_active_admins, create_user_token, get_current_user, hash_password, verify_password
 from database import get_db
-from models import Movie, User, ViewingHistoryItem, WatchlistItem, ROLE_ADMIN, ROLE_USER
+from models import Genre, AtmosphereTag, MovieVector, movie_atmosphere_tags, movie_genres, Movie, User, ViewingHistoryItem, WatchlistItem, ROLE_ADMIN, ROLE_USER
 from movie_utils import MOOD_TO_ATMOSPHERES, to_movie_brief_out
 from .serializers import watch_country
 from recommender_service import recommender_service
@@ -34,6 +35,58 @@ from schemas import (
 from watch_providers_service import watch_providers_service
 
 router = APIRouter(prefix="/api/profile", tags=["Profil Utilisateur"])
+
+
+def _matching_ids(db: Session, model, wanted_names: set) -> List[int]:
+    """Identifiants des genres/tags dont le nom (en minuscules) figure dans `wanted_names`.
+
+    Ces tables sont minuscules (quelques dizaines de lignes) : la comparaison reste faite en Python,
+    avec exactement la même mise en minuscules qu'avant (accents compris), quelle que soit la base.
+    """
+    if not wanted_names:
+        return []
+    return [row.id for row in db.query(model.id, model.name).all() if row.name.lower() in wanted_names]
+
+
+def _match_counts(link_table, key_column, ids: List[int]):
+    """Sous-requête : nombre de genres (ou tags) correspondants par film, ou None s'il n'y a rien à compter."""
+    if not ids:
+        return None
+    return (
+        select(link_table.c.movie_id.label("movie_id"), func.count().label("n"))
+        .where(key_column.in_(ids))
+        .group_by(link_table.c.movie_id)
+        .subquery()
+    )
+
+
+def select_preference_seed_ids(db: Session, pref_genres: set, pref_atmos: set, limit: int = 3) -> List[int]:
+    """
+    Les `limit` films qui correspondent le mieux aux préférences (2 points par genre, 1,5 par ambiance),
+    à départager par note moyenne puis par identifiant. Un seul SELECT groupé : seuls les identifiants
+    sortent de la base, le catalogue n'est plus chargé en objets.
+    """
+    genre_counts = _match_counts(movie_genres, movie_genres.c.genre_id, _matching_ids(db, Genre, pref_genres))
+    atmo_counts = _match_counts(
+        movie_atmosphere_tags, movie_atmosphere_tags.c.tag_id, _matching_ids(db, AtmosphereTag, pref_atmos)
+    )
+    if genre_counts is None and atmo_counts is None:
+        return []
+
+    score = literal(0.0)
+    query = select(Movie.id).join(MovieVector, MovieVector.movie_id == Movie.id)
+    if genre_counts is not None:
+        query = query.outerjoin(genre_counts, genre_counts.c.movie_id == Movie.id)
+        score = score + func.coalesce(genre_counts.c.n, 0) * 2.0
+    if atmo_counts is not None:
+        query = query.outerjoin(atmo_counts, atmo_counts.c.movie_id == Movie.id)
+        score = score + func.coalesce(atmo_counts.c.n, 0) * 1.5
+    query = (
+        query.where(score > 0)
+        .order_by(score.desc(), func.coalesce(Movie.vote_average, 0.0).desc(), Movie.id.asc())
+        .limit(limit)
+    )
+    return list(db.execute(query).scalars().all())
 
 
 def _build_profile_out(user: User, db: Session) -> UserProfileOut:
@@ -130,20 +183,9 @@ def get_preference_recommendations(
 
     # Sélectionner jusqu'à 3 films du catalogue qui correspondent le mieux aux préférences
     # pour alimenter le moteur de recommandation existant sans le modifier.
-    movies = db.query(Movie).join(Movie.feature_vector).all()
-    scored_seeds = []
-    for movie in movies:
-        m_genres = {g.name.lower() for g in movie.genres}
-        m_atmos = {t.name.lower() for t in movie.atmosphere_tags}
-        match_score = len(pref_genres & m_genres) * 2.0 + len(pref_atmos & m_atmos) * 1.5
-        if match_score > 0:
-            scored_seeds.append((match_score, movie.vote_average, movie.id))
-
-    if not scored_seeds:
+    seed_ids = select_preference_seed_ids(db, pref_genres, pref_atmos)
+    if not seed_ids:
         return PreferenceRecommendationsOut(has_preferences=True, recommendations=[])
-
-    scored_seeds.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    seed_ids = [item[2] for item in scored_seeds[:3]]
 
     watchlist_ids = [
         row.movie_id
