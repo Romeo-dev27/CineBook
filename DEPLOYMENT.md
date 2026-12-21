@@ -188,9 +188,9 @@ flutter test
 flutter build web --release --no-web-resources-cdn --no-tree-shake-icons --pwa-strategy=none --dart-define=API_URL=https://cinebook-backend-plpt.onrender.com/api
 ```
 
-Derniers résultats vérifiés (21/12/2026, commit `27f3235`) : backend **312 réussis et 3 ignorés**
-sur SQLite (les 3 ignorés sont les tests PostgreSQL), **314 réussis et 1 ignoré** sur PostgreSQL 16
-local ; Flutter 3.38.5 : `flutter analyze` sans problème et **208 tests réussis**. Ces nombres
+Derniers résultats vérifiés (21/12/2026, `main` au commit `71548df` + la PR P2) : backend **380 réussis et 3 ignorés**
+sur SQLite (les 3 ignorés sont les tests PostgreSQL), **382 réussis et 1 ignoré** sur PostgreSQL 16
+local ; Flutter 3.38.5 : `flutter analyze` sans problème et **240 tests réussis**. Ces nombres
 évoluent avec le code : voir [README.md](./README.md#6-vérifier-linstallation-optionnel).
 
 Ces vérifications ne contactent jamais la base de production : les tests utilisent SQLite ou une

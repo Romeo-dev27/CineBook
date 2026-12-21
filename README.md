@@ -186,8 +186,9 @@ python -m pytest
 
 Tous les tests du backend et du moteur de recommandation doivent passer, **sans
 clé API ni connexion Internet**, sur une base SQLite temporaire isolée. GitHub Actions
-(dossier [`.github/workflows/`](.github/workflows/)) lance les tests à chaque pull request et à
-chaque push sur `main`.
+(dossier [`.github/workflows/`](.github/workflows/)) lance à chaque pull request et à chaque
+push sur `main` : les tests Python 3.12 et 3.13 (SQLite), les tests Python sur un PostgreSQL 16
+éphémère, puis `flutter analyze` et `flutter test` (Flutter 3.38.5, comme au déploiement).
 
 Les tests propres à PostgreSQL sont ignorés (« skipped ») tant qu'aucune base PostgreSQL de test
 n'est fournie. Pour les exécuter, créez une base **locale** dont le nom contient « test » (le
@@ -207,13 +208,13 @@ flutter test
 
 `flutter analyze` ne doit signaler aucun problème.
 
-**Derniers résultats vérifiés** (21/12/2026, commit `27f3235` de `main`) :
+**Derniers résultats vérifiés** (21/12/2026, `main` au commit `71548df` + la PR P2) :
 
 | Suite | Résultat |
 | ----- | -------- |
-| Backend, SQLite (`python -m pytest`) | 315 tests collectés : **312 réussis, 3 ignorés** (les tests PostgreSQL) |
-| Backend, PostgreSQL 16 local (`CINEBOOK_TEST_DATABASE_URL`) | **314 réussis, 1 ignoré** (le test réservé à SQLite) |
-| Flutter 3.38.5 (`flutter analyze` puis `flutter test`) | aucun problème signalé ; **208 tests réussis** |
+| Backend, SQLite (`python -m pytest`) | 383 tests collectés : **380 réussis, 3 ignorés** (les tests PostgreSQL) |
+| Backend, PostgreSQL 16 local (`CINEBOOK_TEST_DATABASE_URL`) | **382 réussis, 1 ignoré** (le test réservé à SQLite) |
+| Flutter 3.38.5 (`flutter analyze` puis `flutter test`) | aucun problème signalé ; **240 tests réussis** |
 
 Ces nombres évoluent avec le code : recomptez avec `python -m pytest --collect-only -q | tail -1`.
 
@@ -223,6 +224,7 @@ Ces nombres évoluent avec le code : recomptez avec `python -m pytest --collect-
 
 - **Interface « Séance de nuit » :** rail d'affiches à toucher pour démarrer, résultats en grille d'affiches, explication « Pourquoi cette vibe ? » repliable sur chaque carte, fiche film avec fond cinématographique, navigation par barre du bas sur mobile et tablette, thèmes sombre et clair.
 - **Films et séries :** filtre Tout / Films / Séries dans la bibliothèque, fiches de séries (saisons, épisodes, statut), favoris, historique et recommandations communs aux deux types. Voir [docs/SERIES_TV.md](./docs/SERIES_TV.md).
+- **Espace personnel :** bibliothèque « À regarder / Vu », profil cinématographique « Mon cinéma » (statistiques personnelles) et, pour les administrateurs, un onglet « Statistiques » du tableau de bord.
 - **Sélection multiple (Multi-seed Vibe Builder) :** Combine plusieurs films pour moyenner et mixer leurs ambiances esthétiques.
 - **Extraction de palettes visuelles :** Analyse des couleurs dominantes pour identifier des œuvres aux harmonies similaires.
 - **Documentation API interactive :** Accessible en local via Swagger UI (`/docs`), désactivée en production.
