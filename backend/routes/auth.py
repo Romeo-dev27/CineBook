@@ -9,7 +9,7 @@ from database import get_db
 from models import User, ROLE_USER
 from schemas import UserRegister, UserLogin, UserOut, TokenOut
 from auth import hash_password, verify_password_and_upgrade, create_user_token, get_current_user
-from rate_limit import get_client_ip, is_blocked, make_login_key, record_failure, reset
+from rate_limit import enforce_sensitive_limit, get_client_ip, is_blocked, make_login_key, record_failure, reset
 
 router = APIRouter(prefix="/api/auth", tags=["Authentification & Comptes"])
 
@@ -21,7 +21,8 @@ router = APIRouter(prefix="/api/auth", tags=["Authentification & Comptes"])
     summary="Créer un nouveau compte utilisateur",
     description="Inscrit un utilisateur avec un email et mot de passe, puis retourne immédiatement son JWT d'authentification."
 )
-def register(user_data: UserRegister, db: Session = Depends(get_db)):
+def register(user_data: UserRegister, request: Request, db: Session = Depends(get_db)):
+    enforce_sensitive_limit(request, "register")
     email = user_data.email.lower().strip()
 
     # Vérifier l'unicité de l'email

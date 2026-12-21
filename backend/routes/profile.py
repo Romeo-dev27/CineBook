@@ -11,12 +11,13 @@ Protégées par get_current_user (chaque utilisateur accède uniquement à ses p
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from auth import count_other_active_admins, create_user_token, get_current_user, hash_password, verify_password
 from database import get_db
+from rate_limit import enforce_sensitive_limit
 from models import MEDIA_TV, Movie, User, ViewingHistoryItem, WatchlistItem, ROLE_ADMIN, ROLE_USER
 from movie_utils import MOOD_TO_ATMOSPHERES, to_movie_brief_out
 from .serializers import watch_country
@@ -408,9 +409,11 @@ def remove_history_item(
 @router.post("/change-password", summary="Modifier le mot de passe")
 def change_password(
     req: ChangePasswordRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    enforce_sensitive_limit(request, "change_password", current_user.id)
     if not verify_password(req.current_password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -434,9 +437,11 @@ def change_password(
 @router.delete("", summary="Supprimer définitivement son propre compte")
 def delete_own_account(
     req: DeleteAccountRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    enforce_sensitive_limit(request, "delete_account", current_user.id)
     if not verify_password(req.password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
