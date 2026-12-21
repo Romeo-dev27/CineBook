@@ -12,6 +12,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from admin_statistics import compute_admin_statistics
 from auth import count_other_active_admins, require_admin
 from catalog_service import (
     MovieAlreadyExistsError,
@@ -41,6 +42,7 @@ from movie_utils import series_detail_fields, to_movie_brief_out
 from schemas import (
     AdminMovieUpdateRequest,
     AdminOverviewOut,
+    AdminStatisticsOut,
     AdminTmdbImportRequest,
     AdminUserOut,
     AdminUserRoleUpdate,
@@ -142,6 +144,15 @@ def get_admin_overview(db: Session = Depends(get_db)):
         top_genres=[GenreCountOut(name=name, count=int(cnt)) for name, cnt in top_genres_rows],
         top_atmosphere_tags=[GenreCountOut(name=name, count=int(cnt)) for name, cnt in top_tags_rows],
     )
+
+
+@router.get(
+    "/statistics",
+    response_model=AdminStatisticsOut,
+    summary="Statistiques détaillées du tableau de bord (agrégations SQL)",
+)
+def get_admin_statistics(db: Session = Depends(get_db)):
+    return compute_admin_statistics(db)
 
 
 # ── 2. Gestion des Utilisateurs & Rôles ───────────────────────────────────────

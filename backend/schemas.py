@@ -403,6 +403,59 @@ class AdminOverviewOut(BaseModel):
     top_atmosphere_tags: List[GenreCountOut] = Field(default_factory=list)
 
 
+class StatsUsersOut(BaseModel):
+    total: int = 0
+    active: int = 0
+    inactive: int = 0
+    users: int = Field(default=0, description="Comptes de rôle USER")
+    admins: int = Field(default=0, description="Comptes de rôle ADMIN")
+
+
+class StatsCatalogOut(BaseModel):
+    movies: int = 0
+    series: int = 0
+    total: int = 0
+
+
+class StatsEngagementOut(BaseModel):
+    watchlist_total: int = 0
+    favorites: int = 0
+    watched: int = 0
+    to_watch: int = 0
+    history_total: int = Field(default=0, description="Fiches consultées (une ligne par utilisateur et par titre)")
+
+
+class DailyCountOut(BaseModel):
+    date: str = Field(description="Jour au format AAAA-MM-JJ (UTC)")
+    count: int = 0
+
+
+class RankedTitleOut(BaseModel):
+    movie_id: int
+    title: str
+    media_type: str = "movie"
+    year: Optional[int] = None
+    count: int
+
+
+class AdminStatisticsOut(BaseModel):
+    """Statistiques administrateur : uniquement des valeurs mesurées en base."""
+    generated_at: datetime
+    users: StatsUsersOut
+    catalog: StatsCatalogOut
+    engagement: StatsEngagementOut
+    signups_by_day: List[DailyCountOut] = Field(default_factory=list)
+    signups_last_7_days: int = 0
+    signups_last_30_days: int = 0
+    views_by_day: List[DailyCountOut] = Field(
+        default_factory=list,
+        description="Fiches dont la dernière consultation (par utilisateur et titre) date de ce jour",
+    )
+    watchlist_adds_by_day: List[DailyCountOut] = Field(default_factory=list)
+    most_consulted: List[RankedTitleOut] = Field(default_factory=list)
+    most_favorited: List[RankedTitleOut] = Field(default_factory=list)
+
+
 class TmdbSearchResultOut(BaseModel):
     tmdb_id: int
     title: str

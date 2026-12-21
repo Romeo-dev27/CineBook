@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../models/admin_statistics.dart';
 import '../models/movie.dart';
 import '../models/user.dart';
 import 'api_exception.dart';
@@ -28,6 +29,22 @@ class AdminService {
     throw ApiException.fromResponse(
       response,
       'Impossible de charger les statistiques.',
+    );
+  }
+
+  Future<AdminStatistics> getStatistics() async {
+    final uri = Uri.parse('$baseUrl/admin/statistics');
+    final response = await authService.authorizedRequest(
+      (headers) => http.get(uri, headers: headers),
+    );
+    if (response.statusCode == 200) {
+      return AdminStatistics.fromJson(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+      );
+    }
+    throw ApiException.fromResponse(
+      response,
+      'Impossible de charger les statistiques détaillées.',
     );
   }
 
