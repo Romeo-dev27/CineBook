@@ -30,3 +30,53 @@ jobs:
         run: pip install -r backend/requirements.txt
       - name: Run tests
         run: python -m pytest
+
+  # Mêmes tests que ci-dessus, mais sur une vraie base PostgreSQL (celle de Neon en production).
+  # Le service est créé à chaque exécution, vide, puis détruit avec le job : aucune donnée réelle,
+  # aucun secret, aucun accès à Neon. Le mot de passe ci-dessous n'ouvre que ce conteneur éphémère.
+  postgres:
+    name: test (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-ephemeral
+          POSTGRES_DB: cinebook_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cinebook_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # conftest.py n'accepte qu'une base locale dont le nom contient « test » (garde-fou).
+      CINEBOOK_TEST_DATABASE_URL: postgresql://postgres:ci-only-ephemeral@localhost:5432/cinebook_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Appliquer le schéma et les migrations sur la base de test
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ env.CINEBOOK_TEST_DATABASE_URL }}
+        run: |
+          python - <<'PY'
+          import database, models  # noqa: F401  (enregistre les tables)
+          from migrations import run_safe_migrations
+          assert database.IS_POSTGRES, "la base de test doit être PostgreSQL"
+          database.Base.metadata.create_all(bind=database.engine)
+          run_safe_migrations(database.engine)
+          run_safe_migrations(database.engine)  # rejouable
+          print("Schéma et migrations appliqués sur", database.engine.url.render_as_string(hide_password=True))
+          PY
+      - name: Run tests on PostgreSQL (aucun test ignoré)
+        run: python -m pytest -rs

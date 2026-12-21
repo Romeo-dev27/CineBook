@@ -1,0 +1,63 @@
+# Analyse statique et tests du frontend Flutter.
+# Aucun secret ni déploiement : les tests utilisent des API simulées, sans réseau ni backend.
+name: Flutter tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # Même version que frontend/build.sh (déploiement Vercel) : la CI teste ce qui est réellement construit.
+  FLUTTER_VERSION: "3.38.5"
+  # Empreinte SHA-256 publiée par Google pour l'archive officielle (releases_linux.json).
+  FLUTTER_SHA256: "a264940cfc431c1778f34f7413fa6ab71443ad52c71f38c50b0284397a4039b0"
+
+jobs:
+  flutter:
+    name: flutter (analyze + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache du SDK Flutter
+        id: flutter-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter_sdk
+          key: flutter-sdk-${{ env.FLUTTER_VERSION }}-${{ env.FLUTTER_SHA256 }}
+
+      - name: Installer Flutter ${{ env.FLUTTER_VERSION }} (archive officielle vérifiée)
+        if: steps.flutter-cache.outputs.cache-hit != 'true'
+        working-directory: ${{ github.workspace }}
+        run: |
+          mkdir -p "$HOME/flutter_sdk"
+          curl -fsSL -o "$RUNNER_TEMP/flutter.tar.xz" \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          echo "${FLUTTER_SHA256}  $RUNNER_TEMP/flutter.tar.xz" | sha256sum --check -
+          tar -xJf "$RUNNER_TEMP/flutter.tar.xz" -C "$HOME/flutter_sdk"
+          rm -f "$RUNNER_TEMP/flutter.tar.xz"
+
+      - name: Activer Flutter et vérifier la version
+        run: |
+          echo "$HOME/flutter_sdk/flutter/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/flutter_sdk/flutter/bin:$PATH"
+          flutter --version | tee /tmp/flutter-version.txt
+          grep -q "Flutter ${FLUTTER_VERSION}" /tmp/flutter-version.txt
+
+      - name: Dépendances
+        run: flutter pub get
+
+      - name: Analyse statique (flutter analyze)
+        run: flutter analyze
+
+      - name: Tests Flutter
+        # Reporter « github » : chaque test échoué est annoncé dans les checks de la PR.
+        run: flutter test --reporter github
