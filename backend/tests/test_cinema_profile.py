@@ -163,3 +163,24 @@ def test_constant_number_of_queries():
     _add(h, TV_E, "favorite")
     assert count_queries() == small  # plus de favoris, même nombre de requêtes
     assert small <= 8
+
+
+def test_library_status_changes_keep_counts_consistent():
+    """« À regarder » et « Vu » sont exclusifs ; une fiche consultée n'est jamais comptée comme vue."""
+    h = _new_user()
+    _add(h, F1, "to_watch")
+    _add(h, TV_E, "to_watch")
+    client.post(f"/api/profile/history/{F2}", headers=h)  # simple consultation
+    data = client.get("/api/profile/cinema", headers=h).json()
+    assert data["to_watch"] == {"movies": 1, "series": 1} and data["watched"] == {"movies": 0, "series": 0}
+    assert data["history"]["movies"] == 1 and data["watchlist_total"] == 2
+
+    assert client.patch(f"/api/watchlist/{F1}", json={"status": "watched"}, headers=h).status_code == 200
+    data = client.get("/api/profile/cinema", headers=h).json()
+    assert data["to_watch"] == {"movies": 0, "series": 1}
+    assert data["watched"] == {"movies": 1, "series": 0}
+    assert data["watchlist_total"] == 2  # le titre a changé de liste, il n'a pas été dupliqué
+
+    assert client.delete(f"/api/watchlist/{TV_E}", headers=h).status_code == 200
+    data = client.get("/api/profile/cinema", headers=h).json()
+    assert data["to_watch"] == {"movies": 0, "series": 0} and data["watchlist_total"] == 1

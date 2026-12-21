@@ -1,6 +1,20 @@
 part of 'auth_service.dart';
 
 extension AuthWatchlist on AuthService {
+  /// Statut du titre dans la bibliothèque de l'utilisateur (« to_watch », « watched »,
+  /// « favorite »), ou null s'il n'y figure pas.
+  String? watchStatusOf(int movieId) {
+    for (final item in _watchlist) {
+      if (item.movieId == movieId) return item.status;
+    }
+    return null;
+  }
+
+  /// Nombre de titres au statut « À regarder » uniquement (ni « Vu », ni « Favori »).
+  /// C'est ce nombre qu'affichent les compteurs « Watchlist (N) ».
+  int get toWatchCount =>
+      _watchlist.where((i) => i.status == 'to_watch').length;
+
   /// Rafraîchissement de la Watchlist depuis le backend
   Future<List<WatchlistItem>> refreshWatchlist() async {
     if (!isAuthenticated) return [];

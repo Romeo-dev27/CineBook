@@ -32,23 +32,159 @@ extension _ProfileWatchlistTab on _UserProfileScreenState {
           );
         }
 
-        return ListView.separated(
+        return ListView(
           padding: const EdgeInsets.all(20),
-          itemCount: items.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final item = items[index];
-            final movie = item.movie;
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 920),
-                child: _watchlistTile(colors, item, movie),
-              ),
-            );
-          },
+          children: [
+            for (final section in _librarySections) ...[
+              _librarySectionHeader(colors, section, items),
+              ..._librarySectionTiles(colors, section, items),
+              const SizedBox(height: 18),
+            ],
+          ],
         );
       },
     );
+  }
+
+  /// Les trois listes de la bibliothèque personnelle (un titre n'est que dans une seule).
+  static const _librarySections = <(String, String, IconData)>[
+    ('to_watch', 'À regarder', Icons.bookmark_add_outlined),
+    ('watched', 'Déjà vus', Icons.check_circle_outline),
+    ('favorite', 'Favoris', Icons.favorite_border),
+  ];
+
+  List<WatchlistItem> _itemsOf(String status, List<WatchlistItem> items) =>
+      items
+          .where(
+            (i) =>
+                i.status == status ||
+                (status == 'to_watch' &&
+                    !const ['watched', 'favorite'].contains(i.status)),
+          )
+          .toList();
+
+  Widget _librarySectionHeader(
+    CineBookColors colors,
+    (String, String, IconData) section,
+    List<WatchlistItem> items,
+  ) {
+    final count = _itemsOf(section.$1, items).length;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 920),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              Icon(section.$3, color: colors.accent, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                section.$2,
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFont,
+                  fontSize: 22,
+                  color: colors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '$count titre${count > 1 ? 's' : ''}',
+                style: TextStyle(color: colors.textMuted, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _librarySectionTiles(
+    CineBookColors colors,
+    (String, String, IconData) section,
+    List<WatchlistItem> items,
+  ) {
+    final sectionItems = _itemsOf(section.$1, items);
+    if (sectionItems.isEmpty) {
+      return [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 920),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Aucun titre dans « ${section.$2} ».',
+                style: TextStyle(color: colors.textSecondary),
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+    return [
+      for (final item in sectionItems)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 920),
+              child: _watchlistTile(colors, item, item.movie),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  /// Change le statut d'un titre : un seul envoi à la fois par titre, confirmation avec « Annuler ».
+  Future<void> _changeLibraryStatus(
+    WatchlistItem item,
+    String newStatus, {
+    bool isUndo = false,
+  }) async {
+    if (_changingMovieIds.contains(item.movieId) || item.status == newStatus) {
+      return;
+    }
+    final previous = item.status;
+    _update(() => _changingMovieIds.add(item.movieId));
+    try {
+      await widget.authService.updateWatchlistStatus(
+        item.movieId,
+        status: newStatus,
+      );
+      if (!mounted) return;
+      _loadCinemaInBackground();
+      final label = watchStatusLabels[newStatus]?.toLowerCase() ?? newStatus;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            persist: false,
+            duration: const Duration(seconds: 6),
+            content: Text(
+              isUndo
+                  ? 'Modification annulée pour « ${item.movie.title} ».'
+                  : '« ${item.movie.title} » : $label.',
+            ),
+            action: isUndo
+                ? null
+                : SnackBarAction(
+                    label: 'Annuler',
+                    onPressed: () {
+                      final current = widget.authService.watchlist
+                          .where((w) => w.movieId == item.movieId)
+                          .firstOrNull;
+                      if (current != null) {
+                        _changeLibraryStatus(current, previous, isUndo: true);
+                      }
+                    },
+                  ),
+          ),
+        );
+    } catch (e) {
+      if (mounted) _showError(e);
+    } finally {
+      _changingMovieIds.remove(item.movieId);
+      if (mounted) _update(() {});
+    }
   }
 
   Widget _watchlistTile(
@@ -129,30 +265,39 @@ extension _ProfileWatchlistTab on _UserProfileScreenState {
     MovieBrief movie,
   ) {
     return <Widget>[
+      if (item.status != 'favorite')
+        IconButton(
+          tooltip: item.status == 'watched'
+              ? 'Remettre à regarder'
+              : 'Marquer comme vu',
+          icon: Icon(
+            item.status == 'watched'
+                ? Icons.bookmark_add_outlined
+                : Icons.check_circle_outline,
+            color: colors.accent,
+            size: 20,
+          ),
+          onPressed: _changingMovieIds.contains(item.movieId)
+              ? null
+              : () => _changeLibraryStatus(
+                  item,
+                  item.status == 'watched' ? 'to_watch' : 'watched',
+                ),
+        ),
       DropdownButton<String>(
         value: const ['to_watch', 'watched', 'favorite'].contains(item.status)
             ? item.status
             : 'to_watch',
         underline: const SizedBox.shrink(),
-        items: const [
-          DropdownMenuItem(value: 'to_watch', child: Text('À voir')),
-          DropdownMenuItem(value: 'watched', child: Text('Vu')),
-          DropdownMenuItem(value: 'favorite', child: Text('Favori')),
+        items: [
+          for (final entry in watchStatusLabels.entries)
+            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
         ],
-        onChanged: (newStatus) async {
-          if (newStatus == null) return;
-          try {
-            await widget.authService.updateWatchlistStatus(
-              item.movieId,
-              status: newStatus,
-            );
-            if (mounted) _loadCinemaInBackground();
-          } catch (e) {
-            if (mounted) {
-              _showError(e);
-            }
-          }
-        },
+        onChanged: _changingMovieIds.contains(item.movieId)
+            ? null
+            : (newStatus) {
+                if (newStatus != null) _changeLibraryStatus(item, newStatus);
+              },
       ),
       IconButton(
         tooltip: 'Ouvrir les détails',

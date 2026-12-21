@@ -11,6 +11,7 @@ import '../widgets/auth_dialog.dart';
 import '../widgets/recommendation_card.dart';
 import '../widgets/recommendation_grid.dart';
 import '../widgets/streaming_badges.dart';
+import '../widgets/watch_status_button.dart';
 import '../widgets/watch_country_selector.dart';
 
 part 'detail/movie_detail_header.dart';
@@ -54,12 +55,24 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   @override
   void initState() {
     super.initState();
+    widget.authService.addListener(_onLibraryChanged);
     _loadDetail();
     _loadImdb();
     _loadSimilar();
     if (widget.authService.isAuthenticated) {
       widget.authService.recordMovieView(widget.movieId);
     }
+  }
+
+  /// Le statut affiché suit la bibliothèque (changement, annulation, déconnexion).
+  void _onLibraryChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.authService.removeListener(_onLibraryChanged);
+    super.dispose();
   }
 
   Future<void> _loadDetail() async {
@@ -118,6 +131,26 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         });
       }
     }
+  }
+
+  bool _savingStatus = false;
+
+  /// Statut choisi depuis la fiche (null = retirer). Un seul envoi à la fois.
+  Future<void> _setWatchStatus(MovieBrief movie, String? status) async {
+    if (_savingStatus) return;
+    if (!widget.authService.isAuthenticated) {
+      final loggedIn = await AuthDialog.show(context, widget.authService);
+      if (loggedIn != true || !mounted) return;
+    }
+    setState(() => _savingStatus = true);
+    await changeWatchStatus(
+      context,
+      widget.authService,
+      movieId: movie.id,
+      title: movie.title,
+      status: status,
+    );
+    if (mounted) setState(() => _savingStatus = false);
   }
 
   Future<void> _toggleWatchlist(int movieId, String title) async {
@@ -276,7 +309,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   Widget _buildActions(CineBookColors colors, MovieBrief movie) {
-    final isSaved = widget.authService.isMovieInWatchlist(movie.id);
     return Wrap(
       spacing: 10,
       runSpacing: 10,
@@ -286,15 +318,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           icon: const Icon(Icons.auto_awesome, size: 18),
           label: const Text('Ajouter au mix'),
         ),
-        OutlinedButton.icon(
-          onPressed: () => _toggleWatchlist(movie.id, movie.title),
-          icon: Icon(
-            isSaved ? Icons.bookmark : Icons.bookmark_border,
-            size: 18,
-          ),
-          label: Text(
-            isSaved ? 'Retirer de la Watchlist' : 'Ajouter à la Watchlist',
-          ),
+        WatchStatusButton(
+          status: widget.authService.watchStatusOf(movie.id),
+          busy: _savingStatus,
+          onSelect: (status) => _setWatchStatus(movie, status),
+          onRemove: () => _setWatchStatus(movie, null),
         ),
         OutlinedButton.icon(
           onPressed: widget.onOpenLibrary,

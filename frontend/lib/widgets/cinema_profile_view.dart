@@ -60,13 +60,14 @@ class CinemaProfileView extends StatelessWidget {
         color: colors.purple,
       ),
       _StatCard(
-        label: 'Dans ma watchlist',
+        label: 'Ma bibliothèque',
         value: profile.watchlistTotal,
         icon: Icons.bookmarks_outlined,
         color: colors.emerald,
         detail:
-            '${profile.library.movies} film${_s(profile.library.movies)} · '
-            '${profile.library.series} série${_s(profile.library.series)}',
+            '${profile.toWatch.total} à regarder · '
+            '${profile.watched.total} vu${_s(profile.watched.total)} · '
+            '${profile.favorites.total} favori${_s(profile.favorites.total)}',
       ),
     ];
     return LayoutBuilder(
