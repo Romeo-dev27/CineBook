@@ -364,6 +364,15 @@ def reset(*keys: str) -> None:
     _default_limiter.reset(*keys)
 
 
+def reserve_login_attempt(key: str) -> int:
+    """
+    Compte une tentative de connexion (atomique entre processus). Renvoie 0 si elle est autorisée,
+    sinon les secondes à attendre. Appeler reset() après un mot de passe correct : seuls les échecs
+    restent alors comptés. Une tentative refusée n'est pas enregistrée.
+    """
+    return _default_limiter.hit([(key, _default_limiter.max_failures, _default_limiter.window_seconds)])
+
+
 def clear_all() -> None:
     _default_limiter.clear_all()
 

@@ -5,7 +5,11 @@ la réponse 429 (Retry-After, aucune fuite) et l'absence d'effet sur le parcours
 """
 
 import secrets
+import subprocess
+import sys
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -250,3 +254,49 @@ def test_login_failures_do_not_consume_sensitive_quotas(client):
         client.post("/api/auth/login", json={"email": email, "password": _secret()})
     # Le login est bloqué, mais l'inscription depuis la même IP reste possible.
     assert _register(client).status_code == 201
+
+
+# ── Concurrence : plusieurs requêtes simultanées et plusieurs processus ───────
+
+def test_sensitive_limit_is_exact_across_concurrent_processes(tmp_path):
+    """Comme sur Render (2 workers Uvicorn) : des processus simultanés partagent le même quota."""
+    db_path = tmp_path / "partage.sqlite3"
+    processes, attempts, limit = 4, 10, 7
+    code = (
+        "import sys; from pathlib import Path; from rate_limit import RateLimiter\n"
+        "limiter = RateLimiter(db_path=Path(sys.argv[1]))\n"
+        "sys.stdin.readline()\n"
+        f"print(sum(limiter.hit([('cle', {limit}, 600)]) == 0 for _ in range({attempts})))\n"
+    )
+    workers = [
+        subprocess.Popen(
+            [sys.executable, "-B", "-c", code, str(db_path)],
+            cwd=Path(rate_limit.__file__).resolve().parent,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        for _ in range(processes)
+    ]
+    for worker in workers:  # départ simultané
+        worker.stdin.write("go\n")
+        worker.stdin.flush()
+    allowed = 0
+    for worker in workers:
+        out, stderr = worker.communicate(timeout=60)
+        assert worker.returncode == 0, stderr
+        allowed += int(out)
+    assert allowed == limit
+
+
+def test_parallel_wrong_logins_cannot_exceed_the_failure_limit(client):
+    """Une rafale de mots de passe faux ne doit pas passer entre la vérification et l'enregistrement."""
+    email = _email()
+    assert _register(client, email=email).status_code == 201
+    burst = 20
+
+    def attempt(_):
+        return client.post("/api/auth/login", json={"email": email, "password": _secret()}).status_code
+
+    with ThreadPoolExecutor(max_workers=burst) as pool:
+        codes = list(pool.map(attempt, range(burst)))
+    assert codes.count(401) == rate_limit.MAX_FAILURES, codes
+    assert codes.count(429) == burst - rate_limit.MAX_FAILURES

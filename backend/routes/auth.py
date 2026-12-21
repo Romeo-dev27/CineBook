@@ -9,7 +9,7 @@ from database import get_db
 from models import User, ROLE_USER
 from schemas import UserRegister, UserLogin, UserOut, TokenOut
 from auth import hash_password, verify_password_and_upgrade, create_user_token, get_current_user
-from rate_limit import enforce_sensitive_limit, get_client_ip, is_blocked, make_login_key, record_failure, reset
+from rate_limit import enforce_sensitive_limit, get_client_ip, make_login_key, reserve_login_attempt, reset
 
 router = APIRouter(prefix="/api/auth", tags=["Authentification & Comptes"])
 
@@ -70,7 +70,10 @@ def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db
     client_ip = get_client_ip(request)
     limit_keys = (make_login_key(client_ip, email),)
 
-    if is_blocked(*limit_keys):
+    # La tentative est comptée AVANT la vérification du mot de passe, en une seule transaction : des
+    # requêtes simultanées (2 workers) ne peuvent pas toutes passer avant le premier échec enregistré.
+    # Une connexion réussie efface le compteur juste après.
+    if reserve_login_attempt(*limit_keys):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Trop de tentatives de connexion. Réessayez dans quelques minutes.",
@@ -82,7 +85,6 @@ def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db
         valid, new_hash = verify_password_and_upgrade(credentials.password, user.hashed_password)
 
     if not user or not valid:
-        record_failure(*limit_keys)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Identifiants incorrects (email ou mot de passe invalide).",
