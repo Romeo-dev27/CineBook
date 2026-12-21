@@ -8,7 +8,7 @@
 
 ```text
 CineBook/
-├── backend/        # API REST Python 3 & FastAPI + Base de données SQLite / SQLAlchemy
+├── backend/        # API REST Python 3 & FastAPI + SQLAlchemy (SQLite en local, PostgreSQL Neon en production)
 ├── frontend/       # Application Flutter / Dart (Interface web responsive, thèmes sombre et clair)
 ├── data_pipeline/  # Scripts d'extraction de données (TMDb) et traitement d'image (Pillow)
 └── docs/
@@ -23,8 +23,9 @@ CineBook/
 | ------------------- | -------------------------------------------------------------------- |
 | **Frontend**        | Flutter / Dart (Web responsive, Material Design, thèmes sombre et clair)  |
 | **Backend**         | Python 3.12, FastAPI, SQLAlchemy, Pydantic                           |
-| **Base de Données** | SQLite                                                               |
+| **Base de Données** | SQLite (développement local et tests), **PostgreSQL hébergé par Neon (production)** |
 | **Moteur & Data**   | TMDb API, Pillow, Algorithme de Similarité Cosinus                   |
+| **Hébergement**     | Render (backend, déploiement manuel), Vercel (frontend), Neon (base) |
 
 ---
 
@@ -69,8 +70,14 @@ Sur ordinateur, la sélection reste fixe à gauche pendant que les résultats d�
 Guide « zéro friction » pour cloner et lancer CineBook sur une machine vierge
 (Windows, macOS ou Linux). **Aucune clé API n'est obligatoire** : les 1 000 films,
 leurs vecteurs de caractéristiques et le cache des plateformes de streaming sont
-livrés dans le dépôt (`data_pipeline/data/`), et la base SQLite se crée et se
+livrés dans le dépôt (`data_pipeline/data/`), et la base SQLite locale se crée et se
 peuple automatiquement au premier démarrage du backend.
+
+> 📊 **Catalogue.** Le dépôt livre le catalogue de base de **1 000 films**. En production
+> (relevé du 21/12/2026 sur l'API publique, `GET /api/movies/count`), le catalogue compte
+> **1 002 films et 982 séries**, soit 1 984 titres : les séries et quelques films ont été importés
+> ensuite avec les outils d'administration (voir [docs/SERIES_TV.md](./docs/SERIES_TV.md)).
+> Une installation locale neuve contient donc seulement les 1 000 films de base.
 
 ### 0. Prérequis
 
@@ -105,15 +112,18 @@ cp .env.example .env
 ```
 
 - `TMDB_API_KEY` : **optionnelle** (clé gratuite sur https://www.themoviedb.org/settings/api).
-  L'API ne contacte jamais TMDB quand un utilisateur consulte les films : les plateformes
-  de streaming sont lues dans le fichier local fourni dans le dépôt. La clé n'est
-  nécessaire que pour importer un film ou des séries depuis l'espace admin, pour relancer
-  `python -m data_pipeline.fetch_movies` ou `python backend/import_series.py`
-  (voir [docs/SERIES_TV.md](./docs/SERIES_TV.md)).
+  Les plateformes de streaming sont lues dans un fichier local fourni dans le dépôt : elles ne
+  demandent aucun appel TMDb. Sans clé, tout fonctionne, seul le lien « Critiques sur IMDb »
+  d'une fiche est absent (il est demandé à TMDb une première fois, puis gardé en mémoire ; en cas
+  de panne, la fiche s'affiche sans ce lien). La clé est nécessaire pour importer un film ou
+  des séries depuis l'espace admin, pour relancer `python -m data_pipeline.fetch_movies` ou
+  `python backend/import_series.py` (voir [docs/SERIES_TV.md](./docs/SERIES_TV.md)).
 - `JWT_SECRET` : **optionnel en local** (une clé temporaire est générée s'il est absent),
   **obligatoire en production** (voir [DEPLOYMENT.md](./DEPLOYMENT.md)).
-- `DATABASE_URL` : **optionnel** — base SQLite à la racine du dépôt par défaut. Une URL PostgreSQL
-  (Neon) est aussi acceptée : voir [docs/MIGRATION_POSTGRESQL_NEON.md](./docs/MIGRATION_POSTGRESQL_NEON.md).
+- `DATABASE_URL` : **optionnel en local** — base SQLite `cinebook.db` à la racine du dépôt par
+  défaut. **La production utilise PostgreSQL (Neon)** via cette variable : voir
+  [docs/MIGRATION_POSTGRESQL_NEON.md](./docs/MIGRATION_POSTGRESQL_NEON.md). Ne mettez jamais l'URL
+  réelle dans un fichier versionné.
 
 ### 3. Créer l'environnement Python
 
@@ -142,7 +152,7 @@ uvicorn main:app --reload --port 8000
 
 - API : http://127.0.0.1:8000
 - Documentation interactive (Swagger UI) : http://127.0.0.1:8000/docs
-- Au premier lancement, `cinebook.db` est créée et peuplée automatiquement
+- Au premier lancement, `cinebook.db` (SQLite locale) est créée et peuplée automatiquement
   depuis les JSON du dépôt (aucune connexion Internet requise).
 
 ### 5. Lancer le Frontend (Flutter)
@@ -175,9 +185,17 @@ python -m pytest
 ```
 
 Tous les tests du backend et du moteur de recommandation doivent passer, **sans
-clé API ni connexion Internet**. GitHub Actions lance la même commande à chaque
-pull request et à chaque push sur `main`
-([`.github/workflows/backend-tests.yml`](.github/workflows/backend-tests.yml)).
+clé API ni connexion Internet**, sur une base SQLite temporaire isolée. GitHub Actions
+(dossier [`.github/workflows/`](.github/workflows/)) lance les tests à chaque pull request et à
+chaque push sur `main`.
+
+Les tests propres à PostgreSQL sont ignorés (« skipped ») tant qu'aucune base PostgreSQL de test
+n'est fournie. Pour les exécuter, créez une base **locale** dont le nom contient « test » (le
+garde-fou de `backend/tests/conftest.py` refuse toute autre base) :
+
+```bash
+CINEBOOK_TEST_DATABASE_URL=postgresql://utilisateur@127.0.0.1:5432/cinebook_test python -m pytest
+```
 
 **Frontend** : depuis le dossier `frontend/` :
 
@@ -187,10 +205,17 @@ flutter analyze
 flutter test
 ```
 
-`flutter analyze` ne doit signaler aucun problème. Les tests Flutter ne sont pas lancés par
-GitHub Actions.
+`flutter analyze` ne doit signaler aucun problème.
 
-Derniers résultats vérifiés en local : **143 tests backend** et **140 tests Flutter** réussis.
+**Derniers résultats vérifiés** (21/12/2026, commit `27f3235` de `main`) :
+
+| Suite | Résultat |
+| ----- | -------- |
+| Backend, SQLite (`python -m pytest`) | 315 tests collectés : **312 réussis, 3 ignorés** (les tests PostgreSQL) |
+| Backend, PostgreSQL 16 local (`CINEBOOK_TEST_DATABASE_URL`) | **314 réussis, 1 ignoré** (le test réservé à SQLite) |
+| Flutter 3.38.5 (`flutter analyze` puis `flutter test`) | aucun problème signalé ; **208 tests réussis** |
+
+Ces nombres évoluent avec le code : recomptez avec `python -m pytest --collect-only -q | tail -1`.
 
 ---
 
