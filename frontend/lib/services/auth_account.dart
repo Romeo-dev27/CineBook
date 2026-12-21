@@ -126,6 +126,26 @@ extension AuthAccount on AuthService {
     );
   }
 
+  /// Statistiques du profil cinématographique (calculées par le serveur, propres à l'utilisateur).
+  Future<CinemaProfile> fetchCinemaProfile() async {
+    if (!isAuthenticated) {
+      throw AuthService._authenticationRequired;
+    }
+    final uri = Uri.parse('$baseUrl/profile/cinema');
+    final response = await authorizedRequest(
+      (headers) => http.get(uri, headers: headers),
+    );
+    if (response.statusCode == 200) {
+      return CinemaProfile.fromJson(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+      );
+    }
+    throw ApiException.fromResponse(
+      response,
+      'Impossible de charger le profil cinématographique',
+    );
+  }
+
   /// Enregistre silencieusement la consultation d'une fiche de film
   Future<void> recordMovieView(int movieId) async {
     if (!isAuthenticated) return;

@@ -295,6 +295,31 @@ class ViewingHistoryItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class MediaBreakdownOut(BaseModel):
+    """Répartition exacte entre films et séries."""
+    movies: int = 0
+    series: int = 0
+
+
+class ProfileGenreOut(BaseModel):
+    name: str
+    count: int = Field(description="Nombre de favoris qui portent ce genre")
+    percent: float = Field(description="Part des favoris qui portent ce genre (0-100). Un titre peut avoir plusieurs genres.")
+
+
+class CinemaProfileOut(BaseModel):
+    """Statistiques personnelles calculées à partir des favoris, de la watchlist et de l'historique."""
+    watchlist_total: int = 0
+    library: MediaBreakdownOut = Field(default_factory=MediaBreakdownOut, description="Films / séries de toute la bibliothèque")
+    favorites: MediaBreakdownOut = Field(default_factory=MediaBreakdownOut)
+    watched: MediaBreakdownOut = Field(default_factory=MediaBreakdownOut)
+    to_watch: MediaBreakdownOut = Field(default_factory=MediaBreakdownOut)
+    history: MediaBreakdownOut = Field(default_factory=MediaBreakdownOut, description="Fiches consultées (films / séries)")
+    favorite_genres: List[ProfileGenreOut] = Field(default_factory=list)
+    favorites_preview: List[MovieBriefOut] = Field(default_factory=list)
+    recent_history: List[ViewingHistoryItemOut] = Field(default_factory=list)
+
+
 class PreferenceRecommendationsOut(BaseModel):
     has_preferences: bool
     recommendations: List[RecommendationItem] = Field(default_factory=list)

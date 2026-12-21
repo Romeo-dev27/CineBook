@@ -12,16 +12,20 @@ from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from auth import count_other_active_admins, create_user_token, get_current_user, hash_password, verify_password
 from database import get_db
-from models import Movie, User, ViewingHistoryItem, WatchlistItem, ROLE_ADMIN, ROLE_USER
+from models import MEDIA_TV, Movie, User, ViewingHistoryItem, WatchlistItem, ROLE_ADMIN, ROLE_USER
 from movie_utils import MOOD_TO_ATMOSPHERES, to_movie_brief_out
 from .serializers import watch_country
 from recommender_service import recommender_service
 from schemas import (
     ChangePasswordRequest,
+    CinemaProfileOut,
+    MediaBreakdownOut,
+    ProfileGenreOut,
     DeleteAccountRequest,
     PreferenceRecommendationsOut,
     RecommendationItem,
@@ -73,6 +77,110 @@ def get_profile(
     db: Session = Depends(get_db),
 ):
     return _build_profile_out(current_user, db)
+
+
+CINEMA_PROFILE_TOP_GENRES = 8
+CINEMA_PROFILE_PREVIEW = 8
+CINEMA_PROFILE_RECENT = 6
+
+
+@router.get(
+    "/cinema",
+    response_model=CinemaProfileOut,
+    summary="Profil cinématographique de l'utilisateur connecté",
+    description=(
+        "Statistiques exactes calculées à partir des données de l'utilisateur connecté uniquement : "
+        "favoris (statut « favorite »), watchlist, historique des fiches consultées."
+    ),
+)
+def get_cinema_profile(
+    country: str = Depends(watch_country),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    uid = current_user.id
+
+    # 1) Watchlist : un seul GROUP BY (statut, type de contenu).
+    rows = (
+        db.query(WatchlistItem.status, Movie.media_type, func.count(WatchlistItem.id))
+        .join(Movie, Movie.id == WatchlistItem.movie_id)
+        .filter(WatchlistItem.user_id == uid)
+        .group_by(WatchlistItem.status, Movie.media_type)
+        .all()
+    )
+    by_status = {"favorite": MediaBreakdownOut(), "watched": MediaBreakdownOut(), "to_watch": MediaBreakdownOut()}
+    library = MediaBreakdownOut()
+    for item_status, media_type, count in rows:
+        target = by_status.get(item_status)
+        field = "series" if media_type == MEDIA_TV else "movies"
+        if target is not None:
+            setattr(target, field, getattr(target, field) + count)
+        setattr(library, field, getattr(library, field) + count)
+
+    # 2) Historique : un GROUP BY par type de contenu.
+    history = MediaBreakdownOut()
+    for media_type, count in (
+        db.query(Movie.media_type, func.count(ViewingHistoryItem.id))
+        .join(Movie, Movie.id == ViewingHistoryItem.movie_id)
+        .filter(ViewingHistoryItem.user_id == uid)
+        .group_by(Movie.media_type)
+        .all()
+    ):
+        field = "series" if media_type == MEDIA_TV else "movies"
+        setattr(history, field, getattr(history, field) + count)
+
+    # 3) Favoris : films et genres sont chargés par jointure (pas de requête par titre).
+    favorites = (
+        db.query(WatchlistItem)
+        .filter(WatchlistItem.user_id == uid, WatchlistItem.status == "favorite")
+        .order_by(WatchlistItem.created_at.desc(), WatchlistItem.id.desc())
+        .all()
+    )
+    genre_counts: dict = {}
+    for item in favorites:
+        if item.movie is None:
+            continue
+        for genre in {g.name for g in item.movie.genres}:
+            genre_counts[genre] = genre_counts.get(genre, 0) + 1
+    total_favorites = len(favorites)
+    top_genres = sorted(genre_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:CINEMA_PROFILE_TOP_GENRES]
+
+    # 4) Quelques fiches récentes de l'historique.
+    recent = (
+        db.query(ViewingHistoryItem)
+        .filter(ViewingHistoryItem.user_id == uid)
+        .order_by(ViewingHistoryItem.viewed_at.desc())
+        .limit(CINEMA_PROFILE_RECENT)
+        .all()
+    )
+
+    return CinemaProfileOut(
+        watchlist_total=library.movies + library.series,
+        library=library,
+        favorites=by_status["favorite"],
+        watched=by_status["watched"],
+        to_watch=by_status["to_watch"],
+        history=history,
+        favorite_genres=[
+            ProfileGenreOut(name=name, count=count, percent=round(count * 100 / total_favorites, 1))
+            for name, count in top_genres
+        ],
+        favorites_preview=[
+            to_movie_brief_out(item.movie, country)
+            for item in favorites[:CINEMA_PROFILE_PREVIEW]
+            if item.movie is not None
+        ],
+        recent_history=[
+            ViewingHistoryItemOut(
+                id=h.id,
+                movie_id=h.movie_id,
+                viewed_at=h.viewed_at,
+                movie=to_movie_brief_out(h.movie, country),
+            )
+            for h in recent
+            if h.movie is not None
+        ],
+    )
 
 
 @router.patch("", response_model=UserProfileOut, summary="Mettre à jour les informations personnelles")

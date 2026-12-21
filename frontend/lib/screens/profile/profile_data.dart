@@ -26,6 +26,7 @@ extension _ProfileData on _UserProfileScreenState {
     await Future.wait([
       _loadProfile(),
       _loadHistory(),
+      _loadCinemaProfile(),
       widget.apiService.getGenres().then((genres) => _availableGenres = genres),
       widget.apiService.getTags().then((tags) => _availableTags = tags),
     ]);
