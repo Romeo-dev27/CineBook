@@ -57,30 +57,50 @@ extension _ProfileWatchlistTab on _UserProfileScreenState {
     List<WatchlistItem> items,
   ) {
     final count = _itemsOf(section.$1, items).length;
+    // Sur téléphone, chaque catégorie a un bandeau distinct pour qu'on
+    // distingue nettement les trois listes.
+    final isPhone = MediaQuery.sizeOf(context).width < 600;
+    final row = Row(
+      children: [
+        Icon(section.$3, color: colors.accent, size: 20),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            section.$2,
+            style: TextStyle(
+              fontFamily: AppTheme.displayFont,
+              fontSize: 22,
+              color: colors.textPrimary,
+            ),
+          ),
+        ),
+        Text(
+          '$count titre${count > 1 ? 's' : ''}',
+          style: TextStyle(color: colors.textMuted, fontSize: 13),
+        ),
+      ],
+    );
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 920),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Row(
-            children: [
-              Icon(section.$3, color: colors.accent, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                section.$2,
-                style: TextStyle(
-                  fontFamily: AppTheme.displayFont,
-                  fontSize: 22,
-                  color: colors.textPrimary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '$count titre${count > 1 ? 's' : ''}',
-                style: TextStyle(color: colors.textMuted, fontSize: 13),
-              ),
-            ],
-          ),
+          child: isPhone
+              ? Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.accent.withValues(alpha: 0.1),
+                    border: Border(
+                      left: BorderSide(color: colors.accent, width: 3),
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: row,
+                )
+              : row,
         ),
       ),
     );
