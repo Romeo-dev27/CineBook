@@ -212,8 +212,8 @@ flutter test
 
 | Suite | Résultat |
 | ----- | -------- |
-| Backend, SQLite (`python -m pytest`) | 383 tests collectés : **380 réussis, 3 ignorés** (les tests PostgreSQL) |
-| Backend, PostgreSQL 16 local (`CINEBOOK_TEST_DATABASE_URL`) | **382 réussis, 1 ignoré** (le test réservé à SQLite) |
+| Backend, SQLite (`python -m pytest`) | 385 tests collectés : **382 réussis, 3 ignorés** (les tests PostgreSQL) |
+| Backend, PostgreSQL 16 local (`CINEBOOK_TEST_DATABASE_URL`) | **384 réussis, 1 ignoré** (le test réservé à SQLite) |
 | Flutter 3.38.5 (`flutter analyze` puis `flutter test`) | aucun problème signalé ; **240 tests réussis** |
 
 Ces nombres évoluent avec le code : recomptez avec `python -m pytest --collect-only -q | tail -1`.
