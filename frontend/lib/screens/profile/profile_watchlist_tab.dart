@@ -146,6 +146,7 @@ extension _ProfileWatchlistTab on _UserProfileScreenState {
               item.movieId,
               status: newStatus,
             );
+            if (mounted) _loadCinemaInBackground();
           } catch (e) {
             if (mounted) {
               _showError(e);

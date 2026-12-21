@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/cinema_profile.dart';
 import '../models/movie.dart';
 import '../models/recommendation.dart';
 import '../models/user.dart';
@@ -9,9 +10,11 @@ import '../theme/app_theme.dart';
 import '../widgets/load_error_notice.dart';
 import '../widgets/user_avatar.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/cinema_profile_view.dart';
 import '../widgets/section_card.dart';
 
 part 'profile/profile_data.dart';
+part 'profile/profile_cinema_tab.dart';
 part 'profile/profile_actions.dart';
 part 'profile/profile_preferences_tab.dart';
 part 'profile/profile_watchlist_tab.dart';
@@ -72,6 +75,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Set<String> _selectedMoods = {};
   Set<String> _selectedAtmospheres = {};
 
+  CinemaProfile? _cinemaProfile;
+  String? _cinemaError;
+  bool _isRetryingCinema = false;
   List<ViewingHistoryItem> _history = [];
   String? _profileError;
   String? _historyError;
@@ -101,6 +107,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final tabs = TabBarView(
       children: [
         _buildProfileAndPreferencesTab(colors, user),
+        _buildCinemaTab(colors),
         _buildWatchlistTab(colors),
         _buildHistoryTab(colors),
         _buildSettingsTab(colors),
@@ -140,7 +147,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Espace Personnel'),
@@ -171,6 +178,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               Tab(
                 icon: Icon(Icons.person_outline, size: 18),
                 text: 'Profil & Goûts',
+              ),
+              Tab(
+                icon: Icon(Icons.theaters_outlined, size: 18),
+                text: 'Mon cinéma',
               ),
               Tab(
                 icon: Icon(Icons.bookmarks_outlined, size: 18),

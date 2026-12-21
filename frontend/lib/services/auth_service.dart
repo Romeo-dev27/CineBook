@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../models/cinema_profile.dart';
 import '../models/recommendation.dart';
 import '../models/user.dart';
 import 'api_exception.dart';

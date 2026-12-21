@@ -22,6 +22,7 @@ extension _ProfileData on _UserProfileScreenState {
       _isLoading = true;
       _profileError = null;
     });
+    _loadCinemaInBackground();
     // Chaque chargement est indépendant : un échec n'efface pas les autres.
     await Future.wait([
       _loadProfile(),
@@ -30,6 +31,12 @@ extension _ProfileData on _UserProfileScreenState {
       widget.apiService.getTags().then((tags) => _availableTags = tags),
     ]);
     if (mounted) _update(() => _isLoading = false);
+  }
+
+  /// Indépendant du reste : un serveur lent sur les statistiques ne bloque pas les autres onglets.
+  Future<void> _loadCinemaInBackground() async {
+    await _loadCinemaProfile();
+    if (mounted) _update(() {});
   }
 
   Future<void> _loadProfile() async {
@@ -64,6 +71,7 @@ extension _ProfileData on _UserProfileScreenState {
       await widget.authService.removeFromWatchlist(item.movieId);
       if (mounted) {
         _showMessage('"${item.movie.title}" retiré de votre Watchlist.');
+        _loadCinemaInBackground();
       }
     } catch (e) {
       if (mounted) _showError(e);
