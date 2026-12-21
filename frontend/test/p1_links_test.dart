@@ -373,4 +373,50 @@ void main() {
       });
     });
   });
+
+  group('ApiService.getImdbUri : réponses du serveur', () {
+    Future<Uri?> fetch(http.Response Function() answer) => http.runWithClient(
+      () => ApiService(baseUrl: 'http://test/api').getImdbUri(7),
+      () => MockClient((request) async {
+        expect(request.url.path, '/api/movies/7/external-links');
+        return answer();
+      }),
+    );
+
+    test('identifiant valide : URL exacte de la fiche', () async {
+      final uri = await fetch(() => jsonResponse({'imdb_id': 'tt0133093'}));
+      expect(uri.toString(), 'https://www.imdb.com/title/tt0133093/');
+    });
+
+    test('identifiant absent, vide ou mal formé : aucun lien', () async {
+      for (final body in [
+        <String, dynamic>{},
+        {'imdb_id': null},
+        {'imdb_id': ''},
+        {'imdb_id': 'tt12'},
+        {'imdb_id': 133093},
+        {'imdb_id': 'https://evil.example/x'},
+      ]) {
+        expect(await fetch(() => jsonResponse(body)), isNull, reason: '$body');
+      }
+    });
+
+    test(
+      'réponse non JSON, liste, 404 ou 500 : aucun lien, aucune erreur',
+      () async {
+        expect(await fetch(() => http.Response('<html>', 200)), isNull);
+        expect(await fetch(() => jsonResponse([1, 2])), isNull);
+        expect(await fetch(() => jsonResponse({'detail': 'x'}, 404)), isNull);
+        expect(await fetch(() => jsonResponse({'detail': 'x'}, 500)), isNull);
+      },
+    );
+
+    test('réseau coupé : aucun lien, aucune exception', () async {
+      final uri = await http.runWithClient(
+        () => ApiService(baseUrl: 'http://test/api').getImdbUri(7),
+        () => MockClient((_) async => throw http.ClientException('hors ligne')),
+      );
+      expect(uri, isNull);
+    });
+  });
 }

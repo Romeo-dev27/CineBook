@@ -298,6 +298,41 @@ void main() {
       });
     });
 
+    testWidgets('ajouter depuis une carte de recommandation ne fait pas défiler', (
+      tester,
+    ) async {
+      _viewport(tester, 390, 800);
+      await _run(tester, _Backend(), () async {
+        await tester.enterText(find.byType(TextField).first, 'Beta');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
+        await tester.tap(find.text('2020 · Ajouter comme référence'));
+        await _settle(tester);
+        await _settle(tester);
+        expect(find.textContaining('Top 2 Recommandations'), findsOneWidget);
+
+        final page = find
+            .byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.vertical)
+            .first;
+        double offset() => tester.state<ScrollableState>(page).position.pixels;
+        final before = offset();
+
+        // Même action que le clic sur le bouton d'une carte (elle peut être hors écran).
+        final button = find.widgetWithText(OutlinedButton, 'Ajouter au mix');
+        expect(button, findsWidgets);
+        tester.widget<OutlinedButton>(button.first).onPressed!();
+        await _settle(tester);
+        await _settle(tester);
+
+        expect(
+          (offset() - before).abs(),
+          lessThan(2),
+          reason: 'aucun saut de page lors d\'un ajout depuis une carte',
+        );
+        expect(tester.takeException(), isNull);
+      });
+    });
+
     testWidgets('changer de sélection pendant le chargement : un seul défilement', (
       tester,
     ) async {
