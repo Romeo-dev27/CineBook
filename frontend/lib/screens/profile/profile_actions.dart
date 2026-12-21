@@ -77,6 +77,7 @@ extension _ProfileActions on _UserProfileScreenState {
       await widget.authService.clearViewingHistory();
       if (mounted) {
         _update(() => _history = []);
+        _loadCinemaInBackground();
         _showMessage('Historique de consultation effacé.');
       }
     } catch (e) {

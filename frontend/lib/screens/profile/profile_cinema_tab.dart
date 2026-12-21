@@ -6,6 +6,8 @@ extension _ProfileCinemaTab on _UserProfileScreenState {
       _cinemaProfile = await widget.authService.fetchCinemaProfile();
       _cinemaError = null;
     } catch (e) {
+      _cinemaProfile =
+          null; // jamais de chiffres périmés présentés comme à jour
       _cinemaError = ApiException.from(e).message;
     }
   }

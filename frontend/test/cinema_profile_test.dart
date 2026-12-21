@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cinebook_frontend/models/cinema_profile.dart';
 import 'package:cinebook_frontend/screens/user_profile_screen.dart';
@@ -264,6 +265,27 @@ void main() {
       );
       expect(find.text('Réessayer'), findsOneWidget);
       expect(find.text('Films favoris'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'des statistiques lentes ne bloquent pas le reste de l’Espace Personnel',
+    (tester) async {
+      final slow = Completer<http.Response>();
+      await _openCinemaTab(tester, (r) {
+        if (r.url.path.endsWith('/profile/cinema')) return slow.future;
+        return _backend(r, _fullPayload());
+      });
+      // L'onglet « Mon cinéma » patiente avec son propre indicateur...
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      // ... mais les autres onglets sont déjà utilisables.
+      await tester.tap(find.text('Watchlist'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.textContaining('Votre Watchlist est vide'), findsOneWidget);
+      slow.complete(_json(_fullPayload()));
+      await tester.pump();
     },
   );
 }
