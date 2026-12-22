@@ -5,11 +5,15 @@ Lit feature_matrix.json et color_features.json pour insérer
 tous les films du catalogue (1 000) avec leurs genres, tags, palettes et vecteurs
 dans la base désignée par DATABASE_URL (SQLite locale cinebook.db par défaut).
 
-Usage :
-  python seed_db.py  (depuis le dossier backend)
-  ou : python -m backend.seed_db
+Usage (opération MANUELLE : jamais lancée par le build ni par le démarrage) :
+  python -m backend.seed_db                      # ajoute seulement les films manquants
+  python -m backend.seed_db --update-existing    # DANGEREUX : réécrit aussi les films existants
+
+Par défaut, le seed est « insertion seule » : un film déjà présent en base n'est jamais
+modifié (les corrections faites depuis le dashboard administrateur sont préservées).
 """
 
+import argparse
 import io
 import json
 import sys
@@ -186,13 +190,18 @@ def _print_seed_header(movies_count):
     print(f"{'═' * 62}\n")
 
 
-def seed_database():
-    """Peuple la base ; verrou de démarrage pour que deux processus ne le fassent pas ensemble."""
+def seed_database(update_existing: bool = False):
+    """Peuple la base ; verrou de démarrage pour que deux processus ne le fassent pas ensemble.
+
+    Par défaut (update_existing=False) : insertion seule, les films déjà présents ne sont
+    jamais touchés. update_existing=True écrase les films existants avec le dépôt : à
+    réserver à une décision humaine explicite (option --update-existing en ligne de commande).
+    """
     with startup_lock():
-        _seed_database()
+        _seed_database(update_existing)
 
 
-def _seed_database():
+def _seed_database(update_existing: bool = False):
     if not MATRIX_FILE.exists():
         print(f"❌ Fichier introuvable : {MATRIX_FILE}")
         print("Exécute d'abord le pipeline du Jalon 1 : python -m data_pipeline.build_vectors")
@@ -221,8 +230,9 @@ def _seed_database():
             vector_obj = _build_feature_vector(data["vectors"])
 
             if existing:
-                _update_existing_movie(existing, data, movie_genres, movie_tags, palette_obj, vector_obj)
-                updated_count += 1
+                if update_existing:
+                    _update_existing_movie(existing, data, movie_genres, movie_tags, palette_obj, vector_obj)
+                    updated_count += 1
             else:
                 _insert_new_movie(db, tmdb_id, data, movie_genres, movie_tags, palette_obj, vector_obj)
                 inserted_count += 1
@@ -238,24 +248,15 @@ def _seed_database():
         db.close()
 
 
-def _catalog_size() -> int:
-    """Nombre de films du catalogue livré avec l'application (0 si le fichier est illisible)."""
-    try:
-        return len(json.loads(MATRIX_FILE.read_text(encoding="utf-8")))
-    except (OSError, ValueError):
-        return 0
-
-
 def seed_if_empty():
-    """Peuple la base si elle est vide OU s'il lui manque des films du catalogue livré.
+    """Remplit le catalogue UNIQUEMENT si la table des films est entièrement vide.
 
-    Appelé une fois au démarrage du service (start.sh), avant les workers uvicorn :
-    sur Render free, le filesystem est éphémère et la base peut revenir vide après
-    une mise en veille ou un redéploiement dont le build n'a pas lancé le seed.
-
-    Une base ancienne (142 films) est complétée jusqu'à 1 000 films : le peuplement
-    ne fait que des ajouts et des mises à jour, il ne supprime jamais de film ni de
-    donnée utilisateur (comptes, favoris, listes de visionnage).
+    Appelé au démarrage (start.sh, main.py) pour qu'une base neuve (SQLite éphémère de
+    Render free, base de test) ne soit pas vide. Garanties :
+      - base déjà peuplée (même partiellement) : aucune écriture dans le catalogue, donc un
+        film supprimé par l'administrateur n'est pas recréé et un film modifié reste modifié ;
+      - base vide : insertion seule, jamais de mise à jour ;
+      - aucune suppression, aucune modification des comptes, favoris ou historiques.
     """
     # Verrou pris pour toute la décision : le 2e worker attend, puis voit la base déjà
     # peuplée par le 1er et n'insère rien (pas de doublon, pas d'erreur d'unicité).
@@ -267,17 +268,25 @@ def seed_if_empty():
         finally:
             db.close()
 
-        expected = _catalog_size()
         if count == 0:
-            print("🌱 Base vide au démarrage : peuplement automatique...")
-            seed_database()
-        elif count < expected:
-            print(f"🌱 Base incomplète ({count}/{expected} films) : mise à jour du catalogue...")
-            seed_database()
+            print("🌱 Base vide au démarrage : peuplement initial (insertion seule)...")
+            _seed_database(update_existing=False)
         else:
-            print(f"🎬 Base déjà peuplée : {count} films, seed ignoré.")
+            print(f"🎬 Base déjà peuplée : {count} films, catalogue laissé intact.")
+
+
+def _main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description="Peuplement manuel du catalogue CineBook.")
+    parser.add_argument(
+        "--update-existing",
+        action="store_true",
+        help="DANGEREUX : écrase les films déjà présents avec les données du dépôt "
+        "(perd les modifications faites depuis le dashboard admin).",
+    )
+    args = parser.parse_args(argv)
+    init_db()
+    seed_database(update_existing=args.update_existing)
 
 
 if __name__ == "__main__":
-    init_db()
-    seed_database()
+    _main()

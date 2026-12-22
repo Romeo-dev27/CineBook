@@ -10,11 +10,7 @@ elif [ -f "requirements.txt" ]; then
   pip install -r requirements.txt
 fi
 
-echo "🎬 Peuplement de la base (SQLite ou PostgreSQL selon DATABASE_URL) avec les 1 000 films..."
-if [ -f "seed_db.py" ]; then
-  python seed_db.py
-else
-  python -m backend.seed_db
-fi
+# Le build n'écrit JAMAIS dans la base : le catalogue se remplit uniquement
+# à la main (python -m backend.seed_db), jamais ici.
 
 echo "✅ Build Backend Render terminé avec succès !"

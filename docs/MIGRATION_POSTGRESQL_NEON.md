@@ -23,7 +23,7 @@ pip install -r backend/requirements.txt
 # PowerShell : $env:DATABASE_URL="postgresql://...direct..."
 export DATABASE_URL='postgresql://...adresse DIRECTE...'
 
-python backend/seed_db.py                       # crée les tables + 1 000 films (rejouable sans doublon)
+python backend/seed_db.py                       # crée les tables + 1 000 films (rejouable sans doublon ; n'écrase jamais un film existant)
 python backend/migrate_data.py import --source cinebook.db --dry-run   # simulation : rien n'est écrit
 python backend/migrate_data.py import --source cinebook.db             # vraie copie, sauvegarde SQLite vérifiée avant
 python backend/migrate_data.py verify --source cinebook.db             # comparaison finale

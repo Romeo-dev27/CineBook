@@ -54,9 +54,12 @@ Render et ne peuvent pas être vérifiés depuis le dépôt.
 
 Build et démarrage passent par deux scripts du dépôt :
 
-- [`build.sh`](./build.sh) installe les dépendances puis peuple le catalogue de base (rejouable sans doublon) ;
-- [`start.sh`](./start.sh) complète ce catalogue si la base est vide ou incomplète (sans jamais
-  supprimer de données), puis démarre Uvicorn avec **2 workers**.
+- [`build.sh`](./build.sh) installe seulement les dépendances : **le build n'écrit jamais dans la base** ;
+- [`start.sh`](./start.sh) remplit le catalogue **uniquement si la table des films est totalement vide**
+  (insertion seule), puis démarre Uvicorn avec **2 workers**. Une base déjà peuplée n'est jamais modifiée :
+  les films retirés ou corrigés depuis le dashboard admin restent tels quels ;
+- le peuplement est une opération manuelle : `python -m backend.seed_db` (ajoute les films manquants) ;
+  `--update-existing` réécrit les films existants et ne doit servir qu'en connaissance de cause.
 
 ### 2.1 Variables d'environnement (Render → Service → Environment)
 
