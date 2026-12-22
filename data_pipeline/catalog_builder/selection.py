@@ -64,6 +64,71 @@ def _need(cells: Dict[str, str], counts: Dict[str, Counter],
     return total
 
 
+def _swap_is_safe(cand_cells: Dict[str, str], out_cells: Dict[str, str], counts: Dict[str, Counter],
+                  bounds: Dict[str, Dict[str, Tuple[int, int]]]) -> bool:
+    """Après l'échange : aucune case au-dessus de son max, aucune nouvelle case sous son min."""
+    for d, c in cand_cells.items():
+        if counts[d][c] + 1 - (1 if out_cells[d] == c else 0) > bounds[d].get(c, (0, 0))[1]:
+            return False
+    for d, c in out_cells.items():
+        if c != cand_cells[d] and counts[d][c] - 1 < bounds[d].get(c, (0, 0))[0]:
+            return False
+    return True
+
+
+def _find_removable(cand: Dict[str, Any], dim: str, cell: str, selected: List[Dict[str, Any]],
+                    counts: Dict[str, Counter], bounds: Dict[str, Dict[str, Tuple[int, int]]],
+                    c_cells: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    """Le NOUVEAU film le moins bien noté qu'on peut retirer au profit de `cand`, ou None."""
+    cand_score = round(bayesian_score(cand), 3)
+    removable = sorted((m for m in selected if not m["existing"]), key=lambda m: (m["score"], m["id"]))
+    for out in removable:
+        if out["cells"][dim] == cell or out["score"] > cand_score:
+            continue      # jamais un film mieux noté remplacé par un moins bon
+        if _swap_is_safe(c_cells, out["cells"], counts, bounds):
+            return out
+    return None
+
+
+def _apply_swap(cand: Dict[str, Any], out: Dict[str, Any], dim: str, cell: str,
+                selected: List[Dict[str, Any]], pool: List[Dict[str, Any]],
+                pool_cells: Dict[int, Dict[str, str]], counts: Dict[str, Counter],
+                collections: Counter) -> Dict[str, Any]:
+    """Remplace `out` par `cand` dans la sélection et met à jour les compteurs ; retourne la ligne du rapport."""
+    c_cells, o_cells = pool_cells[cand["id"]], out["cells"]
+    selected.remove(out)
+    for d, c in o_cells.items():
+        counts[d][c] -= 1
+    if out.get("collection_id"):
+        collections[out["collection_id"]] -= 1
+    pool.remove(cand)
+    for d, c in c_cells.items():
+        counts[d][c] += 1
+    if cand.get("collection_id"):
+        collections[cand["collection_id"]] += 1
+    selected.append({**cand, "cells": c_cells, "existing": False, "score": round(bayesian_score(cand), 3)})
+    restored = {k: v for k, v in out.items() if k not in ("cells", "existing", "score")}
+    pool.append(restored)
+    pool_cells[restored["id"]] = o_cells
+    return {"added": cand["id"], "added_title": cand.get("title"),
+            "removed": out["id"], "removed_title": out.get("title"),
+            "reason": f"{dim}={cell} sous son minimum"}
+
+
+def _repair_cell(dim: str, cell: str, selected: List[Dict[str, Any]], pool: List[Dict[str, Any]],
+                 pool_cells: Dict[int, Dict[str, str]], counts: Dict[str, Counter],
+                 bounds: Dict[str, Dict[str, Tuple[int, int]]], collections: Counter) -> Optional[Dict[str, Any]]:
+    """Tente UN échange pour combler la case (dim, cell) ; None si aucun échange n'est possible."""
+    for cand in [m for m in pool if pool_cells[m["id"]][dim] == cell]:   # pool trié : meilleurs d'abord
+        cid = cand.get("collection_id")
+        if cid and collections[cid] >= S.MAX_PER_COLLECTION:
+            continue
+        out = _find_removable(cand, dim, cell, selected, counts, bounds, pool_cells[cand["id"]])
+        if out is not None:
+            return _apply_swap(cand, out, dim, cell, selected, pool, pool_cells, counts, collections)
+    return None
+
+
 def _repair_minimums(selected: List[Dict[str, Any]], pool: List[Dict[str, Any]],
                      pool_cells: Dict[int, Dict[str, str]], counts: Dict[str, Counter],
                      bounds: Dict[str, Dict[str, Tuple[int, int]]], collections: Counter) -> List[Dict[str, Any]]:
@@ -78,51 +143,10 @@ def _repair_minimums(selected: List[Dict[str, Any]], pool: List[Dict[str, Any]],
     for dim, cells in bounds.items():
         for cell, (lo, _) in cells.items():
             while counts[dim][cell] < lo:
-                done = False
-                for cand in [m for m in pool if pool_cells[m["id"]][dim] == cell]:   # pool trié : meilleurs d'abord
-                    cid = cand.get("collection_id")
-                    if cid and collections[cid] >= S.MAX_PER_COLLECTION:
-                        continue
-                    c_cells = pool_cells[cand["id"]]
-                    removable = sorted((m for m in selected if not m["existing"]), key=lambda m: (m["score"], m["id"]))
-                    for out in removable:
-                        o_cells = out["cells"]
-                        if o_cells[dim] == cell or out["score"] > round(bayesian_score(cand), 3):
-                            continue      # jamais un film mieux noté remplacé par un moins bon
-                        # après l'échange : aucune case au-dessus de son max, aucune nouvelle case sous son min
-                        ok = True
-                        for d, c in c_cells.items():
-                            if counts[d][c] + 1 - (1 if o_cells[d] == c else 0) > bounds[d].get(c, (0, 0))[1]:
-                                ok = False
-                        for d, c in o_cells.items():
-                            if c != c_cells[d] and counts[d][c] - 1 < bounds[d].get(c, (0, 0))[0]:
-                                ok = False
-                        if not ok:
-                            continue
-                        selected.remove(out)
-                        for d, c in o_cells.items():
-                            counts[d][c] -= 1
-                        if out.get("collection_id"):
-                            collections[out["collection_id"]] -= 1
-                        pool.remove(cand)
-                        for d, c in c_cells.items():
-                            counts[d][c] += 1
-                        if cid:
-                            collections[cid] += 1
-                        selected.append({**cand, "cells": c_cells, "existing": False,
-                                         "score": round(bayesian_score(cand), 3)})
-                        restored = {k: v for k, v in out.items() if k not in ("cells", "existing", "score")}
-                        pool.append(restored)
-                        pool_cells[restored["id"]] = o_cells
-                        swaps.append({"added": cand["id"], "added_title": cand.get("title"),
-                                      "removed": out["id"], "removed_title": out.get("title"),
-                                      "reason": f"{dim}={cell} sous son minimum"})
-                        done = True
-                        break
-                    if done:
-                        break
-                if not done:
+                swap = _repair_cell(dim, cell, selected, pool, pool_cells, counts, bounds, collections)
+                if swap is None:
                     break        # aucun échange possible : le manque sera signalé dans le rapport
+                swaps.append(swap)
     return swaps
 
 

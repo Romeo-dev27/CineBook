@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/test_helpers.dart';
 
 /// Films et séries : filtre Tout / Films / Séries, cartes, fiche de série, import ADMIN.
 
@@ -110,19 +111,6 @@ class FakeBackend {
   }
 }
 
-void viewport(WidgetTester tester, Size size) {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-}
-
-Future<void> frames(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.pump();
-}
-
 Future<void> openLibrary(WidgetTester tester, Size size) async {
   viewport(tester, size);
   await tester.pumpWidget(
@@ -140,12 +128,7 @@ Future<void> openLibrary(WidgetTester tester, Size size) async {
   await frames(tester);
 }
 
-void main() {
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    SharedPreferences.resetStatic();
-  });
-
+void _modelTests() {
   group('Modèles', () {
     test('un titre sans media_type (ancienne réponse) est un film', () {
       final brief = MovieBrief.fromJson({
@@ -197,7 +180,9 @@ void main() {
       expect(job.isRunning, isTrue);
     });
   });
+}
 
+void _libraryTests() {
   group('Bibliothèque', () {
     testWidgets('Tout affiche films et séries, avec la pastille Série', (
       tester,
@@ -271,7 +256,9 @@ void main() {
       }, () => MockClient((r) async => json({'detail': 'offline'}, 503)));
     });
   });
+}
 
+void _seriesPageTests() {
   group('Fiche série', () {
     Future<void> openDetail(WidgetTester tester, int id, Size size) async {
       viewport(tester, size);
@@ -331,7 +318,9 @@ void main() {
       }, () => MockClient((r) async => backend.handle(r)));
     });
   });
+}
 
+void _adminImportTests() {
   group('Import ADMIN des séries', () {
     SeriesImportJob job(String status, int inCatalog, {String? message}) =>
         SeriesImportJob(
@@ -446,4 +435,19 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.resetStatic();
+  });
+
+  _modelTests();
+
+  _libraryTests();
+
+  _seriesPageTests();
+
+  _adminImportTests();
 }

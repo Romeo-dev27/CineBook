@@ -5,12 +5,12 @@ import 'package:cinebook_frontend/services/auth_service.dart';
 import 'package:cinebook_frontend/theme/app_theme.dart';
 import 'package:cinebook_frontend/widgets/watchlist_drawer.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/fake_credentials.dart';
+import 'support/test_helpers.dart';
 
 // Correctifs mobiles : barre d'onglets de l'Espace Personnel (position initiale,
 // onglet sélectionné visible) et Watchlist rangée en trois catégories (réponses simulées).
@@ -130,20 +130,7 @@ Rect _tabRect(WidgetTester tester, String label) => tester.getRect(
   find.ancestor(of: find.text(label), matching: find.byType(Tab)),
 );
 
-void main() {
-  setUpAll(() async {
-    for (final font in {
-      'DM Sans': 'assets/fonts/DMSans.ttf',
-      'Bodoni Moda': 'assets/fonts/BodoniModa.ttf',
-    }.entries) {
-      await (FontLoader(font.key)..addFont(rootBundle.load(font.value))).load();
-    }
-  });
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    SharedPreferences.resetStatic();
-  });
-
+void _tabBarTests() {
   group('Barre d\'onglets de l\'Espace Personnel', () {
     for (final width in _phones) {
       testWidgets('${width.toInt()} px : position initiale sans décalage', (
@@ -233,7 +220,9 @@ void main() {
       );
     }
   });
+}
 
+void _threeCategoriesTests() {
   group('Watchlist en trois catégories', () {
     for (final width in [..._phones, 768.0, 1280.0]) {
       testWidgets(
@@ -316,4 +305,18 @@ void main() {
       );
     }
   });
+}
+
+void main() {
+  setUpAll(() async {
+    await loadAppFonts();
+  });
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.resetStatic();
+  });
+
+  _tabBarTests();
+
+  _threeCategoriesTests();
 }

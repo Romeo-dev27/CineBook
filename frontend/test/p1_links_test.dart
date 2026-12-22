@@ -58,19 +58,9 @@ Widget host(Widget child) => WatchCountryScope(
   ),
 );
 
-void main() {
-  late List<Uri> opened;
+late List<Uri> opened;
 
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    SharedPreferences.resetStatic();
-    opened = [];
-    externalUrlOpener = (uri) async {
-      opened.add(uri);
-      return true;
-    };
-  });
-
+void _externalUrlTests() {
   group('Adresses externes', () {
     test('seul un lien https avec un hôte est accepté', () {
       expect(
@@ -125,7 +115,9 @@ void main() {
       );
     });
   });
+}
 
+void _watchProviderModelTests() {
   group('Modèle WatchProvider', () {
     test('lit un lien direct valide', () {
       final p = WatchProvider.fromJson(
@@ -168,7 +160,9 @@ void main() {
       expect(movie.providersFor('FR').single.hasLink, isFalse);
     });
   });
+}
 
+void _platformBadgeTests() {
   group('Badges des plateformes', () {
     testWidgets('avec un lien direct valide : badge cliquable, lien ouvert', (
       tester,
@@ -246,7 +240,9 @@ void main() {
       expect(find.byKey(const ValueKey('provider-link-337')), findsNothing);
     });
   });
+}
 
+void _imdbLinkTests() {
   group('Fiche détaillée : lien IMDb', () {
     final film = title(id: 603, name: 'Film Matrix', byCountry: {});
     final serie = title(id: 1396, name: 'Série Breaking', series: true);
@@ -373,7 +369,9 @@ void main() {
       });
     });
   });
+}
 
+void _imdbApiTests() {
   group('ApiService.getImdbUri : réponses du serveur', () {
     Future<Uri?> fetch(http.Response Function() answer) => http.runWithClient(
       () => ApiService(baseUrl: 'http://test/api').getImdbUri(7),
@@ -419,4 +417,26 @@ void main() {
       expect(uri, isNull);
     });
   });
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.resetStatic();
+    opened = [];
+    externalUrlOpener = (uri) async {
+      opened.add(uri);
+      return true;
+    };
+  });
+
+  _externalUrlTests();
+
+  _watchProviderModelTests();
+
+  _platformBadgeTests();
+
+  _imdbLinkTests();
+
+  _imdbApiTests();
 }

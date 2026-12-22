@@ -204,28 +204,23 @@ extension _AdminOverviewTab on _AdminDashboardScreenState {
     required String title,
     required List<GenreCountStat> stats,
   }) {
-    return SectionCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: sectionLabelStyle(colors.accent)),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: stats
-                .map(
-                  (s) => Chip(
-                    label: Text('${s.name} (${s.count})'),
-                    backgroundColor: colors.background,
-                    side: BorderSide(color: colors.border),
-                  ),
-                )
-                .toList(),
-          ),
-        ],
-      ),
+    return AdminTitledCard(
+      title: title,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: stats
+              .map(
+                (s) => Chip(
+                  label: Text('${s.name} (${s.count})'),
+                  backgroundColor: colors.background,
+                  side: BorderSide(color: colors.border),
+                ),
+              )
+              .toList(),
+        ),
+      ],
     );
   }
 }
