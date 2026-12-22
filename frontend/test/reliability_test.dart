@@ -18,6 +18,7 @@ import 'package:cinebook_frontend/services/auth_service.dart';
 import 'package:cinebook_frontend/theme/app_theme.dart';
 import 'package:cinebook_frontend/widgets/auth_dialog.dart';
 import 'support/fake_credentials.dart';
+import 'support/test_helpers.dart';
 
 part 'reliability/session_tests.dart';
 part 'reliability/wake_up_tests.dart';
@@ -104,12 +105,6 @@ void viewport(WidgetTester tester) {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-}
-
-Future<void> frames(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.pump();
 }
 
 /// Avance l'horloge simulée seconde par seconde.

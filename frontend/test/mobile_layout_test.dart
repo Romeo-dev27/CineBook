@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cinebook_frontend/widgets/poster_pick_tile.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,6 +13,7 @@ import 'package:cinebook_frontend/services/auth_service.dart';
 import 'package:cinebook_frontend/services/theme_controller.dart';
 import 'package:cinebook_frontend/theme/app_theme.dart';
 import 'support/fake_credentials.dart';
+import 'support/test_helpers.dart';
 
 part 'mobile/profile_layout_tests.dart';
 
@@ -230,12 +230,7 @@ void main() {
   setUpAll(() async {
     // Polices de l'application ; le reste du texte garde la police de test,
     // plus large que la réelle, donc plus sévère pour les débordements.
-    for (final font in {
-      'DM Sans': 'assets/fonts/DMSans.ttf',
-      'Bodoni Moda': 'assets/fonts/BodoniModa.ttf',
-    }.entries) {
-      await (FontLoader(font.key)..addFont(rootBundle.load(font.value))).load();
-    }
+    await loadAppFonts();
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});

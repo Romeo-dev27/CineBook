@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cinebook_frontend/widgets/poster_pick_tile.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,6 +13,7 @@ import 'package:cinebook_frontend/services/theme_controller.dart';
 import 'package:cinebook_frontend/theme/app_theme.dart';
 import 'package:cinebook_frontend/widgets/watchlist_drawer.dart';
 import 'support/fake_credentials.dart';
+import 'support/test_helpers.dart';
 
 part 'landscape/drawer_tests.dart';
 
@@ -245,12 +245,7 @@ const removalError = 'Le film n’a pas pu être retiré. Réessaie.';
 
 void main() {
   setUpAll(() async {
-    for (final font in {
-      'DM Sans': 'assets/fonts/DMSans.ttf',
-      'Bodoni Moda': 'assets/fonts/BodoniModa.ttf',
-    }.entries) {
-      await (FontLoader(font.key)..addFont(rootBundle.load(font.value))).load();
-    }
+    await loadAppFonts();
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});

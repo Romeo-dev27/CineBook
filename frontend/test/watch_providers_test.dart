@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/test_helpers.dart';
 
 /// Disponibilités de streaming des films et des séries, par pays (Algérie par défaut, France).
 
@@ -82,31 +83,13 @@ http.Response json(Object data, [int code = 200]) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-void viewport(WidgetTester tester, Size size) {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-}
-
-Future<void> frames(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.pump();
-}
-
 /// Application minimale : le pays est fourni par le même mécanisme que dans l'application.
 Widget app(WatchCountryController controller, Widget home) => WatchCountryScope(
   controller: controller,
   child: MaterialApp(theme: AppTheme.darkTheme, home: home),
 );
 
-void main() {
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    SharedPreferences.resetStatic();
-  });
-
+void _modelTests() {
   group('Modèles', () {
     test('les plateformes sont lues par pays, avec leur type d’offre', () {
       final movie = MovieBrief.fromJson(breaking);
@@ -168,7 +151,9 @@ void main() {
       expect(movie.streamingByCountry, isEmpty);
     });
   });
+}
 
+void _countryTests() {
   group('Pays choisi', () {
     test(
       'Algérie par défaut, choix conservé, valeur inconnue ignorée',
@@ -224,7 +209,9 @@ void main() {
       },
     );
   });
+}
 
+void _badgeTests() {
   group('Badges', () {
     Widget host(List<WatchProvider> providers) => MaterialApp(
       theme: AppTheme.darkTheme,
@@ -281,7 +268,9 @@ void main() {
       expect(find.textContaining('JustWatch'), findsNWidgets(2));
     });
   });
+}
 
+void _libraryCardTests() {
   group('Cartes de la bibliothèque', () {
     Widget card(WatchCountryController controller, Map<String, dynamic> data) =>
         app(
@@ -344,7 +333,9 @@ void main() {
       expect(find.text('Netflix'), findsOneWidget);
     });
   });
+}
 
+void _detailPageTests() {
   group('Fiche détaillée', () {
     Future<void> openDetail(
       WidgetTester tester,
@@ -455,7 +446,9 @@ void main() {
       }, () => backend(catalogue));
     });
   });
+}
 
+void _serverCallTests() {
   group('Appels au serveur', () {
     test('le pays n’est envoyé que pour le filtre « plateforme »', () async {
       final seen = <Uri>[];
@@ -473,4 +466,23 @@ void main() {
       expect(seen[1].queryParameters.containsKey('country'), isFalse);
     });
   });
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.resetStatic();
+  });
+
+  _modelTests();
+
+  _countryTests();
+
+  _badgeTests();
+
+  _libraryCardTests();
+
+  _detailPageTests();
+
+  _serverCallTests();
 }

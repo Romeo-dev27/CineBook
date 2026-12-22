@@ -62,7 +62,9 @@ class _SeriesImportPanelState extends State<SeriesImportPanel> {
         _error = null;
       });
       _schedulePolling(job);
-      if (previous != null && previous.isRunning && !(job?.isRunning ?? false)) {
+      if (previous != null &&
+          previous.isRunning &&
+          !(job?.isRunning ?? false)) {
         widget.onFinished?.call();
       }
     } catch (e) {
@@ -105,6 +107,53 @@ class _SeriesImportPanelState extends State<SeriesImportPanel> {
     _ => 'Import arrêté',
   };
 
+  /// Bloc de suivi d'un import : statut, compteur, barre de progression et détail.
+  List<Widget> _jobProgress(CineBookColors colors, SeriesImportJob job) {
+    return [
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 4,
+        children: [
+          Text(
+            _statusText(job),
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+          Text(
+            '${job.seriesInCatalog} / ${job.target} séries',
+            key: const ValueKey('series-import-count'),
+            style: TextStyle(color: colors.textSecondary, fontSize: 12),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      LinearProgressIndicator(
+        key: const ValueKey('series-import-progress'),
+        value: job.progress,
+        minHeight: 6,
+      ),
+      const SizedBox(height: 8),
+      Text(
+        '${job.imported} nouvelles · ${job.skipped} déjà présentes · ${job.failed} en erreur',
+        style: TextStyle(color: colors.textMuted, fontSize: 11),
+      ),
+      if (job.message != null) ...[
+        const SizedBox(height: 4),
+        Text(
+          job.message!,
+          style: TextStyle(
+            color: job.status == 'failed' ? colors.ruby : colors.textMuted,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.cineColors;
@@ -131,53 +180,17 @@ class _SeriesImportPanelState extends State<SeriesImportPanel> {
             'Ajoute des séries variées (classiques, populaires, récentes, plusieurs pays) '
             'sans toucher aux films ni aux comptes. Les séries déjà importées sont ignorées : '
             'on peut relancer sans risque après une interruption.',
-            style: TextStyle(color: colors.textSecondary, fontSize: 12, height: 1.5),
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 12,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 14),
           if (_loading)
             const LinearProgressIndicator()
           else if (job != null) ...[
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              runSpacing: 4,
-              children: [
-                Text(
-                  _statusText(job),
-                  style: TextStyle(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-                Text(
-                  '${job.seriesInCatalog} / ${job.target} séries',
-                  key: const ValueKey('series-import-count'),
-                  style: TextStyle(color: colors.textSecondary, fontSize: 12),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-              key: const ValueKey('series-import-progress'),
-              value: job.progress,
-              minHeight: 6,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${job.imported} nouvelles · ${job.skipped} déjà présentes · ${job.failed} en erreur',
-              style: TextStyle(color: colors.textMuted, fontSize: 11),
-            ),
-            if (job.message != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                job.message!,
-                style: TextStyle(
-                  color: job.status == 'failed' ? colors.ruby : colors.textMuted,
-                  fontSize: 11,
-                ),
-              ),
-            ],
+            ..._jobProgress(colors, job),
           ],
           if (_error != null) ...[
             const SizedBox(height: 8),

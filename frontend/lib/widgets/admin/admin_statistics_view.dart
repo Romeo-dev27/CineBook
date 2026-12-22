@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../models/admin_statistics.dart';
 import '../../theme/app_theme.dart';
+import 'admin_titled_card.dart';
 import '../section_card.dart';
 
 /// Tableau de bord statistique de l'administration : cartes, graphiques et classements.
@@ -228,101 +229,122 @@ class _DonutCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.cineColors;
     final total = slices.fold<int>(0, (sum, s) => sum + s.value);
-    return SectionCard(
-      padding: const EdgeInsets.all(18),
+    return AdminTitledCard(
+      title: title,
+      gap: 14,
+      children: [
+        if (total == 0)
+          Text('Aucune donnée.', style: TextStyle(color: colors.textSecondary))
+        else
+          Semantics(
+            label:
+                '$title : ${slices.map((s) => '${s.label} ${s.value}').join(', ')}',
+            excludeSemantics: true,
+            child: Wrap(
+              spacing: 20,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _DonutChart(
+                  slices: slices,
+                  total: total,
+                  centerLabel: centerLabel,
+                ),
+                _DonutLegend(slices: slices, total: total),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Anneau coloré avec le total et son libellé au centre.
+class _DonutChart extends StatelessWidget {
+  final List<_Slice> slices;
+  final int total;
+  final String centerLabel;
+
+  const _DonutChart({
+    required this.slices,
+    required this.total,
+    required this.centerLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.cineColors;
+    return SizedBox(
+      width: 120,
+      height: 120,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: const Size(120, 120),
+            painter: _DonutPainter(slices, colors.surfaceElevated),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '$total',
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFont,
+                  fontSize: 24,
+                  color: colors.textPrimary,
+                ),
+              ),
+              Text(
+                centerLabel,
+                style: TextStyle(color: colors.textMuted, fontSize: 11),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Légende : pastille de couleur, libellé, valeur et pourcentage de chaque part.
+class _DonutLegend extends StatelessWidget {
+  final List<_Slice> slices;
+  final int total;
+
+  const _DonutLegend({required this.slices, required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.cineColors;
+    return SizedBox(
+      width: 220,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: sectionLabelStyle(colors.accent)),
-          const SizedBox(height: 14),
-          if (total == 0)
-            Text(
-              'Aucune donnée.',
-              style: TextStyle(color: colors.textSecondary),
-            )
-          else
-            Semantics(
-              label:
-                  '$title : ${slices.map((s) => '${s.label} ${s.value}').join(', ')}',
-              excludeSemantics: true,
-              child: Wrap(
-                spacing: 20,
-                runSpacing: 12,
-                crossAxisAlignment: WrapCrossAlignment.center,
+          for (final s in slices)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
                 children: [
-                  SizedBox(
-                    width: 120,
-                    height: 120,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        CustomPaint(
-                          size: const Size(120, 120),
-                          painter: _DonutPainter(
-                            slices,
-                            colors.surfaceElevated,
-                          ),
-                        ),
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '$total',
-                              style: TextStyle(
-                                fontFamily: AppTheme.displayFont,
-                                fontSize: 24,
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                            Text(
-                              centerLabel,
-                              style: TextStyle(
-                                color: colors.textMuted,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: s.color,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  SizedBox(
-                    width: 220,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final s in slices)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 10,
-                                  height: 10,
-                                  decoration: BoxDecoration(
-                                    color: s.color,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    s.label,
-                                    style: TextStyle(color: colors.textPrimary),
-                                  ),
-                                ),
-                                Text(
-                                  '${s.value} · ${_percent(s.value, total)}',
-                                  style: TextStyle(
-                                    color: colors.textSecondary,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      s.label,
+                      style: TextStyle(color: colors.textPrimary),
                     ),
+                  ),
+                  Text(
+                    '${s.value} · ${_percent(s.value, total)}',
+                    style: TextStyle(color: colors.textSecondary, fontSize: 12),
                   ),
                 ],
               ),
@@ -392,82 +414,75 @@ class _BarsCard extends StatelessWidget {
     final colors = context.cineColors;
     final total = days.fold<int>(0, (sum, d) => sum + d.count);
     final peak = days.fold<int>(0, (m, d) => math.max(m, d.count));
-    return SectionCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: sectionLabelStyle(colors.accent)),
+    return AdminTitledCard(
+      title: title,
+      gap: 4,
+      children: [
+        Text(caption, style: TextStyle(color: colors.textMuted, fontSize: 12)),
+        const SizedBox(height: 14),
+        if (total == 0)
+          Text(emptyText, style: TextStyle(color: colors.textSecondary))
+        else ...[
+          Semantics(
+            label:
+                '$title : $total $unit${total > 1 ? 's' : ''}, maximum $peak en un jour',
+            excludeSemantics: true,
+            child: SizedBox(height: 110, child: _barsRow(colors, peak)),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _shortDate(days.first.date),
+                style: TextStyle(color: colors.textMuted, fontSize: 11),
+              ),
+              Text(
+                _shortDate(days.last.date),
+                style: TextStyle(color: colors.textMuted, fontSize: 11),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           Text(
-            caption,
-            style: TextStyle(color: colors.textMuted, fontSize: 12),
+            'max. $peak par jour · total $total',
+            style: TextStyle(color: colors.textSecondary, fontSize: 11),
           ),
-          const SizedBox(height: 14),
-          if (total == 0)
-            Text(emptyText, style: TextStyle(color: colors.textSecondary))
-          else ...[
-            Semantics(
-              label:
-                  '$title : $total $unit${total > 1 ? 's' : ''}, maximum $peak en un jour',
-              excludeSemantics: true,
-              child: SizedBox(
-                height: 110,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (final d in days)
-                      Expanded(
-                        child: Tooltip(
-                          message:
-                              '${_shortDate(d.date)} : ${d.count} $unit${d.count > 1 ? 's' : ''}',
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 1),
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FractionallySizedBox(
-                                heightFactor: d.count == 0
-                                    ? 0.02
-                                    : math.max(0.06, d.count / peak),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: d.count == 0
-                                        ? colors.surfaceElevated
-                                        : color,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+        ],
+      ],
+    );
+  }
+
+  /// Une barre par jour ; hauteur proportionnelle au pic de la période.
+  Widget _barsRow(CineBookColors colors, int peak) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final d in days)
+          Expanded(
+            child: Tooltip(
+              message:
+                  '${_shortDate(d.date)} : ${d.count} $unit${d.count > 1 ? 's' : ''}',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: FractionallySizedBox(
+                    heightFactor: d.count == 0
+                        ? 0.02
+                        : math.max(0.06, d.count / peak),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: d.count == 0 ? colors.surfaceElevated : color,
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  _shortDate(days.first.date),
-                  style: TextStyle(color: colors.textMuted, fontSize: 11),
-                ),
-                Text(
-                  _shortDate(days.last.date),
-                  style: TextStyle(color: colors.textMuted, fontSize: 11),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'max. $peak par jour · total $total',
-              style: TextStyle(color: colors.textSecondary, fontSize: 11),
-            ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
 
@@ -494,49 +509,41 @@ class _RankingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.cineColors;
-    return SectionCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: sectionLabelStyle(colors.accent)),
-          const SizedBox(height: 12),
-          if (items.isEmpty)
-            Text(emptyText, style: TextStyle(color: colors.textSecondary))
-          else
-            for (var i = 0; i < items.length; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 22,
-                      child: Text(
-                        '${i + 1}',
-                        style: TextStyle(color: colors.textMuted),
-                      ),
+    return AdminTitledCard(
+      title: title,
+      children: [
+        if (items.isEmpty)
+          Text(emptyText, style: TextStyle(color: colors.textSecondary))
+        else
+          for (var i = 0; i < items.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 22,
+                    child: Text(
+                      '${i + 1}',
+                      style: TextStyle(color: colors.textMuted),
                     ),
-                    Expanded(
-                      child: Text(
-                        '${items[i].title}${items[i].isSeries ? ' · Série' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: colors.textPrimary),
-                      ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${items[i].title}${items[i].isSeries ? ' · Série' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: colors.textPrimary),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${items[i].count} $unit${items[i].count > 1 ? 's' : ''}',
-                      style: TextStyle(
-                        color: colors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${items[i].count} $unit${items[i].count > 1 ? 's' : ''}',
+                    style: TextStyle(color: colors.textSecondary, fontSize: 12),
+                  ),
+                ],
               ),
-        ],
-      ),
+            ),
+      ],
     );
   }
 }

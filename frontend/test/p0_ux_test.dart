@@ -112,12 +112,18 @@ Future<void> _openLibrary(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-void main() {
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-    SharedPreferences.resetStatic();
-  });
+// Le champ ouvert dans l'en-tête de l'étape 1 (pas celui du haut de page).
+final inlineField = find.descendant(
+  of: find
+      .ancestor(
+        of: find.text('Choisis un film que tu aimes'),
+        matching: find.byType(LayoutBuilder),
+      )
+      .first,
+  matching: find.byType(TextField),
+);
 
+void _catalogCounterTests() {
   group('P0.3 compteur du catalogue', () {
     testWidgets('chargement affiché sans nombre provisoire, puis vrai total', (
       tester,
@@ -176,17 +182,9 @@ void main() {
       expect(ok.filtered, 2);
     });
   });
+}
 
-  // Le champ ouvert dans l'en-tête de l'étape 1 (pas celui du haut de page).
-  final inlineField = find.descendant(
-    of: find
-        .ancestor(
-          of: find.text('Choisis un film que tu aimes'),
-          matching: find.byType(LayoutBuilder),
-        )
-        .first,
-    matching: find.byType(TextField),
-  );
+void _inlineSearchTests() {
   group('P0.2 loupe et recherche inline', () {
     final loupe = find.byTooltip('Rechercher un autre film');
     // Le champ ouvert à côté du titre est le seul à avoir `autofocus`.
@@ -255,7 +253,9 @@ void main() {
       });
     });
   });
+}
 
+void _scrollToRecommendationsTests() {
   group('P0.1 défilement vers les recommandations', () {
     testWidgets('mobile : la recherche du haut amène aux recommandations', (
       tester,
@@ -352,4 +352,17 @@ void main() {
       });
     });
   });
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.resetStatic();
+  });
+
+  _catalogCounterTests();
+
+  _inlineSearchTests();
+
+  _scrollToRecommendationsTests();
 }

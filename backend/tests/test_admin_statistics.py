@@ -63,7 +63,9 @@ def _add_user(factory, email, role="USER", active=True, created=None):
         user = User(
             email=email, hashed_password=hash_password(PASSWORD), role=role, is_active=active,
             preferred_genres=[], preferred_moods=[], preferred_atmospheres=[],
-            created_at=created or _utc_naive(0),
+            # Date réelle de création : un compte « créé aujourd'hui à 12 h » serait postérieur au jeton
+            # (iat) avant midi UTC, et auth.py refuserait alors la session (test instable selon l'heure).
+            created_at=created or datetime.now(timezone.utc).replace(tzinfo=None),
         )
         db.add(user)
         db.commit()

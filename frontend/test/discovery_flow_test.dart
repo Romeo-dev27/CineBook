@@ -12,6 +12,7 @@ import 'package:cinebook_frontend/widgets/recommendation_card.dart';
 import 'package:cinebook_frontend/widgets/reference_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/fake_credentials.dart';
+import 'support/test_helpers.dart';
 
 final catalogue = [
   {
@@ -60,12 +61,6 @@ void viewport(WidgetTester tester, double width, [double height = 900]) {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-}
-
-Future<void> frames(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.pump();
 }
 
 Future<void> tapVisible(WidgetTester tester, Finder target) async {
