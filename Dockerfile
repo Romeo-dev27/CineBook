@@ -28,8 +28,8 @@ COPY data_pipeline/data/feature_matrix.json /app/data_pipeline/data/feature_matr
 COPY data_pipeline/data/color_features.json /app/data_pipeline/data/color_features.json
 COPY data_pipeline/data/enriched_tags.json /app/data_pipeline/data/enriched_tags.json
 
-# Initialisation et peuplement immédiat de la base (SQLite par défaut ; PostgreSQL si DATABASE_URL est défini au build)
-RUN python -m backend.seed_db
+# Aucun peuplement au build : la base n'est jamais modifiée pendant la construction de l'image.
+# Une base vide est remplie au démarrage (insertion seule) ; sinon le catalogue reste intact.
 
 # Utilisateur non-root pour la sécurité
 RUN addgroup --system cinebook && adduser --system --group cinebook \
