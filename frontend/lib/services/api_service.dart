@@ -212,6 +212,7 @@ class ApiService {
     String? provider,
     List<int>? excludeIds,
     String? mediaType,
+    bool fromWatchlist = false,
   }) async {
     final recommendParams = <String, String>{};
     if (provider != null && provider.isNotEmpty && provider != 'Tous') {
@@ -252,6 +253,8 @@ class ApiService {
     if (mediaType != null && mediaType.isNotEmpty && mediaType != 'all') {
       payloadMap['media_type'] = mediaType;
     }
+    // La part d'anime des suggestions suit alors la composition de la liste.
+    if (fromWatchlist) payloadMap['from_watchlist'] = true;
 
     final body = jsonEncode(payloadMap);
 

@@ -101,6 +101,7 @@ class _WatchlistSuggestionsScreenState
         discoverySlider: 0.6,
         provider: _provider == 'Tous' ? null : _provider,
         excludeIds: seedIds,
+        fromWatchlist: true,
       );
       if (!mounted || request != _request) return;
       setState(() {

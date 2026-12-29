@@ -8,8 +8,8 @@ Deux rôles :
      - OTHER     : prise de vues réelles, ou animation non japonaise (Pixar, Spider-Verse...) ;
      - UNCERTAIN : animation que les métadonnées ne permettent pas de trancher.
 
-2. reference_mode() et ranking_score() adaptent le CLASSEMENT au titre choisi par l'utilisateur.
-   Le pourcentage d'affinité affiché n'est jamais modifié : il garde exactement son sens.
+2. recommendation_plan(), ranking_score() et pick() adaptent le CLASSEMENT aux titres choisis par
+   l'utilisateur. Le pourcentage d'affinité affiché n'est jamais modifié : il garde exactement son sens.
 
 Aucune requête SQL ici : fonctions pures, faciles à tester.
 """
@@ -17,7 +17,7 @@ Aucune requête SQL ici : fonctions pures, faciles à tester.
 import json
 import re
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
 ANIMATION_GENRE = "Animation"
 
@@ -96,8 +96,32 @@ def reference_mode(kinds: Iterable[str]) -> str:
     return MODE_NEUTRAL
 
 
+def recommendation_plan(
+    kinds: Iterable[str], top_n: int, from_watchlist: bool = False
+) -> Tuple[str, Optional[Tuple[int, int]]]:
+    """
+    Mode de classement, et places (anime, non-anime) si la part d'anime est encadrée, sinon None.
+
+    Une liste « À regarder » (from_watchlist) suit sa composition, et non la règle « tous
+    d'accord, sinon neutre » des titres choisis à la main. Les titres incertains n'y comptent pas.
+    """
+    kinds = list(kinds)
+    one_in_five = (max(1, top_n // ONE_ANIME_EVERY), top_n)
+    if from_watchlist:
+        anime, others = kinds.count(ANIME), kinds.count(OTHER)
+        if anime and others:
+            if anime < others:  # anime minoritaire : au plus un sur cinq, jamais forcé
+                return MODE_NEUTRAL, one_in_five
+            places = int(top_n * anime / (anime + others) + 0.5)  # à proportion de la liste
+            return MODE_NEUTRAL, (places, top_n - places)
+        if anime or others:
+            kinds = [ANIME if anime else OTHER]
+    mode = reference_mode(kinds)
+    return mode, one_in_five if mode == MODE_NON_ANIME else None
+
+
 def is_limited(kind: str, mode: str) -> bool:
-    """Vrai si ce candidat compte dans la petite part réservée aux animes (doute compris)."""
+    """Vrai si ce candidat est un anime (ou un doute) face à des titres choisis non-anime."""
     return mode == MODE_NON_ANIME and kind != OTHER
 
 
@@ -116,22 +140,23 @@ def ranking_score(base: float, factor: float, kind: str, mode: str) -> float:
     return score
 
 
-def pick(ranked: List[int], limited: List[bool], top_n: int) -> List[int]:
+def pick(ranked: List[int], limited: List[bool], top_n: int, places: Optional[Tuple[int, int]] = None) -> List[int]:
     """
-    Garde les `top_n` premiers de `ranked`, avec au plus un titre « limité » sur cinq.
+    Garde les `top_n` premiers de `ranked` sans dépasser les places (anime, non-anime).
 
-    Limite souple : s'il ne reste rien d'autre (ex. plateforme qui ne propose que des animes),
-    les meilleurs titres écartés complètent la liste. Aucun titre n'est jamais inventé.
+    `limited[i]` est vrai pour un anime. Par défaut : au plus un anime sur cinq.
+    Limite souple : s'il manque des titres d'un côté (ex. plateforme qui ne propose que des
+    animes), les meilleurs titres écartés complètent la liste. Aucun titre n'est jamais inventé.
     """
-    allowed = max(1, top_n // ONE_ANIME_EVERY)
+    anime_left, others_left = places or (max(1, top_n // ONE_ANIME_EVERY), top_n)
+    left = {True: anime_left, False: others_left}
     kept, overflow = [], []
     for index in ranked:
         if len(kept) >= top_n:
             break
-        if limited[index]:
-            if allowed == 0:
-                overflow.append(index)
-                continue
-            allowed -= 1
-        kept.append(index)
+        if left[limited[index]] > 0:
+            left[limited[index]] -= 1
+            kept.append(index)
+        else:
+            overflow.append(index)
     return kept + overflow[: max(0, top_n - len(kept))]

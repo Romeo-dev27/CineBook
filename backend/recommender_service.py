@@ -13,7 +13,7 @@ différer d'un millionième de milliardième sur une somme, ce qui suffirait à 
 affiché en « 74 % ». Résultat : strictement les mêmes scores et textes qu'avant
 (voir tests/test_api_performance.py). Seuls les films renvoyés (top_n) sont chargés en entier.
 
-Le CLASSEMENT tient aussi compte du titre choisi, anime ou non (voir anime_affinity.py).
+Le CLASSEMENT tient aussi compte des titres choisis, anime ou non (voir anime_affinity.py).
 """
 
 from typing import Any, Dict, List, Optional
@@ -190,6 +190,7 @@ class DatabaseRecommenderService:
         exclude_ids: Optional[List[int]] = None,
         media_type: Optional[str] = None,
         country: str = DEFAULT_COUNTRY,
+        from_watchlist: bool = False,
     ) -> List[Dict[str, Any]]:
         targets = _resolve_targets(reference_ids, reference_id)
         if not targets:
@@ -227,20 +228,25 @@ class DatabaseRecommenderService:
 
         factors = [scoring.discovery_factor(r.vote_count, discovery_slider) for r in rows]
 
-        # Le titre choisi est-il un anime ? Le classement des candidats en dépend.
+        # Les titres choisis sont-ils des animes ? Le classement des candidats en dépend.
         animation_ids = _animation_ids(db)
-        mode = anime_affinity.reference_mode(_kind(m, m.id, animation_ids) for m in references)
+        mode, places = anime_affinity.recommendation_plan(
+            [_kind(m, m.id, animation_ids) for m in references], top_n, from_watchlist
+        )
         kinds = [_kind(r, r.movie_id, animation_ids) for r in rows]
-        limited = [anime_affinity.is_limited(kind, mode) for kind in kinds]
+        # « limité » : anime (ou doute) quand la part d'anime de la liste finale est encadrée.
+        limited = [places is not None and kind != anime_affinity.OTHER for kind in kinds]
         approx = [anime_affinity.ranking_score(b, f, k, mode) for b, f, k in zip(base.tolist(), factors, kinds)]
 
-        # Présélection : les films dont le score approché est proche de celui du top_n (compté sur
-        # les seuls titres non limités : eux peuvent toujours remplir la liste).
+        # Présélection : les films dont le score approché est proche de celui du top_n, compté
+        # séparément pour les animes limités et les autres (chaque groupe a ses places).
         # La marge (0,001) est des millions de fois plus grande que l'écart d'arrondi de numpy
         # (de l'ordre de 1e-16) : aucun film du vrai top_n ne peut être écarté.
-        ranked = sorted((value for value, is_limited in zip(approx, limited) if not is_limited), reverse=True)
-        cutoff = ranked[top_n - 1] - 0.001 if 0 < top_n <= len(ranked) else None
-        shortlist = [i for i, value in enumerate(approx) if cutoff is None or value >= cutoff]
+        cutoffs = {}
+        for group in (False, True):
+            ranked = sorted((value for value, is_limited in zip(approx, limited) if is_limited is group), reverse=True)
+            cutoffs[group] = ranked[top_n - 1] - 0.001 if 0 < top_n <= len(ranked) else None
+        shortlist = [i for i, value in enumerate(approx) if cutoffs[limited[i]] is None or value >= cutoffs[limited[i]]]
 
         # Calcul final EXACT, avec les fonctions d'origine de scoring.py, sur la présélection
         # seulement : les scores et explications rendus sont ceux de l'ancienne boucle.
@@ -260,7 +266,7 @@ class DatabaseRecommenderService:
             exact_base = exact[i][1]
             return round(anime_affinity.ranking_score(exact_base, factors[i], kinds[i], mode), 4), exact_base
 
-        chosen = anime_affinity.pick(sorted(shortlist, key=ranking_key, reverse=True), limited, top_n)
+        chosen = anime_affinity.pick(sorted(shortlist, key=ranking_key, reverse=True), limited, top_n, places)
         # Affichage par pourcentage décroissant : le score affiché reste l'affinité × Découverte.
         chosen.sort(key=lambda i: round(min(1.0, exact[i][1] * factors[i]), 4), reverse=True)
 
