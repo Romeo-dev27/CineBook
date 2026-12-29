@@ -1,5 +1,7 @@
 # Phase 2 — Préparer le catalogue de 1 000 films
 
+> **Document historique.** Il décrit le projet à une date passée, pas son état actuel.
+
 > État (18/12/2026) : **collecte réelle effectuée.** Catalogue candidat de **1 000 films** (142 actuels + 858 nouveaux), finalisé et validé (0 erreur, 0 avertissement).
 > Détails : `data_pipeline/data/catalog_phase2/RAPPORT_SELECTION.md` et `RAPPORT_TECHNIQUE.md`. Rien n'est intégré à la production.
 > Le catalogue de production (142 films), Render et Vercel ne sont pas touchés.

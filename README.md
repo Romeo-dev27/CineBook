@@ -1,163 +1,96 @@
-# 🎬 CineBook - AI Cinematic Vibe & Recommendation Engine
+# CineBook
 
-> Plateforme de recommandation de films intelligente basée sur l'atmosphère, l'esthétique visuelle, les palettes de couleurs et le rythme, plutôt que sur de simples notes numériques.
+**Find your next film or series by mood, visual style and pacing, not only by rating.**
 
----
+[![Backend tests](https://github.com/Romeo-dev27/CineBook/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/Romeo-dev27/CineBook/actions/workflows/backend-tests.yml)
+[![Flutter tests](https://github.com/Romeo-dev27/CineBook/actions/workflows/flutter-tests.yml/badge.svg)](https://github.com/Romeo-dev27/CineBook/actions/workflows/flutter-tests.yml)
+![Flutter](https://img.shields.io/badge/Flutter-3.38.5-02569B?logo=flutter&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## 🏗️ Architecture du Projet (Monorepo)
+**[Live application](https://cinebook-frontend-one.vercel.app)** · [API](https://cinebook-backend-plpt.onrender.com/api/movies?limit=5) · [Documentation](docs/README.md) · [Repository](https://github.com/Romeo-dev27/CineBook)
 
-```text
-CineBook/
-├── backend/        # API REST Python 3 & FastAPI + SQLAlchemy (SQLite en local, PostgreSQL Neon en production)
-├── frontend/       # Application Flutter / Dart (Interface web responsive, thèmes sombre et clair)
-├── data_pipeline/  # Scripts d'extraction de données (TMDb) et traitement d'image (Pillow)
-└── docs/
-    └── images/     # Captures d'écran pour la documentation
+> The user interface is in French. The API runs on a free hosting plan, so the first request after a quiet period can take a while.
+
+![CineBook home screen](docs/images/ui-accueil-bureau.webp)
+
+## The problem and the approach
+
+"What should I watch tonight?" is rarely answered by an average rating. CineBook starts from titles you already like and looks for others with a similar **atmosphere, colour palette, genres, era and pacing**. You can pick one title or mix several, then push a *discovery* slider towards lesser-known works. No account is needed to get recommendations.
+
+## Features
+
+- **Recommendations** from one or several reference titles, with an affinity percentage and a short explanation for each result.
+- **Adjustable criteria**: weight of each criterion, discovery level, streaming platform (Algeria or France).
+- **Films and series** in one library, with search, filters (genre, mood, platform) and sorting.
+- **Title pages** with synopsis, palette indicators, streaming availability and similar titles.
+- **Accounts**: watchlist (to watch, watched, favourite), viewing history, saved preferences and a personal statistics page.
+- **Administration**: dashboard and statistics, user management (role, activation), catalogue editing and import from TMDB.
+- **Responsive web interface** with dark and light themes.
+
+## Screenshots
+
+Taken from a local build with the 1,000-film starter catalogue.
+
+| Recommendations | Title page |
+| --- | --- |
+| ![Recommendations for a two-film mix](docs/images/ui-resultats-bureau.webp) | ![Title page](docs/images/ui-fiche-film.webp) |
+
+| Library | Light theme |
+| --- | --- |
+| ![Library and filters](docs/images/ui-bibliotheque.webp) | ![Light theme](docs/images/ui-theme-clair.webp) |
+
+<p>
+  <img src="docs/images/ui-accueil-mobile.webp" alt="Mobile home screen" width="240">
+  <img src="docs/images/ui-resultats-mobile.webp" alt="Mobile recommendations" width="240">
+</p>
+
+## Stack and architecture
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | Flutter Web / Dart |
+| Backend | Python, FastAPI, SQLAlchemy 2, Pydantic, NumPy |
+| Database | PostgreSQL on Neon (production), SQLite (development and tests) |
+| Security | Argon2id password hashing, JWT bearer tokens, `USER` / `ADMIN` roles, rate limiting |
+| Data | TMDB API, streaming availability by JustWatch via TMDB, offline feature pipeline (Pillow) |
+| Hosting | Vercel (frontend), Render (backend), Neon (database) |
+
+```mermaid
+flowchart LR
+  U[Browser] --> F["Flutter Web<br/>(Vercel)"]
+  F -- "HTTPS / JSON, Bearer token" --> A["FastAPI<br/>(Render)"]
+  A --> D[("PostgreSQL<br/>(Neon)")]
+  A -. "admin import only, and IMDb links" .-> T[TMDB API]
+  P["Offline data pipeline"] -- "versioned JSON files" --> A
+  U -- posters --> I[TMDB image CDN]
 ```
 
----
+Each title is described by five feature groups (genres, atmosphere, visual palette, era, pacing). The API compares them with a weighted similarity: explicit, explainable rules rather than a trained model. Details in [docs/RECOMMENDATION.md](docs/RECOMMENDATION.md).
 
-## 🛠️ Stack Technique
+## Run it locally
 
-| Couche              | Technologies & Outils                                                |
-| ------------------- | -------------------------------------------------------------------- |
-| **Frontend**        | Flutter / Dart (Web responsive, Material Design, thèmes sombre et clair)  |
-| **Backend**         | Python 3.12, FastAPI, SQLAlchemy, Pydantic                           |
-| **Base de Données** | SQLite (développement local et tests), **PostgreSQL hébergé par Neon (production)** |
-| **Moteur & Data**   | TMDb API, Pillow, Algorithme de Similarité Cosinus                   |
-| **Hébergement**     | Render (backend, déploiement manuel), Vercel (frontend), Neon (base) |
-
----
-
-## 📸 Aperçu de l'Application
-
-Interface « Séance de nuit » : les affiches sont le contenu principal, sur fond noir de salle
-(thème sombre par défaut) avec l'or du logo comme seule couleur d'accent. Captures prises sur
-un build local avec le backend local.
-
-### 1. Accueil : choisir un film en touchant son affiche
-
-![Accueil, bureau](./docs/images/ui-accueil-bureau.webp)
-
-### 2. Résultats : grille d'affiches avec le pourcentage d'affinité
-
-Sur ordinateur, la sélection reste fixe à gauche pendant que les résultats défilent à droite.
-
-![Résultats, bureau](./docs/images/ui-resultats-bureau.webp)
-
-### 3. Fiche film immersive et films proches
-
-![Fiche film](./docs/images/ui-fiche-film.webp)
-
-### 4. Bibliothèque et filtres
-
-![Bibliothèque](./docs/images/ui-bibliotheque.webp)
-
-### 5. Mobile
-
-| Accueil | Résultats |
-| ------- | --------- |
-| ![Accueil mobile](./docs/images/ui-accueil-mobile.webp) | ![Résultats mobile](./docs/images/ui-resultats-mobile.webp) |
-
-### 6. Thème clair
-
-![Thème clair](./docs/images/ui-theme-clair.webp)
-
----
-
-## 🚀 Installation et Lancement
-
-Guide « zéro friction » pour cloner et lancer CineBook sur une machine vierge
-(Windows, macOS ou Linux). **Aucune clé API n'est obligatoire** : les 1 000 films,
-leurs vecteurs de caractéristiques et le cache des plateformes de streaming sont
-livrés dans le dépôt (`data_pipeline/data/`), et la base SQLite locale se crée et se
-peuple automatiquement au premier démarrage du backend.
-
-> 📊 **Catalogue.** Le dépôt livre le catalogue de base de **1 000 films**. En production
-> (relevé du 21/12/2026 sur l'API publique, `GET /api/movies/count`), le catalogue compte
-> **1 002 films et 982 séries**, soit 1 984 titres : les séries et quelques films ont été importés
-> ensuite avec les outils d'administration (voir [docs/SERIES_TV.md](./docs/SERIES_TV.md)).
-> Une installation locale neuve contient donc seulement les 1 000 films de base.
-
-### 0. Prérequis
-
-| Outil | Version conseillée | Rôle |
-| ----- | ------------------ | ---- |
-| [Git](https://git-scm.com/) | récente | Cloner le dépôt |
-| [Python](https://www.python.org/downloads/) | **3.12** (3.11 et + compatibles) | Backend FastAPI |
-| [Conda](https://docs.conda.io/en/latest/miniconda.html) (Miniconda ou Anaconda) | récente | Environnement Python isolé — recommandé : il fournit Python 3.12 même si votre système a une autre version |
-| [Flutter](https://docs.flutter.dev/get-started/install) (canal stable) | ≥ 3.38 (Dart ≥ 3.10.4) ; 3.38.5 utilisée au déploiement | Frontend web |
-| [Google Chrome](https://www.google.com/chrome/) | récent | Cible d'exécution `flutter run -d chrome` |
-
-> 💡 Pas de Conda ? L'alternative `venv` + `requirements.txt` est décrite à l'étape 3 (option B).
-> Vérifiez vos versions avec `git --version`, `python --version` et `flutter --version`.
-
-### 1. Cloner le dépôt
+Requirements: Git, Python 3.12 or 3.13, Flutter 3.38.5 (Dart 3.10.4 or later) and Chrome. **No API key and no database server are needed.**
 
 ```bash
 git clone https://github.com/Romeo-dev27/CineBook.git
 cd CineBook
 ```
 
-### 2. (Optionnel) Configurer le fichier `.env`
-
-Le backend fonctionne sans aucune configuration. Pour personnaliser le
-comportement, copiez le modèle fourni puis éditez-le :
-
-```bash
-# Windows (PowerShell)
-copy .env.example .env
-# macOS / Linux
-cp .env.example .env
-```
-
-- `TMDB_API_KEY` : **optionnelle** (clé gratuite sur https://www.themoviedb.org/settings/api).
-  Les plateformes de streaming sont lues dans un fichier local fourni dans le dépôt : elles ne
-  demandent aucun appel TMDb. Sans clé, tout fonctionne, seul le lien « Critiques sur IMDb »
-  d'une fiche est absent (il est demandé à TMDb une première fois, puis gardé en mémoire ; en cas
-  de panne, la fiche s'affiche sans ce lien). La clé est nécessaire pour importer un film ou
-  des séries depuis l'espace admin, pour relancer `python -m data_pipeline.fetch_movies` ou
-  `python backend/import_series.py` (voir [docs/SERIES_TV.md](./docs/SERIES_TV.md)).
-- `JWT_SECRET` : **optionnel en local** (une clé temporaire est générée s'il est absent),
-  **obligatoire en production** (voir [DEPLOYMENT.md](./DEPLOYMENT.md)).
-- `DATABASE_URL` : **optionnel en local** — base SQLite `cinebook.db` à la racine du dépôt par
-  défaut. **La production utilise PostgreSQL (Neon)** via cette variable : voir
-  [docs/MIGRATION_POSTGRESQL_NEON.md](./docs/MIGRATION_POSTGRESQL_NEON.md). Ne mettez jamais l'URL
-  réelle dans un fichier versionné.
-
-### 3. Créer l'environnement Python
-
-**Option A — Conda (recommandée)**
-
-```bash
-conda env create -f backend/environment.yaml
-conda activate cinebook
-```
-
-**Option B — venv + pip (sans Conda)**
+**Backend** (first terminal, from the repository root):
 
 ```bash
 python -m venv .venv
-# Activation Windows : .venv\Scripts\activate
-# Activation macOS / Linux : source .venv/bin/activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r backend/requirements.txt
+uvicorn backend.main:app --reload --port 8000
 ```
 
-### 4. Lancer le Backend (FastAPI)
+On first start, a local SQLite database is created and filled with the 1,000 films shipped in the repository. The live application has a larger catalogue (1,999 titles: 1,003 films and 996 series on 29 December 2026), because titles were added later with the admin tools; a fresh clone therefore contains no series. Interactive API docs: <http://127.0.0.1:8000/docs>. A Conda environment file is also provided (`backend/environment.yaml`).
 
-```bash
-cd backend
-uvicorn main:app --reload --port 8000
-```
-
-- API : http://127.0.0.1:8000
-- Documentation interactive (Swagger UI) : http://127.0.0.1:8000/docs
-- Au premier lancement, `cinebook.db` (SQLite locale) est créée et peuplée automatiquement
-  depuis les JSON du dépôt (aucune connexion Internet requise).
-
-### 5. Lancer le Frontend (Flutter)
-
-Dans un **second terminal** (laissez le backend tourner dans le premier) :
+**Frontend** (second terminal):
 
 ```bash
 cd frontend
@@ -165,75 +98,47 @@ flutter pub get
 flutter run -d chrome --web-port 8080
 ```
 
-Le port 8080 est nécessaire : sans `CORS_ALLOW_ORIGINS`, le backend local n'accepte
-que certaines origines `localhost` (dont le port 8080).
+Keep port 8080: the local backend only accepts a few `localhost` origins. The app calls `http://127.0.0.1:8000/api` by default; change it with `--dart-define=API_URL=https://your-backend/api`.
 
-L'application pointe par défaut vers `http://127.0.0.1:8000/api`.
-Pour viser un autre backend, passez `API_URL` à la compilation :
-`flutter run -d chrome --web-port 8080 --dart-define=API_URL=https://votre-backend/api`
+## Configuration
 
-Le backend en production est `https://cinebook-backend-plpt.onrender.com/api`. Il n'accepte
-que les origines listées dans sa variable `CORS_ALLOW_ORIGINS` : un frontend local peut donc
-être refusé par le navigateur.
+Everything is optional locally. To customise, copy `.env.example` to `.env` (never commit it).
 
-### 6. Vérifier l'installation (optionnel)
+| Variable | Used by | Example (fictitious) | Purpose |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | backend | `postgresql://user:password@host/db?sslmode=require` | Defaults to local SQLite |
+| `JWT_SECRET` | backend | `replace-with-32-random-characters` | Required in production |
+| `CORS_ALLOW_ORIGINS` | backend | `https://your-app.example` | Allowed browser origins |
+| `TMDB_API_KEY` | backend, pipeline | `your_tmdb_api_key_here` | Admin import and IMDb links |
+| `HEALTH_DB_TOKEN` | backend | `a-long-random-value` | Enables `/health/db` |
+| `GEMINI_API_KEY` | pipeline | `your_gemini_api_key_here` | Optional tag enrichment |
+| `API_URL` | frontend build | `https://your-backend/api` | API address, set at compile time |
 
-**Backend** : depuis la racine du dépôt, avec l'environnement Python activé :
-
-```bash
-python -m pytest
-```
-
-Tous les tests du backend et du moteur de recommandation doivent passer, **sans
-clé API ni connexion Internet**, sur une base SQLite temporaire isolée. GitHub Actions
-(dossier [`.github/workflows/`](.github/workflows/)) lance à chaque pull request et à chaque
-push sur `main` : les tests Python 3.12 et 3.13 (SQLite), les tests Python sur un PostgreSQL 16
-éphémère, puis `flutter analyze` et `flutter test` (Flutter 3.38.5, comme au déploiement).
-
-Les tests propres à PostgreSQL sont ignorés (« skipped ») tant qu'aucune base PostgreSQL de test
-n'est fournie. Pour les exécuter, créez une base **locale** dont le nom contient « test » (le
-garde-fou de `backend/tests/conftest.py` refuse toute autre base) :
+## Tests
 
 ```bash
-CINEBOOK_TEST_DATABASE_URL=postgresql://utilisateur@127.0.0.1:5432/cinebook_test python -m pytest
+python -m pytest                              # backend and recommendation engine, temporary SQLite
+cd frontend && flutter analyze && flutter test
 ```
 
-**Frontend** : depuis le dossier `frontend/` :
+GitHub Actions runs the backend suite on Python 3.12 and 3.13, again on a throwaway PostgreSQL 16, then `flutter analyze` and `flutter test`. See [docs/TESTING.md](docs/TESTING.md).
 
-```bash
-flutter pub get
-flutter analyze
-flutter test
+## Deployment
+
+Deployments are manual: merging to `main` does not publish anything by itself. The full procedure, variables and free-plan limits are in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Project structure
+
+```text
+backend/         FastAPI application, models, services, routes and tests
+frontend/        Flutter web application (lib/, test/)
+data_pipeline/   Offline catalogue preparation (TMDB collection, palettes, tags, vectors)
+docs/            Technical documentation and screenshots
+.github/         CI workflows
 ```
 
-`flutter analyze` ne doit signaler aucun problème.
+## Data sources and credits
 
-**Derniers résultats vérifiés** (21/12/2026, `main` au commit `71548df` + la PR P2) :
+Titles, synopses and images come from [The Movie Database (TMDB)](https://www.themoviedb.org/). **This product uses the TMDB API but is not endorsed or certified by TMDB.** Streaming availability is provided by [JustWatch](https://www.justwatch.com/) through TMDB.
 
-| Suite | Résultat |
-| ----- | -------- |
-| Backend, SQLite (`python -m pytest`) | 385 tests collectés : **382 réussis, 3 ignorés** (les tests PostgreSQL) |
-| Backend, PostgreSQL 16 local (`CINEBOOK_TEST_DATABASE_URL`) | **384 réussis, 1 ignoré** (le test réservé à SQLite) |
-| Flutter 3.38.5 (`flutter analyze` puis `flutter test`) | aucun problème signalé ; **240 tests réussis** |
-
-Ces nombres évoluent avec le code : recomptez avec `python -m pytest --collect-only -q | tail -1`.
-
----
-
-## ✨ Fonctionnalités Clés (V2)
-
-- **Interface « Séance de nuit » :** rail d'affiches à toucher pour démarrer, résultats en grille d'affiches, explication « Pourquoi cette vibe ? » repliable sur chaque carte, fiche film avec fond cinématographique, navigation par barre du bas sur mobile et tablette, thèmes sombre et clair.
-- **Films et séries :** filtre Tout / Films / Séries dans la bibliothèque, fiches de séries (saisons, épisodes, statut), favoris, historique et recommandations communs aux deux types. Voir [docs/SERIES_TV.md](./docs/SERIES_TV.md).
-- **Espace personnel :** bibliothèque « À regarder / Vu », profil cinématographique « Mon cinéma » (statistiques personnelles) et, pour les administrateurs, un onglet « Statistiques » du tableau de bord.
-- **Sélection multiple (Multi-seed Vibe Builder) :** Combine plusieurs films pour moyenner et mixer leurs ambiances esthétiques.
-- **Recommandations adaptées au titre choisi :** un titre non-anime propose au plus un anime sur cinq, un anime en propose davantage. Voir [docs/RECOMMANDATIONS_ANIME.md](./docs/RECOMMANDATIONS_ANIME.md).
-- **Extraction de palettes visuelles :** Analyse des couleurs dominantes pour identifier des œuvres aux harmonies similaires.
-- **Documentation API interactive :** Accessible en local via Swagger UI (`/docs`), désactivée en production.
-
----
-
-## 🎞️ Crédits et attribution
-
-Les données des films (titres, résumés, affiches, visuels, plateformes de streaming) proviennent de
-[TMDB](https://www.themoviedb.org/). **Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.**
-La même mention est affichée dans l'application, en bas de la page des recommandations et de la bibliothèque.
+CineBook is an individual first-year Computer Science university project. Released under the [MIT License](LICENSE).
