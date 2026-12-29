@@ -152,6 +152,7 @@ class RecommendRequest(BaseModel):
     provider: Optional[str] = Field(default=None, description="Filtre optionnel par plateforme de streaming (ex: Netflix, Amazon Prime Video, Apple TV)")
     exclude_ids: Optional[List[int]] = Field(default=None, description="IDs supplémentaires à exclure des recommandations (ex: films déjà dans la Watchlist)")
     media_type: Optional[MediaFilter] = Field(default=None, description="Restreint les suggestions aux films (« movie »), aux séries (« tv ») ; absent ou « all » : les deux")
+    from_watchlist: bool = Field(default=False, description="Les titres de référence sont la liste de l'utilisateur : la part d'anime suit sa composition")
 
     def get_movie_ids(self) -> List[int]:
         if self.movie_ids and len(self.movie_ids) > 0:

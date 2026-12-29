@@ -70,6 +70,7 @@ def recommend_movies(
             exclude_ids=req.exclude_ids,
             media_type=req.media_type,
             country=country,
+            from_watchlist=req.from_watchlist,
         )
     except InvalidRecommendationWeightsError as exc:
         raise HTTPException(

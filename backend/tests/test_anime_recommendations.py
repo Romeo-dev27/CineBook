@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -16,6 +17,8 @@ try:
     import anime_affinity as aa
     import catalog_service
     import scoring
+    from database import get_db
+    from main import app
     from migrations import run_safe_migrations
     from models import TV_ID_OFFSET, AtmosphereTag, Genre, Movie, MovieColorPalette, MovieVector
     from recommender_service import _animation_ids, _kind, recommender_service
@@ -23,6 +26,8 @@ try:
 except ImportError:
     from backend import anime_affinity as aa
     from backend import catalog_service, scoring
+    from backend.database import get_db
+    from backend.main import app
     from backend.migrations import run_safe_migrations
     from backend.models import TV_ID_OFFSET, AtmosphereTag, Genre, Movie, MovieColorPalette, MovieVector
     from backend.recommender_service import _animation_ids, _kind, recommender_service
@@ -254,3 +259,103 @@ def test_pick_fills_with_the_remaining_titles_only_when_needed():
     assert aa.pick([0, 1, 2, 3, 4], limited, 3) == [0, 2, 3]
     assert aa.pick([0, 1, 2, 3, 4], limited, 5) == [0, 2, 3, 1, 4]
     assert aa.pick([0, 1, 2, 3, 4], limited, 10) == [0, 1, 2, 3, 4]
+
+
+# ── Liste « À regarder » : la part d'anime suit la composition de la liste ───────
+
+INCEPTION, DARK_KNIGHT = 27205, 155
+WATCHLIST_WEIGHTS = {"atmosphere": 2.2, "visual": 1.6, "genre": 0.6, "era": 0.4, "pacing": 1.0}
+
+
+def _watchlist(db, non_anime, anime, discovery=0.6, top_n=8, **options):
+    """La requête de l'écran « Suggestions Watchlist » pour une liste de cette composition."""
+    others = [SPIDER_MAN_FILMS[3], INCEPTION, DARK_KNIGHT, _series_id("Stranger Things")][:non_anime]
+    animes = [_series_id("Naruto"), _series_id("Death Note"), ANIME_FILMS[0], ANIME_FILMS[1]][:anime]
+    ids = others + animes
+    options.setdefault("exclude_ids", ids)
+    options.setdefault("from_watchlist", True)
+    return _recommend(db, *ids, top_n=top_n, discovery_slider=discovery,
+                      weights=WATCHLIST_WEIGHTS, **options)
+
+
+@pytest.mark.parametrize("discovery", DISCOVERY)
+@pytest.mark.parametrize("non_anime,anime,low,high", [
+    (4, 0, 0, 1),  # aucun anime dans la liste : au plus un sur cinq
+    (3, 1, 0, 1),  # anime minoritaire : au plus un sur cinq
+    (2, 2, 4, 4),  # équilibre : moitié-moitié
+    (1, 3, 6, 6),  # anime majoritaire : à proportion (3/4 de 8)
+    (0, 4, 6, 8),  # que des animes
+])
+def test_watchlist_share_follows_its_composition(db, kinds, non_anime, anime, low, high, discovery):
+    results = _watchlist(db, non_anime, anime, discovery=discovery)
+    assert len(results) == 8
+    assert len({r["id"] for r in results}) == 8
+    assert low <= _count(results, kinds, aa.ANIME, aa.UNCERTAIN) <= high
+    assert [r["score"] for r in results] == sorted((r["score"] for r in results), reverse=True)
+
+
+@pytest.mark.parametrize("non_anime,anime", [(4, 0), (0, 4)])
+def test_single_kind_watchlist_is_unchanged(db, non_anime, anime):
+    assert _watchlist(db, non_anime, anime) == _watchlist(db, non_anime, anime, from_watchlist=False)
+
+
+def test_manual_mix_of_the_same_titles_is_unchanged(db, kinds):
+    """Sans from_watchlist (sélection de l'accueil), un mélange garde le classement d'origine."""
+    manual = _watchlist(db, 3, 1, from_watchlist=False)
+    assert _count(manual, kinds, aa.ANIME) > 1
+    assert manual != _watchlist(db, 3, 1)
+
+
+def test_one_title_watchlist_behaves_like_the_title_itself(db):
+    for title_id in (SPIDER_MAN_FILMS[0], _series_id("Naruto"), _series_id("TO BE HERO X")):
+        assert _recommend(db, title_id, from_watchlist=True) == _recommend(db, title_id)
+
+
+def test_watchlist_filters_still_apply_and_missing_anime_are_not_invented(db, kinds):
+    films = _watchlist(db, 2, 2, media_type="movie")
+    assert len(films) == 8 and {r["media_type"] for r in films} == {"movie"}
+    # Il ne reste que deux animes candidats : les autres places vont aux non-anime.
+    keep = sorted(i for i, k in kinds.items() if k == aa.ANIME and i < TV_ID_OFFSET)[-2:]
+    hidden = [i for i, k in kinds.items() if k != aa.OTHER and i not in keep]
+    results = _watchlist(db, 2, 2, exclude_ids=hidden)
+    assert len(results) == 8
+    assert {r["id"] for r in results if kinds[r["id"]] != aa.OTHER} <= set(keep)
+
+
+@pytest.mark.parametrize("found,top_n,mode,places", [
+    ([aa.OTHER] * 3 + [aa.ANIME], 8, aa.MODE_NEUTRAL, (1, 8)),
+    ([aa.OTHER] * 9 + [aa.ANIME], 5, aa.MODE_NEUTRAL, (1, 5)),
+    ([aa.OTHER, aa.ANIME], 8, aa.MODE_NEUTRAL, (4, 4)),
+    ([aa.OTHER, aa.ANIME], 5, aa.MODE_NEUTRAL, (3, 2)),
+    ([aa.OTHER] + [aa.ANIME] * 3, 8, aa.MODE_NEUTRAL, (6, 2)),
+    ([aa.OTHER] * 4, 8, aa.MODE_NON_ANIME, (1, 8)),
+    ([aa.ANIME] * 4, 8, aa.MODE_ANIME, None),
+    ([aa.ANIME, aa.UNCERTAIN], 8, aa.MODE_ANIME, None),  # un doute ne compte pas dans la liste
+    ([aa.OTHER, aa.UNCERTAIN], 8, aa.MODE_NON_ANIME, (1, 8)),
+    ([aa.UNCERTAIN], 8, aa.MODE_NEUTRAL, None),
+])
+def test_watchlist_plan(found, top_n, mode, places):
+    assert aa.recommendation_plan(found, top_n, from_watchlist=True) == (mode, places)
+
+
+def test_pick_with_places_for_both_sides():
+    limited = [True, True, True, False, False, False]
+    ranked = [0, 1, 2, 3, 4, 5]
+    assert aa.pick(ranked, limited, 4, (2, 2)) == [0, 1, 3, 4]
+    assert aa.pick(ranked, limited, 6, (1, 5)) == [0, 3, 4, 5, 1, 2]  # complète si un côté manque
+
+
+def test_api_passes_the_watchlist_flag_to_the_engine(db, kinds):
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        client = TestClient(app)
+        ids = [SPIDER_MAN_FILMS[3], INCEPTION, DARK_KNIGHT, _series_id("Naruto")]
+        body = {"movie_ids": ids, "exclude_ids": ids, "top_n": 8, "discovery_slider": 0.6}
+        found = []
+        for extra in ({"from_watchlist": True}, {}):
+            response = client.post("/api/recommend", json={**body, **extra})
+            assert response.status_code == 200
+            found.append(_count(response.json()["recommendations"], kinds, aa.ANIME, aa.UNCERTAIN))
+        assert found[0] <= 1 < found[1]
+    finally:
+        app.dependency_overrides.pop(get_db, None)

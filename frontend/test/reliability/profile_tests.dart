@@ -73,6 +73,47 @@ void _retraitRefuseResteVisible() {
   });
 }
 
+void _suggestionsWatchlistSignalees() {
+  testWidgets('les suggestions « Watchlist » signalent leur origine', (
+    tester,
+  ) async {
+    viewport(tester);
+    final backend = Backend();
+    final sent = <Map<String, dynamic>>[];
+    await withClient(
+      (r) async {
+        if (r.url.path.endsWith('/watchlist')) {
+          return json_([watchlistItem(1), watchlistItem(2)]);
+        }
+        if (r.url.path.endsWith('/recommend')) {
+          sent.add(jsonDecode(r.body) as Map<String, dynamic>);
+          return json_({'detail': 'x'}, 500);
+        }
+        return backend(r);
+      },
+      () async {
+        final auth = await signedIn();
+        await auth.refreshWatchlist();
+        await tester.pumpWidget(
+          app(
+            WatchlistSuggestionsScreen(
+              apiService: ApiService(),
+              authService: auth,
+              onAddToMix: (_) {},
+              onOpenDetails: (_) {},
+              onOpenLibrary: () {},
+              onOpenWatchlist: () {},
+            ),
+          ),
+        );
+        await frames(tester);
+        expect(sent.last['from_watchlist'], isTrue);
+        expect(sent.last['movie_ids'], [1, 2]);
+      },
+    );
+  });
+}
+
 void _watchlistNonChargee() {
   testWidgets('une Watchlist non chargée n’est pas présentée comme vide', (
     tester,
@@ -161,5 +202,6 @@ void _profilWatchlistEtBibliothequeTests() {
   _historiqueEnEchec();
   _retraitRefuseResteVisible();
   _watchlistNonChargee();
+  _suggestionsWatchlistSignalees();
   _profilWatchlistEtBibliothequePagination();
 }

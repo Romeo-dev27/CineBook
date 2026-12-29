@@ -30,17 +30,36 @@ Le **pourcentage affiché ne change pas** (affinité × Découverte). Seul le ch
 |---|---|
 | Tous non-anime | un anime a un handicap de 5 %, n'a pas le bonus Découverte, et ne dépasse pas 1 place sur 5 |
 | Tous anime | les autres animes ont un avantage de 5 %, sans quota |
-| Mélange, ou titre incertain | classement d'origine |
+| Mélange, ou titre incertain (sélection à la main) | classement d'origine |
 
 La limite d'un sur cinq est **souple** : s'il ne reste aucun autre titre (filtre très étroit), la
 liste est complétée avec des animes plutôt que de rester incomplète.
+
+## Liste « À regarder » (Suggestions Watchlist)
+
+L'écran envoie `from_watchlist: true` à `POST /api/recommend`. La part d'anime suit alors la
+**composition** de la liste (tous les titres enregistrés), pour 8 suggestions :
+
+| Liste | Animes proposés |
+|---|---|
+| Aucun anime | au plus 1, avec le handicap des titres non-anime |
+| Anime minoritaire (3 + 1) | au plus 1, jamais forcé |
+| Équilibrée (2 + 2) | 4 |
+| Anime majoritaire (1 + 3) | 6 (à proportion de la liste) |
+| Que des animes | règle « tous anime » ci-dessus, sans quota |
+
+Dans un mélange, il n'y a ni handicap ni bonus : chaque côté a ses places, et les meilleurs titres
+les prennent. Tous les titres de la liste, l'anime minoritaire compris, comptent toujours dans le
+profil moyen (genres, ambiances, style, époque, rythme). Les titres incertains ne comptent pas dans
+la composition. Si un filtre ne laisse pas assez de titres d'un côté, l'autre complète la liste.
 
 À score égal, la plus forte affinité passe d'abord (utile quand beaucoup de titres atteignent 100 %).
 
 ## Limites connues
 
-- Une sélection ou une liste « À regarder » qui mélange anime et non-anime suit le classement
-  d'origine : avec une Découverte élevée, les animes peuvent y être nombreux.
+- Une sélection faite à la main qui mélange anime et non-anime suit le classement d'origine : avec
+  une Découverte élevée, les animes peuvent y être nombreux.
+- La liste « À regarder » comprend aussi les titres « Déjà vus » et « Favoris », comme avant.
 - Avec une Découverte élevée, le moteur favorise les titres peu connus : la proximité avec le titre
   choisi diminue, comme avant cette fonction.
 - D'autres coproductions japonaises déclarées en anglais par TMDb pourraient apparaître : il faut
