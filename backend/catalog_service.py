@@ -129,6 +129,7 @@ def import_movie_from_tmdb(
         vote_average=float(data.get("vote_average") or 0.0),
         vote_count=int(data.get("vote_count") or 0),
         popularity=float(data.get("popularity") or 0.0),
+        original_language=data.get("original_language"),  # distingue l'anime du reste de l'animation
         pacing=pacing if pacing is not None else inferred_pacing,
         genres=_resolve_genres(db, [g["name"] for g in data.get("genres", []) if g.get("name")]),
         atmosphere_tags=_resolve_tags(db, atmosphere_tags or inferred_tags),

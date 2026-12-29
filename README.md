@@ -226,6 +226,7 @@ Ces nombres évoluent avec le code : recomptez avec `python -m pytest --collect-
 - **Films et séries :** filtre Tout / Films / Séries dans la bibliothèque, fiches de séries (saisons, épisodes, statut), favoris, historique et recommandations communs aux deux types. Voir [docs/SERIES_TV.md](./docs/SERIES_TV.md).
 - **Espace personnel :** bibliothèque « À regarder / Vu », profil cinématographique « Mon cinéma » (statistiques personnelles) et, pour les administrateurs, un onglet « Statistiques » du tableau de bord.
 - **Sélection multiple (Multi-seed Vibe Builder) :** Combine plusieurs films pour moyenner et mixer leurs ambiances esthétiques.
+- **Recommandations adaptées au titre choisi :** un titre non-anime propose au plus un anime sur cinq, un anime en propose davantage. Voir [docs/RECOMMANDATIONS_ANIME.md](./docs/RECOMMANDATIONS_ANIME.md).
 - **Extraction de palettes visuelles :** Analyse des couleurs dominantes pour identifier des œuvres aux harmonies similaires.
 - **Documentation API interactive :** Accessible en local via Swagger UI (`/docs`), désactivée en production.
 
