@@ -7,7 +7,7 @@ name = "cinebook"
 version = "1.0.0"
 description = "CineBook — API de recommandation de films (FastAPI + SQLAlchemy + numpy)"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.149.0",
     "uvicorn>=0.54.0",
@@ -18,5 +18,5 @@ dependencies = [
     "python-dotenv>=1.2.2",
     "numpy>=1.26.4,<2.0; python_version < '3.13'",
     "numpy>=2.0; python_version >= '3.13'",
-    "pillow>=12.3.0",
+    "pillow>=13.0.0",
 ]
