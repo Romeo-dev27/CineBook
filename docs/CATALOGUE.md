@@ -1,8 +1,19 @@
 # Catalogue and TMDB integration
 
+## Two catalogues
+
+| | Fresh clone | Production (29 December 2026) |
+| --- | --- | --- |
+| Films | 1,000 | 1,003 |
+| Series | 0 | 996 |
+| Total | 1,000 | 1,999 |
+| Database | local SQLite | PostgreSQL on Neon |
+
+The current production figure is public: `GET /api/movies/count`.
+
 ## Starter catalogue
 
-The repository ships 1,000 films with their features (`data_pipeline/data/`), so a fresh installation works without any key. An empty database is filled at startup; an existing one is never overwritten. The production database is larger because films and series were added later with the admin tools.
+The repository ships 1,000 films with their features (`data_pipeline/data/`), so a fresh installation works without any key. An empty database is filled at startup; an existing one is never overwritten. The production database is larger because films and series were imported later; those rows are not in the repository.
 
 ```bash
 python -m backend.seed_db                     # add missing films only
@@ -21,6 +32,8 @@ flowchart LR
 ```
 
 `enrich_tags` can use Gemini and falls back to deterministic rules. `catalog_builder` selects a balanced catalogue using quotas (see [CATALOGUE_PHASE2.md](CATALOGUE_PHASE2.md)).
+
+Running it again is optional: its outputs are already in the repository. It needs `TMDB_API_KEY`, network access and extra dependencies:
 
 ```bash
 pip install -r data_pipeline/requirements.txt

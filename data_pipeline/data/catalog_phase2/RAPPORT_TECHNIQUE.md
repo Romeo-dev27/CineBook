@@ -132,7 +132,7 @@ Offres brutes (cache `cache/providers_raw.json`, non versionné) par type, avant
 ## 8. Valider, relancer ou reprendre
 
 ```powershell
-cd C:\Projets_ESST\CineBook
+# Depuis la racine du dépôt
 .venv\Scripts\python.exe -m data_pipeline.catalog_builder select             # hors ligne, ~2 s
 .venv\Scripts\python.exe -m data_pipeline.catalog_builder validate           # hors ligne
 .venv\Scripts\python.exe -m pytest data_pipeline/tests -q

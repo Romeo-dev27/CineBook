@@ -68,7 +68,7 @@ flowchart LR
   U -- posters --> I[TMDB image CDN]
 ```
 
-Each title is described by five feature groups (genres, atmosphere, visual palette, era, pacing). The API compares them with a weighted similarity. Details in [docs/RECOMMENDATION.md](docs/RECOMMENDATION.md).
+Each title is described by five feature groups (genres, atmosphere, visual palette, era, pacing). The API compares them with a weighted similarity: explicit, explainable rules rather than a trained model. Details in [docs/RECOMMENDATION.md](docs/RECOMMENDATION.md).
 
 ## Run it locally
 
@@ -88,7 +88,7 @@ pip install -r backend/requirements.txt
 uvicorn backend.main:app --reload --port 8000
 ```
 
-On first start, a local SQLite database is created and filled with the 1,000 films shipped in the repository. Interactive API docs: <http://127.0.0.1:8000/docs>. A Conda environment file is also provided (`backend/environment.yaml`).
+On first start, a local SQLite database is created and filled with the 1,000 films shipped in the repository. The live application has a larger catalogue (1,999 titles: 1,003 films and 996 series on 29 December 2026), because titles were added later with the admin tools; a fresh clone therefore contains no series. Interactive API docs: <http://127.0.0.1:8000/docs>. A Conda environment file is also provided (`backend/environment.yaml`).
 
 **Frontend** (second terminal):
 

@@ -9,8 +9,8 @@ This is a content-based engine with explicit rules. It does not learn from other
 | Group | Content | Similarity | Default weight |
 | --- | --- | --- | --- |
 | Atmosphere | 20 mood tags | cosine | 1.5 |
-| Visual | 10 colour measures of the artwork | cosine | 1.2 |
-| Genre | genre vector | cosine | 1.0 |
+| Visual | 10 colour measures of TMDB backdrop images | cosine | 1.2 |
+| Genre | 19 genres | cosine | 1.0 |
 | Pacing | 0 (slow) to 1 (fast) | 1 − difference | 0.8 |
 | Era | release year, scaled | 1 − difference | 0.5 |
 
@@ -29,11 +29,13 @@ Titles with few votes get a bonus and heavily voted ones a small penalty. At 0, 
 
 ## Anime balancing
 
-So that choosing a non-anime animated film does not fill the list with anime (and the reverse):
+So that choosing a non-anime title does not fill the list with anime:
 
-- all reference titles non-anime: at most one anime in five results (softened if there are not enough other candidates), and anime gets no discovery bonus;
-- all reference titles anime: anime candidates get a small ranking bonus;
+- all reference titles non-anime: at most one anime in five results (softened if there are not enough other candidates), and anime gets no discovery bonus and a 5% ranking penalty;
+- all reference titles anime: anime candidates get a 5% ranking bonus;
 - mixed or uncertain: neutral ranking.
+
+These adjustments change the order only; the displayed percentage is still the score above.
 
 Suggestions built from the watchlist follow the anime share of that list. Full rules (French): [RECOMMANDATIONS_ANIME.md](RECOMMANDATIONS_ANIME.md).
 
@@ -44,5 +46,5 @@ Reference titles and explicitly excluded ones are never returned. Results can be
 ## Known limits
 
 - Mood tags are mostly produced by rules from genres, keywords and synopses; only a small part comes from a language model. They are approximations.
-- The visual features describe colours of the artwork, not the cinematography of the whole film.
+- The visual features describe the colours of promotional images, not the cinematography of the whole film.
 - There is no offline evaluation of recommendation quality against user ratings.
