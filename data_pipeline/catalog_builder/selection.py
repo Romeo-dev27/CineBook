@@ -15,7 +15,7 @@ Principe (glouton, déterministe) :
 
 import math
 from collections import Counter
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import settings as S
 from .rules import (bayesian_score, country_bucket, decade_label, exclusion_reason,
@@ -150,6 +150,54 @@ def _repair_minimums(selected: List[Dict[str, Any]], pool: List[Dict[str, Any]],
     return swaps
 
 
+def _build_pool(enriched: Dict[str, Dict[str, Any]], locked: set, seen_titles: Dict[Tuple[str, int], int],
+                exclude: Callable[[Dict[str, Any], str], None]) -> List[Dict[str, Any]]:
+    """Candidats : filtres de qualité + doublons (les meilleurs d'abord, donc on garde le meilleur exemplaire)."""
+    pool: List[Dict[str, Any]] = []
+    pool_titles: set = set()
+    candidates = sorted((m for k, m in enriched.items() if int(k) not in locked),
+                        key=lambda m: (-bayesian_score(m), m["id"]))
+    for movie in candidates:
+        if movie.get("not_found"):
+            exclude(movie, "introuvable sur TMDb (erreur 404)")
+            continue
+        reason = exclusion_reason(movie)
+        key = (normalize_title(movie.get("title") or ""), year_of(movie.get("release_date")) or 0)
+        if reason is None and key in seen_titles:
+            reason = f"doublon (même titre et année que le film {seen_titles[key]})"
+        if reason is None and key in pool_titles:
+            reason = "doublon (même titre et année qu'un autre candidat)"
+        if reason:
+            exclude(movie, reason)
+        else:
+            pool.append(movie)
+            pool_titles.add(key)
+    return pool
+
+
+def _greedy_fill(pool: List[Dict[str, Any]], pool_cells: Dict[int, Dict[str, str]],
+                 selected: List[Dict[str, Any]], counts: Dict[str, Counter],
+                 bounds: Dict[str, Dict[str, Tuple[int, int]]], collections: Counter, target: int,
+                 take: Callable[[Dict[str, Any], bool], None]) -> None:
+    """Sélection gloutonne : ajoute le film de plus haute priorité jusqu'à atteindre l'objectif."""
+    while len(selected) < target and pool:
+        best, best_priority = None, -1.0
+        for movie in pool:
+            cells = pool_cells[movie["id"]]
+            if _blocking_cell(cells, counts, bounds):
+                continue
+            cid = movie.get("collection_id")
+            if cid and collections[cid] >= S.MAX_PER_COLLECTION:
+                continue
+            priority = bayesian_score(movie) * (1 + _need(cells, counts, bounds))
+            if priority > best_priority:
+                best, best_priority = movie, priority
+        if best is None:
+            break
+        pool.remove(best)
+        take(best, False)
+
+
 def select_catalog(enriched: Dict[str, Dict[str, Any]], locked_ids: List[int],
                    target: int = S.TARGET_SIZE) -> Dict[str, Any]:
     """
@@ -187,45 +235,9 @@ def select_catalog(enriched: Dict[str, Dict[str, Any]], locked_ids: List[int],
         elif movie:
             exclude(movie, "film ACTUEL introuvable sur TMDb (404) : à vérifier à la main")
 
-    # Candidats : filtres de qualité + doublons (les meilleurs d'abord, donc on garde le meilleur exemplaire).
-    pool: List[Dict[str, Any]] = []
-    pool_titles: set = set()
-    candidates = sorted((m for k, m in enriched.items() if int(k) not in locked),
-                        key=lambda m: (-bayesian_score(m), m["id"]))
-    for movie in candidates:
-        if movie.get("not_found"):
-            exclude(movie, "introuvable sur TMDb (erreur 404)")
-            continue
-        reason = exclusion_reason(movie)
-        key = (normalize_title(movie.get("title") or ""), year_of(movie.get("release_date")) or 0)
-        if reason is None and key in seen_titles:
-            reason = f"doublon (même titre et année que le film {seen_titles[key]})"
-        if reason is None and key in pool_titles:
-            reason = "doublon (même titre et année qu'un autre candidat)"
-        if reason:
-            exclude(movie, reason)
-        else:
-            pool.append(movie)
-            pool_titles.add(key)
-
-    # Sélection gloutonne.
+    pool = _build_pool(enriched, locked, seen_titles, exclude)
     pool_cells = {m["id"]: cells_of(m) for m in pool}
-    while len(selected) < target and pool:
-        best, best_priority = None, -1.0
-        for movie in pool:
-            cells = pool_cells[movie["id"]]
-            if _blocking_cell(cells, counts, bounds):
-                continue
-            cid = movie.get("collection_id")
-            if cid and collections[cid] >= S.MAX_PER_COLLECTION:
-                continue
-            priority = bayesian_score(movie) * (1 + _need(cells, counts, bounds))
-            if priority > best_priority:
-                best, best_priority = movie, priority
-        if best is None:
-            break
-        pool.remove(best)
-        take(best, existing=False)
+    _greedy_fill(pool, pool_cells, selected, counts, bounds, collections, target, take)
 
     swaps = _repair_minimums(selected, pool, pool_cells, counts, bounds, collections)
 

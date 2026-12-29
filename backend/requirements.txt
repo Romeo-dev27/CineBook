@@ -15,7 +15,7 @@ httpx==0.28.1             # Client HTTP pour TestClient et tests d'intégration 
 
 # ── Jalon 5 (Auth & Watchlists) ────────────────────────────────────────────────
 pyjwt==2.15.1             # Création et validation des JSON Web Tokens (compatible Supabase)
-python-dotenv==1.0.1      # Import direct de database.py, sans dépendre de la transivité de uvicorn[standard]
+python-dotenv==1.2.2      # Import direct de database.py, sans dépendre de la transivité de uvicorn[standard]
 
 # ── Recommender System ────────────────────────────────────────────────────────
 # numpy 1.x sur Python <= 3.12 (roues précompilées), numpy 2.x sur Python >= 3.13.

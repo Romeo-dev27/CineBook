@@ -170,6 +170,14 @@ def cmd_validate() -> bool:
     return not outcome["errors"]
 
 
+def _refresh_selected_providers(client: TmdbClient) -> None:
+    """Rafraîchit les plateformes des films de selection.json (qui doit exister)."""
+    selected = read_json(SELECTION_FILE)
+    if not selected:
+        raise SystemExit("selection.json absent : lance d'abord « select ».")
+    refresh_providers(client, [m["id"] for m in selected])
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="catalog_builder", description=__doc__.split("\n")[1])
     parser.add_argument("command", choices=["audit-current", "collect", "enrich", "refresh-providers",
@@ -196,10 +204,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 if command in ("enrich", "all"):
                     cmd_enrich(client)
                 if command == "refresh-providers":
-                    selected = read_json(SELECTION_FILE)
-                    if not selected:
-                        raise SystemExit("selection.json absent : lance d'abord « select ».")
-                    refresh_providers(client, [m["id"] for m in selected])
+                    _refresh_selected_providers(client)
                 outcome = "terminé"
             except TmdbError as exc:
                 outcome = f"erreur : {exc}"
