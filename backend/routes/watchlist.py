@@ -5,7 +5,7 @@ watchlist.py — Routes REST pour la gestion des favoris et listes de films à v
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from database import get_db
 from models import User, Movie, WatchlistItem
@@ -15,6 +15,7 @@ from schemas import (
     WatchlistItemOut,
 )
 from auth import get_current_user
+from movie_utils import BRIEF_LOAD
 from watch_providers_service import DEFAULT_COUNTRY
 from .serializers import movie_to_brief, watch_country
 
@@ -63,6 +64,7 @@ def get_user_watchlist(
 ):
     items = (
         db.query(WatchlistItem)
+        .options(joinedload(WatchlistItem.movie).options(*BRIEF_LOAD))
         .filter(WatchlistItem.user_id == current_user.id)
         .order_by(WatchlistItem.created_at.desc())
         .all()

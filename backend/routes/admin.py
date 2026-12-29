@@ -10,7 +10,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload, selectinload
 
 from admin_statistics import compute_admin_statistics
 from auth import count_other_active_admins, require_admin
@@ -305,19 +305,32 @@ def admin_list_movies(
     skip: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    base_query = db.query(Movie)
+    # 1. Identifiants de la page seulement. La recherche reste faite en Python (mêmes règles de
+    #    minuscules et d'accents sur SQLite et PostgreSQL), mais sur trois colonnes légères.
+    light = db.query(Movie.id, Movie.title, Movie.original_title).order_by(Movie.title.asc(), Movie.id.asc())
     if media_type in (MEDIA_MOVIE, MEDIA_TV):
-        base_query = base_query.filter(Movie.media_type == media_type)
-    movies = base_query.order_by(Movie.title.asc(), Movie.id.asc()).all()
+        light = light.filter(Movie.media_type == media_type)
     if query and query.strip():
         needle = query.strip().lower()
-        movies = [
-            m
-            for m in movies
-            if needle in (m.title or "").lower()
-            or needle in (m.original_title or "").lower()
+        matching = [
+            row.id
+            for row in light.all()
+            if needle in (row.title or "").lower()
+            or needle in (row.original_title or "").lower()
         ]
-    return [_to_movie_detail_out(m) for m in movies[skip : skip + limit]]
+        page_ids = matching[skip : skip + limit]
+    else:
+        page_ids = [row.id for row in light.offset(skip).limit(limit).all()]
+
+    # 2. Fiches complètes de ces titres uniquement (au plus `limit`), remises dans l'ordre de la page.
+    movies = (
+        db.query(Movie)
+        .options(selectinload(Movie.genres), selectinload(Movie.atmosphere_tags), lazyload(Movie.feature_vector))
+        .filter(Movie.id.in_(page_ids))
+        .all()
+    )
+    by_id = {movie.id: movie for movie in movies}
+    return [_to_movie_detail_out(by_id[movie_id]) for movie_id in page_ids if movie_id in by_id]
 
 
 @router.get("/tmdb/search", response_model=List[TmdbSearchResultOut], summary="Rechercher des films ou des séries sur TMDb")

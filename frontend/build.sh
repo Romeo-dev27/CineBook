@@ -42,6 +42,9 @@ flutter pub get
 echo "🔧 Compilation Flutter Web..."
 # Les ressources CanvasKit sont embarquées dans le build pour ne pas dépendre
 # d'un CDN externe bloqué par la Content-Security-Policy de Vercel.
-flutter build web --release --no-web-resources-cdn --no-tree-shake-icons --pwa-strategy=none --dart-define=API_URL="$API_URL"
+# Les polices d'icônes sont réduites aux icônes utilisées (comportement par défaut de Flutter) :
+# environ 680 Ko compressés en moins au premier chargement. Une icône choisie dynamiquement
+# (IconData non constant) ferait échouer le build, elle ne disparaîtrait jamais en silence.
+flutter build web --release --no-web-resources-cdn --pwa-strategy=none --dart-define=API_URL="$API_URL"
 
 echo "🎉 Compilation terminée dans build/web !"

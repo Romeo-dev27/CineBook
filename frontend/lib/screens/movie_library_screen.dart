@@ -103,8 +103,11 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
   }
 
   Future<void> _loadFilters() async {
-    final genres = await widget.apiService.getGenres();
-    final tags = await widget.apiService.getTags();
+    // Deux requêtes indépendantes : lancées ensemble, on n'attend que la plus lente.
+    final [genres, tags] = await Future.wait([
+      widget.apiService.getGenres(),
+      widget.apiService.getTags(),
+    ]);
     if (mounted) {
       setState(() {
         _genres = genres;
@@ -132,14 +135,17 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
     });
 
     try {
-      final count = await widget.apiService.getMovieCount(
-        query: query,
-        genre: genre,
-        tag: tag,
-        provider: provider,
-        mediaType: _mediaType,
-      );
-      final movies = await widget.apiService.getMovies(
+      // « Voir plus » garde les mêmes filtres : le total affiché ne change pas, on ne le redemande pas.
+      final countRequest = reset || _count == null
+          ? widget.apiService.getMovieCount(
+              query: query,
+              genre: genre,
+              tag: tag,
+              provider: provider,
+              mediaType: _mediaType,
+            )
+          : Future.value(_count!);
+      final moviesRequest = widget.apiService.getMovies(
         query: query,
         genre: genre,
         tag: tag,
@@ -149,6 +155,10 @@ class _MovieLibraryScreenState extends State<MovieLibraryScreen> {
         limit: _pageSize,
         skip: reset ? 0 : _movies.length,
       );
+      // Total et films sont demandés en même temps au lieu de l'un après l'autre.
+      await Future.wait([countRequest, moviesRequest]);
+      final count = await countRequest;
+      final movies = await moviesRequest;
       if (!mounted || request != _request) return;
       setState(() {
         _count = count;

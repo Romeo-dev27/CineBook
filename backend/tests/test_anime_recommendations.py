@@ -21,7 +21,7 @@ try:
     from main import app
     from migrations import run_safe_migrations
     from models import TV_ID_OFFSET, AtmosphereTag, Genre, Movie, MovieColorPalette, MovieVector
-    from recommender_service import _animation_ids, _kind, recommender_service
+    from recommender_service import _reference_kind, recommender_service
     from taxonomy import ATMOSPHERE_TAGS
 except ImportError:
     from backend import anime_affinity as aa
@@ -30,7 +30,7 @@ except ImportError:
     from backend.main import app
     from backend.migrations import run_safe_migrations
     from backend.models import TV_ID_OFFSET, AtmosphereTag, Genre, Movie, MovieColorPalette, MovieVector
-    from backend.recommender_service import _animation_ids, _kind, recommender_service
+    from backend.recommender_service import _reference_kind, recommender_service
     from backend.taxonomy import ATMOSPHERE_TAGS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,8 +81,7 @@ def db(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def kinds(db):
-    animation = _animation_ids(db)
-    return {m.id: _kind(m, m.id, animation) for m in db.query(Movie).all()}
+    return {m.id: _reference_kind(m) for m in db.query(Movie).all()}
 
 
 def _series_id(title):

@@ -10,10 +10,10 @@ ne dépend pas du nombre de titres (agrégations SQL + jointures).
 from typing import Dict, List, Tuple
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from models import MEDIA_TV, Movie, ViewingHistoryItem, WatchlistItem
-from movie_utils import to_movie_brief_out
+from movie_utils import BRIEF_LOAD, to_movie_brief_out
 from schemas import (
     CinemaProfileOut,
     MediaBreakdownOut,
@@ -87,12 +87,14 @@ def build_cinema_profile(db: Session, user_id: int, country: str) -> CinemaProfi
     # Favoris : films et genres sont chargés par jointure (pas de requête par titre).
     favorites = (
         db.query(WatchlistItem)
+        .options(joinedload(WatchlistItem.movie).options(*BRIEF_LOAD))
         .filter(WatchlistItem.user_id == user_id, WatchlistItem.status == "favorite")
         .order_by(WatchlistItem.created_at.desc(), WatchlistItem.id.desc())
         .all()
     )
     recent = (
         db.query(ViewingHistoryItem)
+        .options(joinedload(ViewingHistoryItem.movie).options(*BRIEF_LOAD))
         .filter(ViewingHistoryItem.user_id == user_id)
         .order_by(ViewingHistoryItem.viewed_at.desc())
         .limit(CINEMA_PROFILE_RECENT)

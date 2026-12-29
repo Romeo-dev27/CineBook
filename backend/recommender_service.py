@@ -11,7 +11,9 @@ film par film. Ce calcul rapide sert à présélectionner les meilleurs candidat
 définitifs sont ensuite recalculés avec les fonctions d'origine de scoring.py, car numpy peut
 différer d'un millionième de milliardième sur une somme, ce qui suffirait à changer un « 75 % »
 affiché en « 74 % ». Résultat : strictement les mêmes scores et textes qu'avant
-(voir tests/test_api_performance.py). Seuls les films renvoyés (top_n) sont chargés en entier.
+(voir tests/test_api_performance.py). Seuls les films renvoyés (top_n) sont chargés.
+
+Les vecteurs du catalogue sont gardés en mémoire entre deux appels (voir candidate_index.py).
 
 Le CLASSEMENT tient aussi compte des titres choisis, anime ou non (voir anime_affinity.py).
 """
@@ -19,12 +21,13 @@ Le CLASSEMENT tient aussi compte des titres choisis, anime ou non (voir anime_af
 from typing import Any, Dict, List, Optional
 
 import numpy as np
-from sqlalchemy import select
 from sqlalchemy.orm import Query, Session
 
 import anime_affinity
 import scoring
-from models import MEDIA_TYPES, Genre, Movie, MovieVector, movie_genres
+from candidate_index import CandidateIndex, candidate_cache
+from models import MEDIA_TYPES, Movie
+from movie_utils import BRIEF_LOAD
 from scoring import InvalidRecommendationWeightsError
 from watch_providers_service import DEFAULT_COUNTRY, watch_providers_service
 
@@ -82,50 +85,25 @@ def _cosine_to_reference(matrix: np.ndarray, reference: np.ndarray) -> np.ndarra
     return sims
 
 
-def _load_candidate_rows(
-    db: Session, excluded: set, provider_ids: Optional[set], media_type: Optional[str] = None
-) -> list:
-    """Vecteurs de tous les films candidats, en une requête légère (pas d'objets Movie complets)."""
-    statement = (
-        select(
-            MovieVector.movie_id,
-            MovieVector.genre_vec,
-            MovieVector.atmosphere_vec,
-            MovieVector.visual_vec,
-            MovieVector.era_scalar,
-            MovieVector.pacing_scalar,
-            Movie.vote_count,
-            Movie.media_type,
-            Movie.tmdb_id,
-            Movie.original_language,
-            Movie.original_title,
-        )
-        .join(Movie, Movie.id == MovieVector.movie_id)
-        .where(~MovieVector.movie_id.in_(excluded))
-        .order_by(MovieVector.movie_id)  # ordre stable : départage les égalités de score
-    )
-    if media_type in MEDIA_TYPES:
-        statement = statement.where(Movie.media_type == media_type)
-    rows = db.execute(statement).all()
-    if provider_ids is not None:
-        rows = [row for row in rows if row.movie_id in provider_ids]
-    return rows
+def _select_candidates(
+    index: CandidateIndex, excluded: set, provider_ids: Optional[set], media_type: Optional[str]
+) -> List[int]:
+    """Positions, dans l'index, des titres qui peuvent être recommandés (par identifiant croissant)."""
+    wanted_type = media_type if media_type in MEDIA_TYPES else None
+    return [
+        position
+        for position, movie_id in enumerate(index.ids)
+        if movie_id not in excluded
+        and (provider_ids is None or movie_id in provider_ids)
+        and (wanted_type is None or index.media_types[position] == wanted_type)
+    ]
 
 
-def _animation_ids(db: Session) -> set:
-    """Identifiants des titres qui portent le genre Animation."""
-    statement = (
-        select(movie_genres.c.movie_id)
-        .join(Genre, Genre.id == movie_genres.c.genre_id)
-        .where(Genre.name == anime_affinity.ANIMATION_GENRE)
-    )
-    return set(db.execute(statement).scalars())
-
-
-def _kind(title: Any, title_id: int, animation_ids: set) -> str:
-    """Catégorie (anime, autre, incertain) d'un film complet ou d'une ligne candidate."""
+def _reference_kind(movie: Movie) -> str:
+    """Catégorie (anime, autre, incertain) d'un titre choisi par l'utilisateur."""
+    is_animation = any(genre.name == anime_affinity.ANIMATION_GENRE for genre in movie.genres)
     return anime_affinity.classify(
-        title_id in animation_ids, title.media_type, title.tmdb_id or title_id, title.original_language, title.original_title
+        is_animation, movie.media_type, movie.tmdb_id or movie.id, movie.original_language, movie.original_title
     )
 
 
@@ -207,18 +185,20 @@ class DatabaseRecommenderService:
         if provider and provider.strip().lower() not in _NO_PROVIDER_FILTER:
             provider_ids = watch_providers_service.movie_ids_for_provider(provider, country)
 
-        rows = _load_candidate_rows(db, excluded, provider_ids, media_type)
-        if not rows:
+        index = candidate_cache.get(db)
+        candidates = _select_candidates(index, excluded, provider_ids, media_type)
+        if not candidates:
             return []
 
         # Un tableau (films x dimensions) par type de vecteur, comparé d'un coup au profil moyen.
         sims = {
-            "genre": _cosine_to_reference(np.array([r.genre_vec for r in rows], dtype=float), np.array(centroid["genre"])),
-            "atmosphere": _cosine_to_reference(np.array([r.atmosphere_vec for r in rows], dtype=float), np.array(centroid["atmosphere"])),
-            "visual": _cosine_to_reference(np.array([r.visual_vec for r in rows], dtype=float), np.array(centroid["visual"])),
-            "era": np.maximum(0.0, 1.0 - np.abs(centroid["era"] - np.array([r.era_scalar for r in rows], dtype=float))),
-            "pacing": np.maximum(0.0, 1.0 - np.abs(centroid["pacing"] - np.array([r.pacing_scalar for r in rows], dtype=float))),
+            part: _cosine_to_reference(index.vectors[part][candidates], np.array(centroid[part]))
+            for part in ("genre", "atmosphere", "visual")
         }
+        sims.update({
+            part: np.maximum(0.0, 1.0 - np.abs(centroid[part] - index.vectors[part][candidates]))
+            for part in ("era", "pacing")
+        })
 
         # Moyenne pondérée : mêmes termes, dans le même ordre que scoring.weighted_similarity.
         base = 0
@@ -226,14 +206,13 @@ class DatabaseRecommenderService:
             base = base + merged[part] * sims[part]
         base = base / total
 
-        factors = [scoring.discovery_factor(r.vote_count, discovery_slider) for r in rows]
+        factors = [scoring.discovery_factor(index.vote_counts[c], discovery_slider) for c in candidates]
 
         # Les titres choisis sont-ils des animes ? Le classement des candidats en dépend.
-        animation_ids = _animation_ids(db)
         mode, places = anime_affinity.recommendation_plan(
-            [_kind(m, m.id, animation_ids) for m in references], top_n, from_watchlist
+            [_reference_kind(movie) for movie in references], top_n, from_watchlist
         )
-        kinds = [_kind(r, r.movie_id, animation_ids) for r in rows]
+        kinds = [index.kinds[c] for c in candidates]
         # « limité » : anime (ou doute) quand la part d'anime de la liste finale est encadrée.
         limited = [places is not None and kind != anime_affinity.OTHER for kind in kinds]
         approx = [anime_affinity.ranking_score(b, f, k, mode) for b, f, k in zip(base.tolist(), factors, kinds)]
@@ -252,10 +231,7 @@ class DatabaseRecommenderService:
         # seulement : les scores et explications rendus sont ceux de l'ancienne boucle.
         exact = {}
         for i in shortlist:
-            row = rows[i]
-            profile = {"genre": row.genre_vec, "atmosphere": row.atmosphere_vec, "visual": row.visual_vec,
-                       "era": row.era_scalar, "pacing": row.pacing_scalar}
-            sims = scoring.similarities(centroid, profile)
+            sims = scoring.similarities(centroid, index.profile(candidates[i]))
             exact_base = scoring.weighted_similarity(sims, merged, total)
             exact[i] = (sims, exact_base)
 
@@ -270,12 +246,25 @@ class DatabaseRecommenderService:
         # Affichage par pourcentage décroissant : le score affiché reste l'affinité × Découverte.
         chosen.sort(key=lambda i: round(min(1.0, exact[i][1] * factors[i]), 4), reverse=True)
 
-        loaded = {m.id: m for m in db.query(Movie).filter(Movie.id.in_([rows[i].movie_id for i in chosen])).all()}
+        chosen_ids = [index.ids[candidates[i]] for i in chosen]
+        loaded = {
+            movie.id: movie
+            for movie in db.query(Movie).options(*BRIEF_LOAD).filter(Movie.id.in_(chosen_ids)).all()
+        }
+        if len(loaded) < len(chosen_ids):
+            # Un titre vient d'être supprimé par un autre processus : on relit le catalogue et on
+            # recommence, sans ce titre. Chaque reprise en écarte au moins un : la boucle se termine.
+            candidate_cache.invalidate()
+            return self.recommend(
+                db, reference_ids=targets, top_n=top_n, weights=weights, discovery_slider=discovery_slider,
+                provider=provider, exclude_ids=list(excluded | (set(chosen_ids) - set(loaded))),
+                media_type=media_type, country=country, from_watchlist=from_watchlist,
+            )
 
         results = []
-        for i in chosen:
+        for i, movie_id in zip(chosen, chosen_ids):
             sims, exact_base = exact[i]
-            candidate = loaded[rows[i].movie_id]
+            candidate = loaded[movie_id]
             tags = [t.name for t in candidate.atmosphere_tags]
             explanation = _explain(scoring.labelled_scores(sims), references, tags)
             if factors[i] > 1.05 and discovery_slider > 0.2:

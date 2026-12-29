@@ -4,6 +4,7 @@ movie_utils.py — Utilitaires partagés pour la sérialisation et la vectorisat
 
 from typing import Dict, List, Optional
 import numpy as np
+from sqlalchemy.orm import lazyload, load_only
 
 from models import Movie
 from schemas import MovieBriefOut, WatchProviderOut
@@ -20,6 +21,20 @@ MOOD_TO_ATMOSPHERES: Dict[str, List[str]] = {
     "onirique": ["dreamlike", "surreal", "poetic"],
     "intime": ["intimate", "tender", "raw"],
 }
+
+
+# Options de chargement pour les listes (cartes de films) : seules les colonnes lues par
+# to_movie_brief_out sortent de la base. Sans elles, chaque film arrive avec son synopsis, sa palette
+# et ses vecteurs, répétés une fois par couple genre × ambiance. Un champ oublié ici resterait
+# correct : SQLAlchemy irait le chercher à la demande (requête en plus, jamais de donnée fausse).
+BRIEF_LOAD = (
+    load_only(
+        Movie.id, Movie.media_type, Movie.tmdb_id, Movie.title, Movie.year, Movie.poster_path,
+        Movie.backdrop_path, Movie.vote_average, Movie.vote_count, Movie.pacing,
+    ),
+    lazyload(Movie.feature_vector),
+    lazyload(Movie.color_palette),
+)
 
 
 def l2_normalize(vec: np.ndarray) -> List[float]:
