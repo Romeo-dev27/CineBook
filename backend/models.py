@@ -113,8 +113,10 @@ class Movie(Base):
     popularity = Column(Float, default=0.0, index=True)
     pacing = Column(Float, default=0.5)  # 0.0 (lent) à 1.0 (rapide)
 
-    # Champs propres aux séries (NULL pour les films)
+    # Séries, et films importés depuis TMDb (NULL pour les films plus anciens : voir anime_affinity.py)
     original_language = Column(String(10), nullable=True)
+
+    # Champs propres aux séries (NULL pour les films)
     first_air_date = Column(String(10), nullable=True)  # « AAAA-MM-JJ »
     number_of_seasons = Column(Integer, nullable=True)
     number_of_episodes = Column(Integer, nullable=True)

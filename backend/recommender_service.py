@@ -10,8 +10,10 @@ en une seule opération numpy (un tableau par type de vecteur), au lieu d'une bo
 film par film. Ce calcul rapide sert à présélectionner les meilleurs candidats ; leurs scores
 définitifs sont ensuite recalculés avec les fonctions d'origine de scoring.py, car numpy peut
 différer d'un millionième de milliardième sur une somme, ce qui suffirait à changer un « 75 % »
-affiché en « 74 % ». Résultat : strictement les mêmes scores, textes et classement qu'avant
+affiché en « 74 % ». Résultat : strictement les mêmes scores et textes qu'avant
 (voir tests/test_api_performance.py). Seuls les films renvoyés (top_n) sont chargés en entier.
+
+Le CLASSEMENT tient aussi compte du titre choisi, anime ou non (voir anime_affinity.py).
 """
 
 from typing import Any, Dict, List, Optional
@@ -20,8 +22,9 @@ import numpy as np
 from sqlalchemy import select
 from sqlalchemy.orm import Query, Session
 
+import anime_affinity
 import scoring
-from models import MEDIA_TYPES, Movie, MovieVector
+from models import MEDIA_TYPES, Genre, Movie, MovieVector, movie_genres
 from scoring import InvalidRecommendationWeightsError
 from watch_providers_service import DEFAULT_COUNTRY, watch_providers_service
 
@@ -92,6 +95,10 @@ def _load_candidate_rows(
             MovieVector.era_scalar,
             MovieVector.pacing_scalar,
             Movie.vote_count,
+            Movie.media_type,
+            Movie.tmdb_id,
+            Movie.original_language,
+            Movie.original_title,
         )
         .join(Movie, Movie.id == MovieVector.movie_id)
         .where(~MovieVector.movie_id.in_(excluded))
@@ -103,6 +110,23 @@ def _load_candidate_rows(
     if provider_ids is not None:
         rows = [row for row in rows if row.movie_id in provider_ids]
     return rows
+
+
+def _animation_ids(db: Session) -> set:
+    """Identifiants des titres qui portent le genre Animation."""
+    statement = (
+        select(movie_genres.c.movie_id)
+        .join(Genre, Genre.id == movie_genres.c.genre_id)
+        .where(Genre.name == anime_affinity.ANIMATION_GENRE)
+    )
+    return set(db.execute(statement).scalars())
+
+
+def _kind(title: Any, title_id: int, animation_ids: set) -> str:
+    """Catégorie (anime, autre, incertain) d'un film complet ou d'une ligne candidate."""
+    return anime_affinity.classify(
+        title_id in animation_ids, title.media_type, title.tmdb_id or title_id, title.original_language, title.original_title
+    )
 
 
 def _explain(sub_scores, references: List[Movie], candidate_tags: List[str]) -> str:
@@ -202,35 +226,49 @@ class DatabaseRecommenderService:
         base = base / total
 
         factors = [scoring.discovery_factor(r.vote_count, discovery_slider) for r in rows]
-        approx = [min(1.0, b * f) for b, f in zip(base.tolist(), factors)]
 
-        # Présélection : les films dont le score approché est proche de celui du top_n.
+        # Le titre choisi est-il un anime ? Le classement des candidats en dépend.
+        animation_ids = _animation_ids(db)
+        mode = anime_affinity.reference_mode(_kind(m, m.id, animation_ids) for m in references)
+        kinds = [_kind(r, r.movie_id, animation_ids) for r in rows]
+        limited = [anime_affinity.is_limited(kind, mode) for kind in kinds]
+        approx = [anime_affinity.ranking_score(b, f, k, mode) for b, f, k in zip(base.tolist(), factors, kinds)]
+
+        # Présélection : les films dont le score approché est proche de celui du top_n (compté sur
+        # les seuls titres non limités : eux peuvent toujours remplir la liste).
         # La marge (0,001) est des millions de fois plus grande que l'écart d'arrondi de numpy
         # (de l'ordre de 1e-16) : aucun film du vrai top_n ne peut être écarté.
-        ranked = sorted(approx, reverse=True)
+        ranked = sorted((value for value, is_limited in zip(approx, limited) if not is_limited), reverse=True)
         cutoff = ranked[top_n - 1] - 0.001 if 0 < top_n <= len(ranked) else None
         shortlist = [i for i, value in enumerate(approx) if cutoff is None or value >= cutoff]
 
         # Calcul final EXACT, avec les fonctions d'origine de scoring.py, sur la présélection
-        # seulement : les scores, explications et l'ordre rendus sont ceux de l'ancienne boucle.
-        scored = []
+        # seulement : les scores et explications rendus sont ceux de l'ancienne boucle.
+        exact = {}
         for i in shortlist:
             row = rows[i]
             profile = {"genre": row.genre_vec, "atmosphere": row.atmosphere_vec, "visual": row.visual_vec,
                        "era": row.era_scalar, "pacing": row.pacing_scalar}
             sims = scoring.similarities(centroid, profile)
             exact_base = scoring.weighted_similarity(sims, merged, total)
-            exact_score = round(min(1.0, exact_base * factors[i]), 4)
-            scored.append((exact_score, i, sims, exact_base))
+            exact[i] = (sims, exact_base)
 
-        # tri décroissant ; à égalité, l'ordre (id croissant) est conservé (tri stable)
-        scored.sort(key=lambda item: item[0], reverse=True)
-        scored = scored[:top_n]
+        # Choix des top_n titres, du mieux classé au moins bien classé. À égalité, la plus forte
+        # affinité passe d'abord : avec Découverte au maximum, beaucoup de titres plafonnent à
+        # 100 % et leur ordre dépendait seulement de leur identifiant en base.
+        def ranking_key(i: int) -> tuple:
+            exact_base = exact[i][1]
+            return round(anime_affinity.ranking_score(exact_base, factors[i], kinds[i], mode), 4), exact_base
 
-        loaded = {m.id: m for m in db.query(Movie).filter(Movie.id.in_([rows[i].movie_id for _, i, _, _ in scored])).all()}
+        chosen = anime_affinity.pick(sorted(shortlist, key=ranking_key, reverse=True), limited, top_n)
+        # Affichage par pourcentage décroissant : le score affiché reste l'affinité × Découverte.
+        chosen.sort(key=lambda i: round(min(1.0, exact[i][1] * factors[i]), 4), reverse=True)
+
+        loaded = {m.id: m for m in db.query(Movie).filter(Movie.id.in_([rows[i].movie_id for i in chosen])).all()}
 
         results = []
-        for _, i, sims, exact_base in scored:
+        for i in chosen:
+            sims, exact_base = exact[i]
             candidate = loaded[rows[i].movie_id]
             tags = [t.name for t in candidate.atmosphere_tags]
             explanation = _explain(scoring.labelled_scores(sims), references, tags)

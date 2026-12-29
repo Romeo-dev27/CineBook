@@ -16,6 +16,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 try:
+    import anime_affinity
     import scoring
     from database import SessionLocal
     from main import app
@@ -25,7 +26,7 @@ try:
     from search_utils import normalize_text
     from watch_providers_service import watch_providers_service
 except ImportError:  # exécution depuis la racine avec le préfixe de paquet
-    from backend import scoring
+    from backend import anime_affinity, scoring
     from backend.database import SessionLocal
     from backend.main import app
     from backend.migrations import run_safe_migrations
@@ -56,7 +57,7 @@ def _legacy_recommend(db, reference_ids, top_n=5, weights=None, discovery_slider
     excluded = set(targets) | set(exclude_ids or [])
     candidates = _movies_with_vectors(db).filter(~Movie.id.in_(excluded)).order_by(Movie.id).all()
 
-    results = []
+    scored = []
     for candidate in candidates:
         if not _matches_provider_legacy(candidate.id, provider):
             continue
@@ -70,9 +71,10 @@ def _legacy_recommend(db, reference_ids, top_n=5, weights=None, discovery_slider
         explanation = _explain(scoring.labelled_scores(sims), references, tags)
         if factor > 1.05 and discovery_slider > 0.2:
             explanation += " • Pépite méconnue mise en avant"
-        results.append(_result(candidate, sims, base, factor, explanation))
-    results.sort(key=lambda item: item["score"], reverse=True)
-    return results[:top_n]
+        scored.append((base, _result(candidate, sims, base, factor, explanation)))
+    # À égalité de score, la plus forte affinité d'abord (avant : le plus petit identifiant).
+    scored.sort(key=lambda item: (item[1]["score"], item[0]), reverse=True)
+    return [result for _, result in scored[:top_n]]
 
 
 def _legacy_strip_accents(text_value):
@@ -97,12 +99,19 @@ def _legacy_filtered_ids(db, query=None, genre=None, tag=None, provider=None):
 
 
 # ── Recommandations : résultats strictement identiques ──────────────────────────────────
+# Ces tests portent sur le calcul (scores, textes, présélection numpy). L'adaptation du classement
+# à l'anime, ajoutée ensuite, est neutralisée ici et testée dans test_anime_recommendations.py.
+
+@pytest.fixture
+def no_anime_adaptation(monkeypatch):
+    monkeypatch.setattr(anime_affinity, "reference_mode", lambda kinds: anime_affinity.MODE_NEUTRAL)
+
 
 def _sample_ids(db, step=9):
     return [row[0] for row in db.query(Movie.id).order_by(Movie.id).all()][::step]
 
 
-def test_recommendations_identical_single_reference(db):
+def test_recommendations_identical_single_reference(db, no_anime_adaptation):
     # 862 : cas réel où un calcul numpy « naïf » affichait 74 % au lieu de 75 % (écart de 1e-16).
     for movie_id in _sample_ids(db) + [862]:
         new = recommender_service.recommend(db, reference_ids=[movie_id], top_n=10)
@@ -110,7 +119,7 @@ def test_recommendations_identical_single_reference(db):
         assert new == old, f"résultats différents pour le film {movie_id}"
 
 
-def test_recommendations_identical_multi_reference_mix(db):
+def test_recommendations_identical_multi_reference_mix(db, no_anime_adaptation):
     ids = _sample_ids(db, step=7)
     for start in range(0, len(ids) - 3, 3):
         mix = ids[start:start + 3]
@@ -124,7 +133,7 @@ def test_recommendations_identical_multi_reference_mix(db):
     (None, 0.2),
     (None, 0.9),
 ])
-def test_recommendations_identical_with_weights_and_discovery(db, weights, slider):
+def test_recommendations_identical_with_weights_and_discovery(db, no_anime_adaptation, weights, slider):
     for movie_id in _sample_ids(db, step=20):
         new = recommender_service.recommend(
             db, reference_ids=[movie_id], top_n=12, weights=weights, discovery_slider=slider)
@@ -133,13 +142,13 @@ def test_recommendations_identical_with_weights_and_discovery(db, weights, slide
 
 
 @pytest.mark.parametrize("provider", ["Netflix", "prime", "Apple TV", "disney", "Tous", "inconnu", None])
-def test_recommendations_identical_with_provider_filter(db, provider):
+def test_recommendations_identical_with_provider_filter(db, no_anime_adaptation, provider):
     movie_id = _sample_ids(db)[3]
     assert (recommender_service.recommend(db, reference_ids=[movie_id], top_n=20, provider=provider)
             == _legacy_recommend(db, [movie_id], top_n=20, provider=provider))
 
 
-def test_recommendations_identical_with_excluded_ids_and_large_top_n(db):
+def test_recommendations_identical_with_excluded_ids_and_large_top_n(db, no_anime_adaptation):
     ids = _sample_ids(db, step=5)
     new = recommender_service.recommend(db, reference_ids=[ids[0]], top_n=5000, exclude_ids=ids[1:6])
     old = _legacy_recommend(db, [ids[0]], top_n=5000, exclude_ids=ids[1:6])
