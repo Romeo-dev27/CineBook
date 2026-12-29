@@ -1,5 +1,7 @@
 # CineBook : rapport de conformité à l'audit
 
+> **Document historique.** Il décrit le projet à une date passée, pas son état actuel.
+
 Travail local sur la branche `quality/audit`, à partir de `4f8f3f0`. Rien n'est commité, poussé ni déployé.
 
 **Note estimée : environ 90/100 (fourchette 80 à 95).** La note de départ est 56/100. Cette estimation ne peut pas être vérifiée : l'analyseur du professeur n'est pas disponible. Les chiffres « après » viennent d'un contrôleur local qui l'imite.

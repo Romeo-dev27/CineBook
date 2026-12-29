@@ -5,7 +5,7 @@ echo   CineBook - Demarrage de l'application Full-Stack
 echo ============================================================
 echo.
 
-cd /d C:\Projets_ESST\CineBook
+cd /d "%~dp0"
 
 echo [1/2] Lancement du Backend FastAPI (port 8000)...
 start "CineBook - Backend FastAPI" cmd /k ".venv\Scripts\python.exe -m uvicorn backend.main:app --reload --port 8000"
