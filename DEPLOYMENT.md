@@ -182,7 +182,7 @@ $env:CINEBOOK_TEST_DATABASE_URL="postgresql://utilisateur@127.0.0.1:5432/cineboo
 cd frontend
 flutter analyze
 flutter test
-flutter build web --release --no-web-resources-cdn --no-tree-shake-icons --pwa-strategy=none --dart-define=API_URL=https://cinebook-backend-plpt.onrender.com/api
+flutter build web --release --no-web-resources-cdn --pwa-strategy=none --dart-define=API_URL=https://cinebook-backend-plpt.onrender.com/api
 ```
 
 Derniers résultats vérifiés (21/12/2026, `main` au commit `71548df` + la PR P2) : backend **382 réussis et 3 ignorés**

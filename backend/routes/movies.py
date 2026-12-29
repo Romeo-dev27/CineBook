@@ -19,7 +19,7 @@ from schemas import (
     ExternalLinksOut,
 )
 import external_links_service
-from movie_utils import series_detail_fields
+from movie_utils import BRIEF_LOAD, series_detail_fields
 from search_utils import normalize_text
 from watch_providers_service import DEFAULT_COUNTRY, watch_providers_service
 from .serializers import movie_to_brief, watch_country
@@ -134,6 +134,7 @@ def get_movies(
     order = _SORT_COLUMNS[sort] if sort else (Movie.id,)
     movies = (
         db.query(Movie)
+        .options(*BRIEF_LOAD)
         .filter(*_filter_conditions(query, genre, tag, provider, media_type, country))
         .order_by(*order)
         .offset(skip)

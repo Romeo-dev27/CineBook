@@ -13,7 +13,7 @@ from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, literal, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from cinema_profile_service import build_cinema_profile
 from auth import count_other_active_admins, create_user_token, get_current_user, hash_password, verify_password
@@ -32,7 +32,7 @@ from models import (
     movie_atmosphere_tags,
     movie_genres,
 )
-from movie_utils import MOOD_TO_ATMOSPHERES, to_movie_brief_out
+from movie_utils import BRIEF_LOAD, MOOD_TO_ATMOSPHERES, to_movie_brief_out
 from .serializers import watch_country
 from recommender_service import recommender_service
 from schemas import (
@@ -265,6 +265,7 @@ def get_viewing_history(
 ):
     items = (
         db.query(ViewingHistoryItem)
+        .options(joinedload(ViewingHistoryItem.movie).options(*BRIEF_LOAD))
         .filter(ViewingHistoryItem.user_id == current_user.id)
         .order_by(ViewingHistoryItem.viewed_at.desc())
         .limit(30)

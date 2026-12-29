@@ -39,7 +39,8 @@ sys.path.insert(0, args.backend)
 try:
     import main  # crée les tables et insère les 142 films dans la base temporaire
     from database import SessionLocal
-    from models import AtmosphereTag, Genre, Movie, MovieColorPalette, MovieVector
+    from auth import create_user_token
+    from models import ROLE_ADMIN, AtmosphereTag, Genre, Movie, MovieColorPalette, MovieVector, User
     from watch_providers_service import watch_providers_service
     from fastapi.testclient import TestClient
 
@@ -87,6 +88,13 @@ try:
     client = TestClient(main.app)
     ref_ids = [r[0] for r in SessionLocal().query(Movie.id).order_by(Movie.id).limit(3).all()]
 
+    # Compte administrateur de la base temporaire (mot de passe inutilisable : seul le jeton sert).
+    with SessionLocal() as session:
+        admin = User(email="bench@example.com", hashed_password="!", role=ROLE_ADMIN)
+        session.add(admin)
+        session.commit()
+        admin_headers = {"headers": {"Authorization": f"Bearer {create_user_token(admin)}"}}
+
     def median_ms(method: str, url: str, **kwargs) -> float:
         client.request(method, url, **kwargs)  # échauffement
         times = []
@@ -109,6 +117,8 @@ try:
          {"json": {"movie_ids": ref_ids[:1], "top_n": 5}}),
         ("POST /api/recommend (3 films, top 5)", "POST", "/api/recommend",
          {"json": {"movie_ids": ref_ids, "top_n": 5}}),
+        ("GET /api/admin/movies (250 fiches)", "GET", "/api/admin/movies?limit=250", admin_headers),
+        ("GET /api/admin/movies?query=blade", "GET", "/api/admin/movies?query=blade", admin_headers),
     ]
 
     total = SessionLocal().query(Movie).count()

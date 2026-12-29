@@ -94,8 +94,13 @@ def test_seed_selection_uses_few_queries_and_loads_no_movie_rows(db):
     assert not any("FROM movies" in s and "movies.title" in s for s in statements)
 
 
+# Personne ne se connecte par mot de passe ici : un seul hachage Argon2 (volontairement lent) suffit
+# pour tous les comptes, au lieu d'un par compte (62 par test).
+_UNUSED_PASSWORD_HASH = hash_password(secrets.token_urlsafe(12))
+
+
 def _make_user(db, email, **kwargs):
-    user = User(email=email, hashed_password=hash_password(secrets.token_urlsafe(12)), is_active=True,
+    user = User(email=email, hashed_password=_UNUSED_PASSWORD_HASH, is_active=True,
                 role=kwargs.pop("role", ROLE_USER), preferred_genres=[], preferred_moods=[],
                 preferred_atmospheres=[], **kwargs)
     db.add(user)
