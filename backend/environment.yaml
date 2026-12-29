@@ -26,7 +26,7 @@ dependencies:
       # ── Auth (JWT) & chargement du .env ─────────────────────────────────────
       - pyjwt>=2.15.1
       - argon2-cffi>=25.1.0
-      - python-dotenv>=1.0.1
+      - python-dotenv>=1.2.2
       # ── Recommender System (similarité cosinus pondérée) ────────────────────
       # numpy 1.x sur Python <= 3.12, numpy 2.x sur Python >= 3.13 (les deux testés)
       - 'numpy>=1.26.4,<2.0; python_version < "3.13"'

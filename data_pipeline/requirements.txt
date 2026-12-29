@@ -1,8 +1,8 @@
 # Dépendances du data_pipeline
 # Installe avec : pip install -r data_pipeline/requirements.txt
 
-requests==2.32.3       # Appels HTTP à l'API TMDb
-python-dotenv==1.0.1   # Chargement du fichier .env
+requests==2.33.0       # Appels HTTP à l'API TMDb
+python-dotenv==1.2.2   # Chargement du fichier .env
 
 # ── Jalon 1.2 ──────────────────────────────────────────────────────────────────
 Pillow==13.0.0         # Traitement des images (extraction de couleurs)

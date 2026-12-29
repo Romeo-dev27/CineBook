@@ -53,6 +53,7 @@ Accueil : environ 2070 lignes avant, 274 après. Admin : 1378 puis 171. Profil :
 - Les seuils exacts de l'analyseur sont inconnus : des remarques peuvent subsister.
 - Invérifiables ici : note finale, contrôles en ligne après une future publication.
 - Dans `data_pipeline/` (script hors ligne), l'ordre des tags d'une explication dépend de la graine de hachage.
+- Risque résiduel Pillow (vérifié le 29/12/2026) : la version 13.0.0, la plus récente sur PyPI, est visée par CVE-2026-137940 (plantage possible d'une division `ImageMath`), sans version corrigée. CineBook n'utilise pas `ImageMath` et l'API n'ouvre que des images JPEG, PNG ou WEBP venant de TMDb : le code vulnérable n'est pas appelé. À faire : mettre Pillow à jour dès qu'un correctif paraît.
 
 ## 5. Détail de l'estimation
 
