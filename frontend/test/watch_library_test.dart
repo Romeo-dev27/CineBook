@@ -152,6 +152,15 @@ void main() {
     SharedPreferences.resetStatic();
   });
 
+  _listTests();
+  _changeSafetyTests();
+  _layoutTests();
+  _statusButtonTests();
+  _changeFromDetailTests();
+}
+
+/// Listes, compteurs et changement de statut.
+void _listTests() {
   testWidgets(
     'les listes À regarder / Déjà vus / Favoris affichent titres, séries et compteurs',
     (tester) async {
@@ -226,7 +235,10 @@ void main() {
       });
     },
   );
+}
 
+/// Double toucher, annulation et échec serveur.
+void _changeSafetyTests() {
   testWidgets('un double toucher n’envoie qu’une seule modification', (
     tester,
   ) async {
@@ -270,7 +282,10 @@ void main() {
       });
     },
   );
+}
 
+/// Bibliothèque vide et écran étroit.
+void _layoutTests() {
   testWidgets('une bibliothèque vide affiche le message d’accueil', (
     tester,
   ) async {
@@ -289,7 +304,10 @@ void main() {
       expect(tester.takeException(), isNull);
     }, size: const Size(320, 640));
   });
+}
 
+/// Bouton de statut des fiches.
+void _statusButtonTests() {
   group('bouton de statut des fiches', () {
     Future<void> pump(
       WidgetTester tester, {
@@ -383,7 +401,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
 
+/// Changement de statut depuis une fiche.
+void _changeFromDetailTests() {
   testWidgets(
     'changeWatchStatus depuis une fiche : ajoute puis annule, un seul statut par titre',
     (tester) async {

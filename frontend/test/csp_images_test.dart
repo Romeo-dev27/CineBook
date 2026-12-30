@@ -40,4 +40,23 @@ void main() {
       expect(_cspSources('img-src'), isNot(contains('*')));
     },
   );
+
+  // Un site quelconque hébergé chez Vercel ou Render ne doit pouvoir ni fournir un script
+  // à CineBook, ni recevoir des données depuis la page.
+  test('la CSP ne fait confiance à aucun hébergement partagé', () {
+    expect(_cspSources('script-src'), isNot(contains("'unsafe-inline'")));
+    for (final source in [
+      ..._cspSources('script-src'),
+      ..._cspSources('connect-src'),
+    ]) {
+      expect(source, isNot(contains('*')));
+    }
+  });
+
+  test('la CSP autorise les appels au backend de production', () {
+    expect(
+      _cspSources('connect-src'),
+      contains('https://cinebook-backend-plpt.onrender.com'),
+    );
+  });
 }

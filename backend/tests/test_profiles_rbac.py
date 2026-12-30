@@ -39,7 +39,7 @@ try:
     )
     from movie_utils import ATMOSPHERE_TAGS, compute_movie_vectors
     import catalog_service
-    import routes.admin as admin_routes
+    import routes.admin_catalog as admin_routes
 except ImportError:
     from backend.main import app
     from backend.database import get_db
@@ -55,7 +55,7 @@ except ImportError:
     )
     from backend.movie_utils import ATMOSPHERE_TAGS, compute_movie_vectors
     import backend.catalog_service as catalog_service
-    import backend.routes.admin as admin_routes
+    import backend.routes.admin_catalog as admin_routes
 
 
 _PALETTE = {

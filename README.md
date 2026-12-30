@@ -106,7 +106,7 @@ Everything is optional locally. To customise, copy `.env.example` to `.env` (nev
 
 | Variable | Used by | Example (fictitious) | Purpose |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | backend | `postgresql://user:password@host/db?sslmode=require` | Defaults to local SQLite |
+| `DATABASE_URL` | backend | `postgresql://...?sslmode=require` | Defaults to local SQLite |
 | `JWT_SECRET` | backend | `replace-with-32-random-characters` | Required in production |
 | `CORS_ALLOW_ORIGINS` | backend | `https://your-app.example` | Allowed browser origins |
 | `TMDB_API_KEY` | backend, pipeline | `your_tmdb_api_key_here` | Admin import and IMDb links |

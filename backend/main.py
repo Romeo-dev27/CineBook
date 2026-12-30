@@ -36,6 +36,7 @@ from routes.auth import router as auth_router
 from routes.watchlist import router as watchlist_router
 from routes.profile import router as profile_router
 from routes.admin import router as admin_router
+from routes.admin_catalog import router as admin_catalog_router
 
 # Assurer la création des tables et migrations sûres (colonnes profil/rôle + viewing_history)
 run_safe_migrations(engine)
@@ -131,6 +132,7 @@ app.include_router(auth_router)
 app.include_router(watchlist_router)
 app.include_router(profile_router)
 app.include_router(admin_router)
+app.include_router(admin_catalog_router)
 
 
 

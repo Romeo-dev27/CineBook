@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 import catalog_service
-import routes.admin as admin_routes
+import routes.admin_catalog as admin_routes
 import series_service
 from auth import hash_password
 from database import get_db

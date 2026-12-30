@@ -50,6 +50,7 @@ Leave `TRUSTED_PROXY_IPS` and `FORWARDED_ALLOW_IPS` unset: they change how rate 
 - Variable `API_URL` = `https://<backend>/api`. The build fails without it.
 - [`frontend/build.sh`](frontend/build.sh) downloads Flutter 3.38.5 and builds. Do not replace it with `flutter build web`: the Vercel image has no Flutter SDK.
 - Add the frontend domain to `CORS_ALLOW_ORIGINS` on Render.
+- If the backend address changes, also update it in the `connect-src` directive of `frontend/vercel.json`: the browser blocks every other API host.
 
 The current production project skips builds triggered by Git ("Ignored Build Step: Don't build anything"). To publish, temporarily set it to *Automatic*, deploy `main`, then **restore it**.
 
