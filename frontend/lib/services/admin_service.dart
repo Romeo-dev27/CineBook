@@ -184,9 +184,9 @@ class AdminService {
     );
   }
 
-  /// Dernier import de séries, ou null s'il n'y en a jamais eu.
-  Future<SeriesImportJob?> getLatestSeriesImport() async {
-    final uri = Uri.parse('$baseUrl/admin/series/import/latest');
+  /// Dernier import en masse (films ou séries), ou null s'il n'y en a jamais eu.
+  Future<CatalogImportJob?> getLatestImport() async {
+    final uri = Uri.parse('$baseUrl/admin/catalog/import/latest');
     final response = await authService.authorizedRequest(
       (headers) => http.get(uri, headers: headers),
     );
@@ -194,32 +194,32 @@ class AdminService {
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       return data == null
           ? null
-          : SeriesImportJob.fromJson(data as Map<String, dynamic>);
+          : CatalogImportJob.fromJson(data as Map<String, dynamic>);
     }
     throw ApiException.fromResponse(
       response,
-      'Impossible de lire l’état de l’import des séries.',
+      'Impossible de lire l’état de l’import.',
     );
   }
 
-  /// Lance (ou reprend) l'import jusqu'à [target] séries au total.
-  Future<SeriesImportJob> startSeriesImport({int target = 1000}) async {
-    final uri = Uri.parse('$baseUrl/admin/series/import');
+  /// Ajoute [quantity] nouveaux films (« movie ») ou séries (« tv ») depuis TMDb.
+  Future<CatalogImportJob> startImport(String mediaType, int quantity) async {
+    final uri = Uri.parse('$baseUrl/admin/catalog/import');
     final response = await authService.authorizedRequest(
       (headers) => http.post(
         uri,
         headers: {...headers, 'Content-Type': 'application/json'},
-        body: jsonEncode({'target': target}),
+        body: jsonEncode({'media_type': mediaType, 'quantity': quantity}),
       ),
     );
     if (response.statusCode == 202) {
-      return SeriesImportJob.fromJson(
+      return CatalogImportJob.fromJson(
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
     }
     throw ApiException.fromResponse(
       response,
-      'Impossible de lancer l’import des séries.',
+      'Impossible de lancer l’import.',
       serverMessage: _tmdbUnavailable,
     );
   }

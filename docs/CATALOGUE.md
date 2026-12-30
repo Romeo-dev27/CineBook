@@ -41,7 +41,7 @@ pip install -r data_pipeline/requirements.txt
 
 ## Admin import from TMDB
 
-With `TMDB_API_KEY` set on the server, an administrator can search TMDB and import a film, or import series in bulk. Requests retry a limited number of times on rate limiting. Series are described in [SERIES_TV.md](SERIES_TV.md).
+With `TMDB_API_KEY` set on the server, an administrator can search TMDB and import a single film, or add films or series in bulk (1 to 500 new titles per operation, no limit on the catalogue size). Requests retry a limited number of times on rate limiting. Series are described in [SERIES_TV.md](SERIES_TV.md).
 
 ## Streaming availability
 

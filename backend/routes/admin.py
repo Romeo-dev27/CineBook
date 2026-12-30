@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, lazyload, selectinload
 
 from admin_statistics import compute_admin_statistics
 from auth import count_other_active_admins, require_admin
+from catalog_import_service import create_quantity_job, run_quantity_import
 from catalog_service import (
     MovieAlreadyExistsError,
     MovieNotFoundError,
@@ -47,6 +48,7 @@ from schemas import (
     AdminUserOut,
     AdminUserRoleUpdate,
     AdminUserStatusUpdate,
+    CatalogImportRequest,
     GenreCountOut,
     ImportJobOut,
     MovieDetailOut,
@@ -54,7 +56,7 @@ from schemas import (
     ColorPaletteOut,
     TmdbSearchResultOut,
 )
-from series_service import count_series, create_job, get_running_job, run_series_import
+from series_service import count_series, count_titles, create_job, get_running_job, job_creation_lock, run_series_import
 from tmdb_importer import TmdbIntegrationError, search_tmdb_movies, search_tmdb_tv
 
 router = APIRouter(
@@ -417,10 +419,11 @@ def admin_delete_movie(
     }
 
 
-# ── 4. Importation en masse de séries TV ──────────────────────────────────────
+# ── 4. Importation en masse (films et séries) ─────────────────────────────────
 
 def _to_job_out(job: CatalogImportJob, db: Session) -> ImportJobOut:
     out = ImportJobOut.model_validate(job)
+    out.in_catalog = count_titles(db, job.media_type)
     out.series_in_catalog = count_series(db)
     return out
 
@@ -447,9 +450,10 @@ def start_series_import(
 ):
     """Ajoute des séries jusqu'à `target` au total. Les séries déjà présentes sont ignorées :
     relancer après une interruption reprend simplement là où l'import s'était arrêté."""
-    if get_running_job(db):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Un import de séries est déjà en cours.")
-    job = create_job(db, req.target)
+    with job_creation_lock(db):
+        if get_running_job(db):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Un import est déjà en cours.")
+        job = create_job(db, req.target)
     background_tasks.add_task(_run_import_in_background, job.id, req.target, req.with_palette)
     return _to_job_out(job, db)
 
@@ -460,6 +464,52 @@ def start_series_import(
     summary="État du dernier import de séries (null s'il n'y en a jamais eu)",
 )
 def latest_series_import(db: Session = Depends(get_db)):
+    get_running_job(db)  # marque « interrompu » un import dont le serveur s'est arrêté
+    job = (
+        db.query(CatalogImportJob)
+        .filter(CatalogImportJob.media_type == MEDIA_TV)
+        .order_by(CatalogImportJob.id.desc())
+        .first()
+    )
+    return _to_job_out(job, db) if job else None
+
+
+def _run_quantity_import_in_background(job_id: int, with_palette: bool) -> None:
+    """Exécutée après la réponse HTTP, avec sa propre session."""
+    db = SessionLocal()
+    try:
+        run_quantity_import(db, job_id, with_palette=with_palette)
+    finally:
+        db.close()
+
+
+@router.post(
+    "/catalog/import",
+    response_model=ImportJobOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Ajouter N nouveaux films ou séries depuis TMDb",
+)
+def start_catalog_import(
+    req: CatalogImportRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    """Ajoute `quantity` titres absents du catalogue, quelle que soit sa taille actuelle.
+    Un seul import (films ou séries) tourne à la fois : 409 sinon."""
+    with job_creation_lock(db):
+        if get_running_job(db):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Un import est déjà en cours.")
+        job = create_quantity_job(db, req.media_type, req.quantity)
+    background_tasks.add_task(_run_quantity_import_in_background, job.id, req.with_palette)
+    return _to_job_out(job, db)
+
+
+@router.get(
+    "/catalog/import/latest",
+    response_model=Optional[ImportJobOut],
+    summary="État du dernier import en masse, films ou séries (null s'il n'y en a jamais eu)",
+)
+def latest_catalog_import(db: Session = Depends(get_db)):
     get_running_job(db)  # marque « interrompu » un import dont le serveur s'est arrêté
     job = db.query(CatalogImportJob).order_by(CatalogImportJob.id.desc()).first()
     return _to_job_out(job, db) if job else None

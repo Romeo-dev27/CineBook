@@ -96,11 +96,29 @@ def _refresh_feature_vector(movie: Movie) -> None:
         movie.feature_vector = MovieVector(**vectors)
 
 
+def _save_new_title(db: Session, movie: Movie) -> Movie:
+    """Enregistre un nouveau titre. Lève MovieAlreadyExistsError si un import concurrent l'a devancé."""
+    media_type, tmdb_id = movie.media_type, movie.tmdb_id  # lus avant le rollback, qui détache l'objet
+    db.add(movie)
+    try:
+        db.commit()
+    except IntegrityError:
+        # La contrainte unique (media_type, tmdb_id) a refusé un doublon.
+        db.rollback()
+        existing = db.query(Movie).filter(Movie.media_type == media_type, Movie.tmdb_id == tmdb_id).first()
+        if existing:
+            raise MovieAlreadyExistsError(existing)
+        raise
+    db.refresh(movie)
+    return movie
+
+
 def import_movie_from_tmdb(
     db: Session,
     tmdb_id: int,
     atmosphere_tags: Optional[List[str]] = None,
     pacing: Optional[float] = None,
+    with_palette: bool = True,
 ) -> Movie:
     """
     Ajoute un film TMDb au catalogue avec sa palette et ses vecteurs.
@@ -116,7 +134,7 @@ def import_movie_from_tmdb(
 
     data: Dict[str, Any] = fetch_tmdb_movie_details(tmdb_id)
     inferred_tags, inferred_pacing = infer_atmosphere_and_pacing(data)
-    palette = extract_movie_palette(data)
+    palette = extract_movie_palette(data) if with_palette else None
 
     movie = Movie(
         id=int(data["id"]),
@@ -137,10 +155,7 @@ def import_movie_from_tmdb(
     )
     _refresh_feature_vector(movie)
 
-    db.add(movie)
-    db.commit()
-    db.refresh(movie)
-    return movie
+    return _save_new_title(db, movie)
 
 
 def find_series(db: Session, tmdb_id: int) -> Optional[Movie]:
@@ -211,18 +226,7 @@ def import_series_from_tmdb(
     )
     _refresh_feature_vector(movie)
 
-    db.add(movie)
-    try:
-        db.commit()
-    except IntegrityError:
-        # Une importation concurrente a ajouté la même série entre-temps : pas de doublon.
-        db.rollback()
-        existing = find_series(db, tmdb_id)
-        if existing:
-            raise MovieAlreadyExistsError(existing)
-        raise
-    db.refresh(movie)
-    return movie
+    return _save_new_title(db, movie)
 
 
 def update_movie(db: Session, movie_id: int, changes: AdminMovieUpdateRequest) -> Movie:

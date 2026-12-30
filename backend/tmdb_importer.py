@@ -208,6 +208,13 @@ def discover_tmdb_tv(params: Dict[str, Any], page: int) -> Dict[str, Any]:
     return _tmdb_get_json("/discover/tv", query, not_found="Page TMDb introuvable.")
 
 
+def discover_tmdb_movies(params: Dict[str, Any], page: int) -> Dict[str, Any]:
+    """Une page (20 films) de /discover/movie ; mêmes limites que discover_tmdb_tv."""
+    query = {"language": "en-US", "include_adult": "false", "include_video": "false", "page": page}
+    query.update(params)
+    return _tmdb_get_json("/discover/movie", query, not_found="Page TMDb introuvable.")
+
+
 def extract_palette_from_backdrop_bytes(img_bytes: bytes) -> Optional[Dict[str, float]]:
     """Calcule les 10 mesures de couleur d'une image, ou None si elle est illisible."""
     try:

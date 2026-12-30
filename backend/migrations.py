@@ -118,6 +118,20 @@ def _migrate_series_columns(target_engine: Engine) -> None:
             conn.execute(text(statement))
 
 
+def _migrate_import_jobs(target_engine: Engine) -> None:
+    """Colonne « quantity » du suivi des imports (ajout seul, NULL pour les anciens). SQLite et PostgreSQL. Rejouable."""
+    inspector = inspect(target_engine)
+    if "catalog_import_jobs" not in inspector.get_table_names():
+        return
+    if "quantity" in {col["name"] for col in inspector.get_columns("catalog_import_jobs")}:
+        return
+    with target_engine.begin() as conn:
+        if target_engine.dialect.name == "postgresql":
+            conn.execute(text("ALTER TABLE catalog_import_jobs ADD COLUMN IF NOT EXISTS quantity INTEGER"))
+        else:
+            conn.execute(text("ALTER TABLE catalog_import_jobs ADD COLUMN quantity INTEGER"))
+
+
 def run_safe_migrations(target_engine: Engine = default_engine) -> None:
     """Exécute la création de tables manquantes et les migrations de colonnes sûres.
 
@@ -133,6 +147,7 @@ def _run_safe_migrations(target_engine: Engine) -> None:
 
     _migrate_movies(target_engine)
     _migrate_series_columns(target_engine)
+    _migrate_import_jobs(target_engine)
 
     # 2. Inspecter la table users existante et ajouter les colonnes manquantes
     inspector = inspect(target_engine)

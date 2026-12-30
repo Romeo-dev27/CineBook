@@ -494,16 +494,29 @@ class SeriesImportRequest(BaseModel):
     with_palette: bool = Field(default=True, description="Analyser les couleurs des images (plus lent)")
 
 
+# Par opération, pas au total : on relance ensuite. Même valeur dans catalog_import_panel.dart.
+MAX_IMPORT_QUANTITY = 500
+
+
+class CatalogImportRequest(BaseModel):
+    """Ajout d'une quantité de nouveaux titres. Bornes vérifiées ici, donc côté serveur."""
+    media_type: MediaType
+    quantity: int = Field(strict=True, ge=1, le=MAX_IMPORT_QUANTITY, description="Nouveaux titres à ajouter par opération")
+    with_palette: bool = Field(default=True, description="Analyser les couleurs des images (plus lent)")
+
+
 class ImportJobOut(BaseModel):
     id: int
     media_type: str
     status: str = Field(description="running, completed, failed ou interrupted")
     target: int
+    quantity: Optional[int] = Field(default=None, description="Nouveaux titres demandés (null : ancien import « jusqu'à target »)")
     candidates: int
     imported: int
     skipped: int
     failed: int
     message: Optional[str] = None
+    in_catalog: int = Field(default=0, description="Titres de ce type actuellement dans le catalogue")
     series_in_catalog: int = Field(default=0, description="Séries actuellement dans le catalogue")
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
