@@ -35,11 +35,14 @@ extension _AdminOverviewTab on _AdminDashboardScreenState {
             children: [
               _overviewStats(colors, ov),
               const SizedBox(height: 20),
-              SeriesImportPanel(
-                loadLatest: _adminService.getLatestSeriesImport,
-                start: (target) =>
-                    _adminService.startSeriesImport(target: target),
-                onFinished: _loadOverview,
+              CatalogImportPanel(
+                loadLatest: _adminService.getLatestImport,
+                start: _adminService.startImport,
+                onFinished: () {
+                  _loadOverview();
+                  _loadMovies();
+                  widget.onCatalogueChanged?.call();
+                },
               ),
               const SizedBox(height: 20),
               Wrap(

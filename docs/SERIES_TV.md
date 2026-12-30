@@ -90,18 +90,26 @@ Sur un PostgreSQL local réglé sur un autre fuseau, les jetons de connexion peu
 | Favoris, historique | inchangés : ils manipulent l'`id` interne, valable pour les deux types |
 | `GET /api/admin/tmdb/search?media_type=tv` | recherche de séries sur TMDb |
 | `POST /api/admin/movies/import-tmdb` | `media_type: "tv"` importe **une** série |
-| `POST /api/admin/series/import` | lance/reprend l'import en masse (ADMIN, réponse 202, 409 si déjà en cours) |
-| `GET /api/admin/series/import/latest` | progression du dernier import |
+| `POST /api/admin/catalog/import` | ajoute `quantity` (1 à 500) nouveaux titres, `media_type` = `movie` ou `tv` (ADMIN, réponse 202, 409 si un import est déjà en cours, 422 si la quantité est invalide) |
+| `GET /api/admin/catalog/import/latest` | progression du dernier import, films ou séries |
+| `POST /api/admin/series/import` | ancien import « jusqu'à `target` séries au total » (2 000 au plus), conservé pour compatibilité ; l'interface ne l'utilise plus |
+| `GET /api/admin/series/import/latest` | progression du dernier import de séries |
 | `GET /api/admin/overview` | ajoute `total_series` ; `total_movies` ne compte plus que les films |
 
-## 4. Importer les séries
+## 4. Importer des titres en masse
 
-Deux façons, un seul code (`series_service.py`, qui réutilise `catalog_service.import_series_from_tmdb`).
+Deux façons, une seule boucle d'import (`series_service.run_import_job`, qui réutilise les imports unitaires de `catalog_service`).
 
-**Interface ADMIN** : tableau de bord → carte « Séries TV (TMDb) » → *Importer 1000 séries*.
-La barre de progression indique les séries présentes, nouvelles, déjà là et en erreur.
+**Interface ADMIN** : tableau de bord → carte « Ajouter des titres (TMDb) » : films ou séries, puis +10, +100
+ou une quantité libre (500 au maximum **par opération**, sans limite sur la taille du catalogue).
+La quantité demandée compte seulement les **nouveaux** titres (`catalog_import_service.py`) : TMDb est parcouru
+des titres les plus votés aux moins votés, page par page, et ceux déjà présents sont ignorés. TMDb refuse les
+pages au-delà de la 500ᵉ (10 000 titres) : la recherche repart alors du nombre de votes atteint
+(`vote_count.lte`). Seul critère d'arrêt : 10 votes minimum, un seuil de qualité (`MIN_VOTES`).
+Un titre retiré du catalogue par un administrateur peut être proposé de nouveau par un import en masse.
+La barre de progression indique les titres ajoutés, déjà présents et en erreur.
 Sur l'hébergement gratuit, le serveur peut s'endormir : l'import est alors marqué
-« interrompu » et le bouton devient *Reprendre l'import*.
+« interrompu » (après 5 minutes sans signe de vie) et un bouton *Reprendre* propose la quantité restante.
 
 **Ligne de commande** (recommandé pour les 1 000 séries, plus fiable qu'un serveur gratuit) :
 
@@ -114,7 +122,7 @@ python backend/import_series.py --target 1000 --no-palette   # plus rapide, sans
 Il lit `DATABASE_URL` et `TMDB_API_KEY` dans le `.env`. Pour alimenter la base de production, utiliser
 l'URL Neon **uniquement après avoir décidé de publier** (l'opération n'ajoute que des lignes).
 
-### Sélection des séries
+### Sélection des séries (ligne de commande)
 
 `series_service.SELECTION_PLAN` enchaîne des critères `/discover/tv` avec un quota chacun :
 classiques les mieux notées, populaires, récentes (depuis 2022), anciennes (avant 2005),

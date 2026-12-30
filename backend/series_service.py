@@ -14,12 +14,14 @@ Propriétés voulues :
 """
 
 import logging
+import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, Iterator, List, Optional, Set
 
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from catalog_service import MovieAlreadyExistsError, import_series_from_tmdb
@@ -42,9 +44,12 @@ MAX_PAGES_PER_BUCKET = 25          # 25 pages x 20 séries : borne dure, jamais 
 MAX_CONSECUTIVE_FAILURES = 10      # TMDb semble hors service : on s'arrête proprement
 STALE_AFTER = timedelta(minutes=5)  # un import « en cours » sans signe de vie depuis 5 min est mort
 PAUSE_BETWEEN_SERIES = 0.1         # secondes : reste très en dessous des limites de TMDb
+SAVE_EVERY_SKIPPED = 20            # une page TMDb
 
 # Talk-shows et journaux télévisés ne sont pas des « séries » au sens de CineBook.
-_EXCLUDED_GENRES = "10763,10767"
+EXCLUDED_GENRES = "10763,10767"
+
+_creation_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -57,7 +62,7 @@ class Bucket:
 
 
 def _quality(sort_by: str, min_votes: int, **extra: Any) -> Dict[str, Any]:
-    params: Dict[str, Any] = {"sort_by": sort_by, "vote_count.gte": min_votes, "without_genres": _EXCLUDED_GENRES}
+    params: Dict[str, Any] = {"sort_by": sort_by, "vote_count.gte": min_votes, "without_genres": EXCLUDED_GENRES}
     params.update(extra)
     return params
 
@@ -90,11 +95,11 @@ SELECTION_PLAN: List[Bucket] = [
 ]
 
 
-def _usable(item: Dict[str, Any]) -> bool:
-    """Données minimales pour une fiche présentable : titre, synopsis et affiche."""
+def is_usable(item: Dict[str, Any]) -> bool:
+    """Données minimales pour une fiche présentable (série ou film) : titre, synopsis et affiche."""
     return bool(
         item.get("id")
-        and (item.get("name") or item.get("original_name"))
+        and (item.get("name") or item.get("original_name") or item.get("title") or item.get("original_title"))
         and (item.get("overview") or "").strip()
         and item.get("poster_path")
     )
@@ -115,7 +120,7 @@ def _bucket_candidates(
             if taken >= bucket.quota or len(seen) >= target:
                 return
             tmdb_id = item.get("id")
-            if tmdb_id in seen or not _usable(item):
+            if tmdb_id in seen or not is_usable(item):
                 continue
             seen.add(tmdb_id)
             taken += 1
@@ -145,8 +150,12 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def count_titles(db: Session, media_type: str) -> int:
+    return db.query(func.count(Movie.id)).filter(Movie.media_type == media_type).scalar() or 0
+
+
 def count_series(db: Session) -> int:
-    return db.query(func.count(Movie.id)).filter(Movie.media_type == MEDIA_TV).scalar() or 0
+    return count_titles(db, MEDIA_TV)
 
 
 def expire_stale_jobs(db: Session) -> None:
@@ -166,12 +175,45 @@ def get_running_job(db: Session) -> Optional[CatalogImportJob]:
     return db.query(CatalogImportJob).filter(CatalogImportJob.status == IMPORT_RUNNING).first()
 
 
-def create_job(db: Session, target: int) -> CatalogImportJob:
-    job = CatalogImportJob(media_type=MEDIA_TV, status=IMPORT_RUNNING, target=target, message="Sélection des séries sur TMDb…")
+@contextmanager
+def job_creation_lock(db: Session) -> Iterator[None]:
+    """Rend « vérifier qu'aucun import ne tourne, puis en créer un » indivisible.
+
+    Sans lui, deux clics simultanés pourraient lancer deux imports. Le verrou Python protège un
+    processus ; sous PostgreSQL, un verrou « advisory » couvre aussi le second worker. Il est tenu
+    par une connexion séparée car get_running_job et create_job font leurs propres commits.
+    """
+    with _creation_lock:
+        bind = db.get_bind()
+        if bind.dialect.name != "postgresql":
+            yield
+            return
+        with bind.connect() as conn:
+            conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": 7_240_619})
+            try:
+                yield
+            finally:
+                conn.rollback()  # termine la transaction, donc libère le verrou
+
+
+def create_job(
+    db: Session, target: int, media_type: str = MEDIA_TV, quantity: Optional[int] = None
+) -> CatalogImportJob:
+    job = CatalogImportJob(
+        media_type=media_type,
+        status=IMPORT_RUNNING,
+        target=target,
+        quantity=quantity,
+        message="Sélection des titres sur TMDb…",
+    )
     db.add(job)
     db.commit()
     db.refresh(job)
     return job
+
+
+def _progress_message(item: Dict[str, Any], job: CatalogImportJob) -> str:
+    return f"{item.get('_bucket', 'Import en cours')} — {job.imported} ajoutés, {job.skipped} déjà présents"
 
 
 def _save(db: Session, job: CatalogImportJob, message: Optional[str] = None) -> None:
@@ -187,70 +229,102 @@ def run_series_import(
     target: int = DEFAULT_TARGET,
     with_palette: bool = True,
     candidates: Optional[Iterator[Dict[str, Any]]] = None,
-    pause: float = PAUSE_BETWEEN_SERIES,
+    pause: Optional[float] = None,
     on_progress: Optional[Callable[[CatalogImportJob], None]] = None,
 ) -> CatalogImportJob:
-    """Importe les séries sélectionnées jusqu'à ce que le catalogue en contienne `target`.
+    """Importe les séries sélectionnées jusqu'à ce que le catalogue en contienne `target`."""
+    return run_import_job(
+        db,
+        job_id,
+        candidates=candidates if candidates is not None else iter_candidates(target),
+        import_one=lambda tmdb_id: import_series_from_tmdb(db, tmdb_id, with_palette=with_palette),
+        is_done=lambda job: count_series(db) >= target,
+        pause=pause,
+        on_progress=on_progress,
+    )
 
+
+def _finish(db: Session, job: CatalogImportJob, status: str, message: str) -> CatalogImportJob:
+    job.status = status
+    job.finished_at = _now()
+    _save(db, job, message)
+    return job
+
+
+def run_import_job(
+    db: Session,
+    job_id: int,
+    candidates: Iterator[Dict[str, Any]],
+    import_one: Callable[[int], Any],
+    is_done: Callable[[CatalogImportJob], bool],
+    exhausted_note: str = "",
+    pause: Optional[float] = None,
+    on_progress: Optional[Callable[[CatalogImportJob], None]] = None,
+) -> CatalogImportJob:
+    """Boucle commune à tous les imports en masse : un titre à la fois, jusqu'à `is_done`.
+
+    Un candidat marqué `_known` (déjà repéré en base) est compté sans être importé.
     Ne lève pas d'exception : tout est consigné dans la tâche (statut, compteurs, message).
     """
+    pause = PAUSE_BETWEEN_SERIES if pause is None else pause
     job = db.get(CatalogImportJob, job_id)
     consecutive_failures = 0
     try:
-        for item in candidates if candidates is not None else iter_candidates(target):
-            if count_series(db) >= target:
-                break
+        for item in iter(()) if is_done(job) else candidates:
             job.candidates += 1
+            if item.get("_known"):
+                job.skipped += 1
+                if job.skipped % SAVE_EVERY_SKIPPED == 0:  # signe de vie, sans un commit par titre ignoré
+                    _save(db, job, _progress_message(item, job))
+                continue
+            db.commit()  # compteurs enregistrés avant l'import : un rollback ne peut plus les perdre
+
             tmdb_id = int(item["id"])
             try:
-                import_series_from_tmdb(db, tmdb_id, with_palette=with_palette)
+                import_one(tmdb_id)
                 job.imported += 1
                 consecutive_failures = 0
             except MovieAlreadyExistsError:
                 job.skipped += 1
             except TmdbIntegrationError as exc:
                 if exc.status_code in (401, 503):  # clé absente ou refusée : inutile d'insister
-                    job.status = IMPORT_FAILED
-                    _save(db, job, exc.message)
-                    job.finished_at = _now()
-                    db.commit()
-                    return job
+                    return _finish(db, job, IMPORT_FAILED, exc.message)
                 job.failed += 1
-                consecutive_failures += 1
-                logger.warning("Série TMDb %s non importée (%s)", tmdb_id, exc.message)
-            except Exception as exc:  # donnée inattendue : on passe à la suivante
+                if exc.status_code != 404:  # 404 : titre retiré de TMDb, le service répond bien
+                    consecutive_failures += 1
+                logger.warning("Titre TMDb %s non importé (%s)", tmdb_id, exc.message)
+            except Exception as exc:  # donnée inattendue : on passe au suivant
                 db.rollback()
                 job = db.get(CatalogImportJob, job_id)
                 job.failed += 1
                 consecutive_failures += 1
-                logger.warning("Série TMDb %s non importée (%s)", tmdb_id, type(exc).__name__)
+                logger.warning("Titre TMDb %s non importé (%s)", tmdb_id, type(exc).__name__)
 
             if consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
-                job.status = IMPORT_FAILED
-                _save(db, job, "TMDb ne répond plus correctement : import arrêté. Relancez-le plus tard pour reprendre.")
-                job.finished_at = _now()
-                db.commit()
-                return job
+                return _finish(
+                    db, job, IMPORT_FAILED,
+                    "TMDb ne répond plus correctement : import arrêté. Relancez-le plus tard pour reprendre.",
+                )
 
-            _save(db, job, f"{item.get('_bucket', 'Import en cours')} — {job.imported} ajoutées, {job.skipped} déjà présentes")
+            _save(db, job, _progress_message(item, job))
             if on_progress:
                 on_progress(job)
+            if is_done(job):  # vérifié ici : on ne redemande pas une page à TMDb pour rien
+                break
             if pause:
                 time.sleep(pause)
 
-        job.status = IMPORT_COMPLETED
-        job.finished_at = _now()
-        _save(db, job, f"Terminé : {job.imported} ajoutées, {job.skipped} déjà présentes, {job.failed} en erreur.")
+        note = "" if is_done(job) else exhausted_note
+        _finish(
+            db, job, IMPORT_COMPLETED,
+            f"{note}Terminé : {job.imported} ajoutés, {job.skipped} déjà présents, {job.failed} en erreur.",
+        )
     except TmdbIntegrationError as exc:  # échec pendant la sélection (discover)
         db.rollback()
         job = db.get(CatalogImportJob, job_id)
-        job.status = IMPORT_FAILED
-        job.finished_at = _now()
-        _save(db, job, f"{exc.message} Relancez l'import pour reprendre.")
+        _finish(db, job, IMPORT_FAILED, f"{exc.message} Relancez l'import pour reprendre.")
     except Exception as exc:
         db.rollback()
         job = db.get(CatalogImportJob, job_id)
-        job.status = IMPORT_FAILED
-        job.finished_at = _now()
-        _save(db, job, f"Erreur inattendue ({type(exc).__name__}). Relancez l'import pour reprendre.")
+        _finish(db, job, IMPORT_FAILED, f"Erreur inattendue ({type(exc).__name__}). Relancez l'import pour reprendre.")
     return job

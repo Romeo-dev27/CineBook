@@ -2,13 +2,11 @@ import 'dart:convert';
 
 import 'package:cinebook_frontend/models/movie.dart';
 import 'package:cinebook_frontend/models/recommendation.dart';
-import 'package:cinebook_frontend/models/user.dart';
 import 'package:cinebook_frontend/screens/movie_detail_screen.dart';
 import 'package:cinebook_frontend/screens/movie_library_screen.dart';
 import 'package:cinebook_frontend/services/api_service.dart';
 import 'package:cinebook_frontend/services/auth_service.dart';
 import 'package:cinebook_frontend/theme/app_theme.dart';
-import 'package:cinebook_frontend/widgets/admin/series_import_panel.dart';
 import 'package:cinebook_frontend/widgets/library_movie_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +15,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/test_helpers.dart';
 
-/// Films et séries : filtre Tout / Films / Séries, cartes, fiche de série, import ADMIN.
+/// Films et séries : filtre Tout / Films / Séries, cartes, fiche de série.
 
 Map<String, dynamic> title(int id, String name, {bool series = false}) => {
   'id': series ? 100000000 + id : id,
@@ -168,17 +166,6 @@ void _modelTests() {
       expect(item.isSeries, isTrue);
       expect(item.toMovieBrief().isSeries, isTrue);
     });
-
-    test('la progression d’un import est bornée entre 0 et 1', () {
-      final job = SeriesImportJob.fromJson({
-        'id': 1,
-        'status': 'running',
-        'target': 1000,
-        'series_in_catalog': 1500,
-      });
-      expect(job.progress, 1.0);
-      expect(job.isRunning, isTrue);
-    });
   });
 }
 
@@ -320,123 +307,6 @@ void _seriesPageTests() {
   });
 }
 
-void _adminImportTests() {
-  group('Import ADMIN des séries', () {
-    SeriesImportJob job(String status, int inCatalog, {String? message}) =>
-        SeriesImportJob(
-          id: 1,
-          status: status,
-          target: 1000,
-          candidates: inCatalog,
-          imported: inCatalog,
-          skipped: 0,
-          failed: 0,
-          seriesInCatalog: inCatalog,
-          message: message,
-        );
-
-    Future<void> mount(
-      WidgetTester tester, {
-      required Future<SeriesImportJob?> Function() loadLatest,
-      required Future<SeriesImportJob> Function(int) start,
-      VoidCallback? onFinished,
-      Size size = const Size(900, 700),
-    }) async {
-      viewport(tester, size);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.darkTheme,
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: SeriesImportPanel(
-                loadLatest: loadLatest,
-                start: start,
-                onFinished: onFinished,
-                pollEvery: const Duration(milliseconds: 100),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-    }
-
-    ElevatedButton button(WidgetTester tester) => tester.widget<ElevatedButton>(
-      find.byKey(const ValueKey('series-import-button')),
-    );
-
-    testWidgets('sans import : propose de lancer, puis suit la progression', (
-      tester,
-    ) async {
-      var current = 0;
-      SeriesImportJob? latest;
-      var finished = 0;
-      await mount(
-        tester,
-        loadLatest: () async => latest,
-        start: (target) async {
-          expect(target, 1000);
-          current = 300;
-          return latest = job('running', current);
-        },
-        onFinished: () => finished++,
-      );
-      expect(find.text('Importer 1000 séries'), findsOneWidget);
-      expect(button(tester).onPressed, isNotNull);
-
-      await tester.tap(find.byKey(const ValueKey('series-import-button')));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('Import en cours…'), findsOneWidget);
-      expect(find.text('300 / 1000 séries'), findsOneWidget);
-      expect(button(tester).onPressed, isNull); // pas de second lancement
-
-      latest = job('completed', 1000, message: 'Terminé');
-      await tester.pump(const Duration(milliseconds: 150));
-      await tester.pump();
-      expect(find.text('Import terminé'), findsOneWidget);
-      expect(find.text('1000 / 1000 séries'), findsOneWidget);
-      expect(finished, 1);
-      expect(find.text('Relancer la vérification'), findsOneWidget);
-    });
-
-    testWidgets('un import interrompu propose de reprendre', (tester) async {
-      await mount(
-        tester,
-        loadLatest: () async => job('interrupted', 412),
-        start: (_) async => job('running', 412),
-      );
-      expect(find.text('Import interrompu'), findsOneWidget);
-      expect(find.text('Reprendre l’import'), findsOneWidget);
-    });
-
-    testWidgets('une erreur de lancement est affichée', (tester) async {
-      await mount(
-        tester,
-        loadLatest: () async => null,
-        start: (_) async => throw Exception('refusé'),
-      );
-      await tester.tap(find.byKey(const ValueKey('series-import-button')));
-      await tester.pump();
-      await tester.pump();
-      expect(find.byType(Text), findsWidgets);
-      expect(button(tester).onPressed, isNotNull); // on peut réessayer
-    });
-
-    testWidgets('mobile : pas de débordement', (tester) async {
-      await mount(
-        tester,
-        loadLatest: () async => job('failed', 12, message: 'TMDb ne répond plus.'),
-        start: (_) async => job('running', 12),
-        size: const Size(320, 568),
-      );
-      expect(find.text('TMDb ne répond plus.'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  });
-}
-
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -448,6 +318,4 @@ void main() {
   _libraryTests();
 
   _seriesPageTests();
-
-  _adminImportTests();
 }

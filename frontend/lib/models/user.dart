@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'movie.dart';
 
 /// Utilisateur authentifié CineBook
@@ -301,47 +302,60 @@ class TmdbSearchResult {
   }
 }
 
-/// Progression d'une importation en masse de séries (table catalog_import_jobs côté serveur).
-class SeriesImportJob {
+/// Progression d'une importation en masse (table catalog_import_jobs côté serveur).
+class CatalogImportJob {
   final int id;
+  final String mediaType; // movie, tv
   final String status; // running, completed, failed, interrupted
-  final int target;
-  final int candidates;
+  final int target; // total visé au catalogue
+  final int? quantity; // nouveaux titres demandés (null : ancien import « jusqu'à target »)
   final int imported;
   final int skipped;
   final int failed;
-  final int seriesInCatalog;
+  final int inCatalog;
   final String? message;
 
-  const SeriesImportJob({
+  const CatalogImportJob({
     required this.id,
+    required this.mediaType,
     required this.status,
     required this.target,
-    required this.candidates,
     required this.imported,
     required this.skipped,
     required this.failed,
-    required this.seriesInCatalog,
+    required this.inCatalog,
+    this.quantity,
     this.message,
   });
 
   bool get isRunning => status == 'running';
 
-  /// Avancement de 0.0 à 1.0 vers la cible, d'après les séries réellement présentes.
-  double get progress =>
-      target <= 0 ? 0.0 : (seriesInCatalog / target).clamp(0.0, 1.0);
+  /// Titres qui manquent encore à un import interrompu ou arrêté par une erreur ; 0 sinon.
+  int get remaining =>
+      quantity != null && (status == 'interrupted' || status == 'failed')
+      ? math.max(0, quantity! - imported)
+      : 0;
 
-  factory SeriesImportJob.fromJson(Map<String, dynamic> json) {
+  /// Avancement de 0.0 à 1.0.
+  double get progress {
+    final (done, total) = quantity != null
+        ? (imported, quantity!)
+        : (inCatalog, target);
+    return total <= 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+  }
+
+  factory CatalogImportJob.fromJson(Map<String, dynamic> json) {
     int n(String key) => (json[key] as num?)?.toInt() ?? 0;
-    return SeriesImportJob(
+    return CatalogImportJob(
       id: n('id'),
+      mediaType: json['media_type'] as String? ?? 'tv',
       status: json['status'] as String? ?? 'failed',
       target: n('target'),
-      candidates: n('candidates'),
+      quantity: (json['quantity'] as num?)?.toInt(),
       imported: n('imported'),
       skipped: n('skipped'),
       failed: n('failed'),
-      seriesInCatalog: n('series_in_catalog'),
+      inCatalog: n('in_catalog'),
       message: json['message'] as String?,
     );
   }

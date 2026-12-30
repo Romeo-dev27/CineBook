@@ -49,4 +49,4 @@ erDiagram
 - **Films and series share one table.** A film keeps its TMDB identifier as `id`. A series uses `100000000 + tmdb_id`, because TMDB numbers films and series independently. `(media_type, tmdb_id)` is unique.
 - A user can have a title only once in the watchlist and once in the history (unique constraints).
 - Deleting a user or a title deletes the dependent rows (`ON DELETE CASCADE`).
-- `catalog_import_jobs` (not shown) tracks bulk series imports so that every worker can report progress.
+- `catalog_import_jobs` (not shown) tracks bulk film and series imports so that every worker can report progress.

@@ -296,7 +296,7 @@ class ViewingHistoryItem(Base):
 
 
 
-# ── Suivi des importations en masse (séries TV) ───────────────────────────────
+# ── Suivi des importations en masse (films et séries) ─────────────────────────
 
 IMPORT_RUNNING = "running"
 IMPORT_COMPLETED = "completed"
@@ -316,10 +316,11 @@ class CatalogImportJob(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     media_type = Column(String(10), nullable=False, default=MEDIA_TV)
     status = Column(String(20), nullable=False, default=IMPORT_RUNNING, index=True)
-    target = Column(Integer, nullable=False)           # nombre de séries visé au total
-    candidates = Column(Integer, nullable=False, default=0)  # séries sélectionnées sur TMDb
-    imported = Column(Integer, nullable=False, default=0)    # nouvelles séries ajoutées
-    skipped = Column(Integer, nullable=False, default=0)     # déjà présentes dans le catalogue
+    target = Column(Integer, nullable=False)           # nombre de titres de ce type visé au total
+    quantity = Column(Integer, nullable=True)          # nouveaux titres demandés (NULL : import « jusqu'à target »)
+    candidates = Column(Integer, nullable=False, default=0)  # titres examinés sur TMDb
+    imported = Column(Integer, nullable=False, default=0)    # nouveaux titres ajoutés
+    skipped = Column(Integer, nullable=False, default=0)     # déjà présents dans le catalogue
     failed = Column(Integer, nullable=False, default=0)      # erreurs TMDb ou données inutilisables
     message = Column(String(500), nullable=True)
     created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
