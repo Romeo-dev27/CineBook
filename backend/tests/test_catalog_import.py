@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, event, inspect, text
 import catalog_import_service as cis
 import catalog_service
 import database
-import routes.admin as admin_routes
+import routes.admin_catalog as admin_routes
 import series_service
 from migrations import run_safe_migrations
 from models import CatalogImportJob, Movie, WatchlistItem, internal_id
